@@ -74,6 +74,24 @@ async function body(req: Request): Promise<unknown> {
   return JSON.parse(raw);
 }
 const token = () => crypto.randomUUID() + crypto.randomUUID();
+// A room snapshot must stay under the 2 MB Durable Object and D1 value limit.
+const ROOM_QUESTIONS_PER_BUCKET = 12;
+function roomPool(questions: Question[]): Question[] {
+  const buckets = new Map<string, Question[]>();
+  for (const q of questions) {
+    const key = `${q.categoryId}:${q.points}`;
+    const bucket = buckets.get(key);
+    if (bucket) bucket.push(q);
+    else buckets.set(key, [q]);
+  }
+  return [...buckets.values()].flatMap((pool) => {
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = crypto.getRandomValues(new Uint32Array(1))[0]! % (i + 1);
+      [pool[i], pool[j]] = [pool[j]!, pool[i]!];
+    }
+    return pool.slice(0, ROOM_QUESTIONS_PER_BUCKET);
+  });
+}
 async function bank(env: Env): Promise<Bank> {
   const active = await activeQuestions(env.DB);
   if (!active.questions.length) throw Error("لا توجد أسئلة في قاعدة البيانات");
@@ -147,8 +165,8 @@ export default {
         )
           throw Error("أسماء الفريقين أو وضع اللعب غير صالح");
         const data = await bank(env);
-        const questions = data.questions.filter(
-          (q) => !data.disabled.includes(q.id),
+        const questions = roomPool(
+          data.questions.filter((q) => !data.disabled.includes(q.id)),
         );
         const categoryIds = selection(b.categoryIds ?? defaultCategories);
         createGame(questions, b.names as [string, string], 1, categoryIds);
