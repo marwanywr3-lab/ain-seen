@@ -12,9 +12,7 @@ interface QuestionEnv {
   ADMIN_SETUP_OPEN?: string;
 }
 type AdminCheck = () => Promise<boolean>;
-const reportReasons = ["too_easy_or_obvious", "too_hard", "multiple_correct_answers", "selected_answer_wrong", "no_correct_answer", "category_mismatch", "other"];
 const ownerEmail = "barboodmarwan@gmail.com";
-const reportReasonLabels: Record<string,string> = { too_easy_or_obvious: "سهل جدًا أو واضح", too_hard: "صعب جدًا", multiple_correct_answers: "أكثر من إجابة صحيحة", selected_answer_wrong: "الإجابة المحددة غير صحيحة", no_correct_answer: "لا توجد إجابة صحيحة", category_mismatch: "السؤال لا يتناسب مع الفئة المحددة", other: "بلاغ آخر" };
 const json = (value: unknown, status = 200) => Response.json(value, { status });
 export async function activeQuestions(db: D1Database) {
   const rows = await db.prepare("SELECT payload,category_id,points,status FROM questions ORDER BY id").all<{payload:string;category_id:string;points:number;status:string}>();
@@ -125,26 +123,6 @@ export async function questionRoutes(req: Request, env: QuestionEnv, isAdmin: Ad
   if (url.pathname === "/questions" && req.method === "GET") {
     return json(await activeQuestions(env.DB));
   }
-  const reportMatch = url.pathname.match(/^\/questions\/(\d+)\/reports$/);
-  if (reportMatch && req.method === "POST") {
-    const limit = await env.CREATE_LIMITER?.limit({ key: "report:" + (req.headers.get("CF-Connecting-IP") || "local") });
-    if (limit && !limit.success) return json({ error: "وصلت إلى حد البلاغات الآن، حاول بعد قليل." }, 429);
-    const input = await readBody(req);
-    const contact = validContact(input);
-    const reason = input.reason;
-    if (typeof reason !== "string" || !reportReasons.includes(reason)) throw Error("سبب البلاغ غير صالح");
-    const details = typeof input.details === "string" ? input.details.trim().slice(0,1000) : "";
-    if (reason === "other" && !details) throw Error("اكتب تفاصيل البلاغ الآخر");
-    const active = await activeQuestions(env.DB);
-    const reported = active.questions.find((q) => q.id === Number(reportMatch[1]));
-    if (!reported) return json({ error: "السؤال غير موجود أو غير متاح" }, 404);
-    const result = await env.DB.prepare("INSERT INTO question_reports(question_id,reason,reporter_name,reporter_email,details,created_at) VALUES(?,?,?,?,?,?)")
-      .bind(reported.id, reason, contact.name, contact.email, details, Date.now()).run();
-    if (!result.meta.changes) return json({ error: "تعذر حفظ البلاغ" }, 500);
-    const emailStatus = await notifyOwner(env, "بلاغ سؤال جديد في عين سين", `الاسم: ${contact.name}\nالبريد: ${contact.email}\nالسبب: ${reportReasonLabels[reason] || reason}\nالسؤال: ${reported.question}\nالإجابة: ${reported.answer}\nملاحظات: ${details || "لا توجد"}`);
-    await env.DB.prepare("UPDATE question_reports SET notification_status=? WHERE id=?").bind(emailStatus, result.meta.last_row_id).run();
-    return json({ ok: true, emailNotification: emailStatus }, 201);
-  }
   if (url.pathname === "/questions/suggestions" && req.method === "POST") {
     const limit = await env.CREATE_LIMITER?.limit({ key: "suggestion:" + (req.headers.get("CF-Connecting-IP") || "local") });
     if (limit && !limit.success) return json({ error: "وصلت إلى حد الاقتراحات الآن، حاول بعد قليل." }, 429);
@@ -204,7 +182,7 @@ export async function questionRoutes(req: Request, env: QuestionEnv, isAdmin: Ad
     if (token) await env.DB.prepare("DELETE FROM question_admin_sessions WHERE token_hash=?").bind(await sha256(token)).run();
     return json({ ok: true });
   }
-  if (!url.pathname.startsWith("/admin/questions") && !url.pathname.startsWith("/admin/reports") && !url.pathname.startsWith("/admin/settings")) return null;
+  if (!url.pathname.startsWith("/admin/questions") && !url.pathname.startsWith("/admin/settings")) return null;
   const denied = await admin(req, async () => (await sessionCheck(req,env.DB)) || (await isAdmin()));
   if (denied) return denied;
   if (url.pathname === "/admin/settings/ai" && req.method === "GET") {
@@ -236,27 +214,22 @@ export async function questionRoutes(req: Request, env: QuestionEnv, isAdmin: Ad
   }
   if (url.pathname === "/admin/questions/summary" && req.method === "GET") {
     const grouped = await env.DB.prepare("SELECT status,source,COUNT(*) AS total FROM questions GROUP BY status,source").all<{status:string;source:string;total:number}>();
-    const reportCount = await env.DB.prepare("SELECT COUNT(*) AS total FROM question_reports WHERE status='open'").first<{total:number}>();
     const pending = grouped.results.filter((r) => r.source === "bank" && ["legacy","pending"].includes(r.status)).reduce((n,r)=>n+r.total,0);
     const suggestions = grouped.results.filter((r) => r.source === "player" && r.status === "pending").reduce((n,r)=>n+r.total,0);
     const approved = grouped.results.filter((r) => r.status === "approved").reduce((n,r)=>n+r.total,0);
     const active = await activeQuestions(env.DB);
-    return json({ counts: { pending, approved, reports: reportCount?.total || 0, suggestions }, exclusiveApproved: active.exclusiveApproved, approvedTotal: active.coverage.reduce((n,c)=>n+c.approved,0), requiredTotal: categories.length * 10, coverage: active.coverage });
+    return json({ counts: { pending, approved, suggestions }, exclusiveApproved: active.exclusiveApproved, approvedTotal: active.coverage.reduce((n,c)=>n+c.approved,0), requiredTotal: categories.length * 10, coverage: active.coverage });
   }
   if (url.pathname === "/admin/questions/coverage" && req.method === "GET") {
     const active = await activeQuestions(env.DB);
     return json({ exclusiveApproved: active.exclusiveApproved, coverage: active.coverage, approvedTotal: active.coverage.reduce((n,c)=>n+c.approved,0), requiredTotal: categories.length * 10 });
-  }
-  if (url.pathname === "/admin/reports" && req.method === "GET") {
-    const rows = await env.DB.prepare("SELECT r.id,r.question_id,r.reason,r.status,r.reporter_name,r.reporter_email,r.details,r.notification_status,r.created_at,q.payload,COUNT(*) OVER(PARTITION BY r.question_id) AS report_count FROM question_reports r JOIN questions q ON q.id=r.question_id WHERE r.status='open' ORDER BY r.created_at DESC").all();
-    return json({ reports: rows.results });
   }
   if (url.pathname === "/admin/questions" && req.method === "GET") {
     const status = url.searchParams.get("status") || "pending";
     const source = url.searchParams.get("source") || "all";
     if (!["pending", "approved", "rejected"].includes(status)) throw Error("حالة المراجعة غير صالحة");
     const condition = status === "pending" ? "q.status IN ('pending','legacy')" : "q.status=?";
-    const query = "SELECT q.*,COUNT(r.id) AS report_count FROM questions q LEFT JOIN question_reports r ON r.question_id=q.id AND r.status='open' WHERE " + condition + " AND (?='all' OR q.source=?) AND (q.status!='legacy' OR q.source='bank') GROUP BY q.id ORDER BY q.created_at,q.id";
+    const query = "SELECT q.* FROM questions q WHERE " + condition + " AND (?='all' OR q.source=?) AND (q.status!='legacy' OR q.source='bank') ORDER BY q.created_at,q.id";
     const args = status === "pending" ? [source, source] : [status, source, source];
     const rows = await env.DB.prepare(query).bind(...args).all();
     return json({ questions: rows.results });
@@ -279,13 +252,6 @@ export async function questionRoutes(req: Request, env: QuestionEnv, isAdmin: Ad
     const result = await env.DB.prepare("UPDATE questions SET category_id=?,category=?,points=?,payload=?,status=?,updated_at=? WHERE id=?")
       .bind(question.categoryId, question.category, question.points, JSON.stringify(question), status, Date.now(), question.id).run();
     return json({ ok: result.meta.changes > 0, question, status });
-  }
-  const reportUpdate = url.pathname.match(/^\/admin\/reports\/(\d+)$/);
-  if (reportUpdate && req.method === "PUT") {
-    const input = await readBody(req);
-    if (!["closed", "ignored"].includes(String(input.status))) throw Error("حالة البلاغ غير صالحة");
-    await env.DB.prepare("UPDATE question_reports SET status=?,closed_at=? WHERE id=?").bind(input.status, Date.now(), Number(reportUpdate[1])).run();
-    return json({ ok: true });
   }
   const statusUpdate = url.pathname.match(/^\/admin\/questions\/(\d+)\/status$/);
   if (statusUpdate && req.method === "PUT") {
