@@ -183,7 +183,7 @@ export async function questionRoutes(req: Request, env: QuestionEnv, isAdmin: Ad
     const bootstrapPassword = b64(crypto.getRandomValues(new Uint8Array(32)));
     const hashed = await passwordHash(bootstrapPassword, saltBytes);
     for (const [key,value] of [["admin_password_salt",salt], ["admin_password_hash",hashed], ["ai_precheck_api_key",aiKey], ["ai_precheck_url",endpoint], ["ai_precheck_model",typeof input.model === "string" && input.model.trim() ? input.model.trim() : "gemini-3.8-flash"]] as const) {
-      await env.DB.prepare("INSERT INTO question_settings(key,value,updated_at) VALUES(?,?,?)").bind(key,value,now).run();
+      await env.DB.prepare("INSERT OR REPLACE INTO question_settings(key,value,updated_at) VALUES(?,?,?)").bind(key,value,now).run();
     }
     const sessionToken = b64(crypto.getRandomValues(new Uint8Array(32)));
     await env.DB.prepare("INSERT INTO question_admin_sessions(token_hash,created_at,expires_at) VALUES(?,?,?)").bind(await sha256(sessionToken),now,now+7*86400000).run();
@@ -239,7 +239,7 @@ export async function questionRoutes(req: Request, env: QuestionEnv, isAdmin: Ad
     if (mailFrom && (mailFrom.length > 254 || /[\r\n]/.test(mailFrom) || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(mailFrom.replace(/^.*<([^<>]+)>$/, "$1")))) throw Error("استخدم بريد إرسال صالحًا وموثقًا لدى Resend");
     const now = Date.now();
     for (const [key,value] of [["ai_precheck_api_key",apiKey], ["ai_precheck_url",endpoint], ["ai_precheck_model",model], ["notification_api_key",mailApiKey], ["notification_from",mailFrom]] as const) {
-      if (value) await env.DB.prepare("INSERT INTO question_settings(key,value,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at").bind(key,value,now).run();
+      if (value) await env.DB.prepare("INSERT OR REPLACE INTO question_settings(key,value,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at").bind(key,value,now).run();
     }
     return json({ ok: true, configured: Boolean(apiKey || env.AI_PRECHECK_API_KEY), mailConfigured: Boolean(mailApiKey || env.RESEND_API_KEY) });
   }
