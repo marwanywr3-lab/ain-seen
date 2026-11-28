@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 
 test('new question migration preserves the bank, excludes exact text duplicates, and keeps choices',()=>{
- const all=JSON.parse(readFileSync(new URL('../src/questions.json',import.meta.url),'utf8'));
+ const all=JSON.parse(readFileSync(new URL('../content/questions-backup-20261128.json',import.meta.url),'utf8'));
  const original=all.slice(0,1510),added=all.slice(1510),duplicate={...added[0],id:3000};
  const db=new DatabaseSync(':memory:');
  db.exec('CREATE TABLE question_bank(id INTEGER PRIMARY KEY,payload TEXT,revision INTEGER); CREATE TABLE question_bank_versions(version TEXT PRIMARY KEY,payload TEXT,revision INTEGER,created_at TEXT);');
