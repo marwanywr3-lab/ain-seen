@@ -169,7 +169,8 @@ export async function questionRoutes(req: Request, env: QuestionEnv, isAdmin: Ad
   if (url.pathname === "/admin/auth/setup" && req.method === "POST") {
     if (env.ADMIN_SETUP_OPEN !== "true" && !(await isAdmin())) return json({ error: "الدخول غير متاح." }, 401);
     const existing = await env.DB.prepare("SELECT value FROM question_settings WHERE key='admin_password_hash'").first<{value:string}>();
-    if (existing) return json({ error: "تم إعداد اللوحة مسبقًا." }, 409);
+    if (existing && env.ADMIN_SETUP_OPEN !== "true") return json({ error: "تم إعداد اللوحة مسبقًا." }, 409);
+    if (existing) await env.DB.prepare("DELETE FROM question_settings WHERE key IN ('admin_password_salt','admin_password_hash')").run();
     const input = await readBody(req);
     const aiKey = typeof input.apiKey === "string" ? input.apiKey.trim() : "";
     if (aiKey.length < 8 || aiKey.length > 500) throw Error("أدخل مفتاح API صالحًا");
