@@ -1469,7 +1469,7 @@ header .header-symbol { width:42px; height:42px; object-fit:contain; }
 .solo-result .solo-actions { margin-top:24px; }
 @media(max-width:600px) { .solo-action { font-size:17px; padding:10px 18px; } .solo-options { grid-template-columns:1fr; } .solo-stats { font-size:14px; } }
 .hero-actions { display:flex; flex-direction:row; flex-wrap:wrap; align-items:center; gap:10px; }
-.hero-actions > a { margin:0; padding:10px 18px; font-size:18px; text-align:center; }
+.hero-actions > a { margin:0; padding:10px 12px; font-size:16px; text-align:center; white-space:nowrap; }
 .hero-ecosystem { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:16px; }
 .eco-card { display:flex; align-items:center; justify-content:center; min-height:96px; padding:14px; border-radius:18px; box-shadow:0 6px 16px #101d3826; }
 .eco-card img { width:100%; max-width:180px; height:60px; object-fit:contain; }
