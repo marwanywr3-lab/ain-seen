@@ -375,9 +375,19 @@ export default function RemoteApp() {
             <div className="hero-content">
               <h1><picture><source media="(max-width: 550px)" srcSet="./redesign/brand/wordmark-nav.svg" /><img className="hero-wordmark" src="./redesign/brand/wordmark-hero.svg" alt="عين سين" /></picture></h1>
               <p>لعبة أسئلة ثقافية واجتماعية ممتعة<br /> للعب مع الأصدقاء والعائلة</p>
-              <a className="hero-action" href="#categories">ابدأ التحدي</a>
-              <a className="offline-action" href="#offline">العب أوفلاين</a>
-              <a className="solo-action" href="#solo">تحدي فردي (٣ دقائق)</a>
+              <div className="hero-actions">
+                <a className="hero-action" href="#categories">ابدأ التحدي</a>
+                <a className="offline-action" href="#offline">العب أوفلاين</a>
+                <a className="solo-action" href="#solo">تحدي فردي (٣ دقائق)</a>
+              </div>
+              <div className="hero-ecosystem">
+                <a className="eco-card eco-seen" href="https://ain-seen.marwanbarbood.com">
+                  <img src={new URL("./ainseen-white.svg", import.meta.url).href} alt="عين سين" />
+                </a>
+                <a className="eco-card eco-class" href="https://ain-class.marwanbarbood.com">
+                  <img src={new URL("./class-logo-dark.svg", import.meta.url).href} alt="عين class" />
+                </a>
+              </div>
             </div>
           </section>
           <section className="panel">
