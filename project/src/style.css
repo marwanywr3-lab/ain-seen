@@ -1468,14 +1468,15 @@ header .header-symbol { width:42px; height:42px; object-fit:contain; }
 .solo-result { text-align:center; margin-top:24px; }
 .solo-result .solo-actions { margin-top:24px; }
 @media(max-width:600px) { .solo-action { font-size:17px; padding:10px 18px; } .solo-options { grid-template-columns:1fr; } .solo-stats { font-size:14px; } }
-.hero-actions { display:flex; flex-direction:row; flex-wrap:wrap; align-items:center; gap:10px; }
-.hero-actions > a { margin:0; padding:10px 12px; font-size:16px; text-align:center; white-space:nowrap; }
-.hero-ecosystem { display:grid; grid-template-columns:minmax(0,260px); margin-top:16px; }
-.eco-card { display:flex; align-items:center; justify-content:center; min-height:96px; padding:14px; border-radius:18px; box-shadow:0 6px 16px #101d3826; }
-.eco-card img { width:100%; max-width:180px; height:60px; object-fit:contain; }
+.hero-actions, .hero-ecosystem { width:min(100%,440px); }
+.hero-actions { display:flex; flex-direction:row; flex-wrap:wrap; align-items:stretch; gap:10px; }
+.hero-actions > a { display:flex; flex:1 1 auto; align-items:center; justify-content:center; min-height:52px; margin:0; padding:8px 12px; border-radius:16px; font-size:16px; text-align:center; white-space:nowrap; }
+.hero-ecosystem { display:grid; grid-template-columns:minmax(0,1fr); margin-top:10px; }
+.eco-card { display:flex; align-items:center; justify-content:center; min-height:58px; padding:8px; border-radius:16px; box-shadow:0 7px 16px #101d3826; }
+.eco-card img { width:100%; max-width:150px; height:38px; object-fit:contain; }
 .eco-class { background:#00356b; }
 .redesign-home > .hero { padding-bottom:80px; }
-@media(max-width:600px) { .hero-actions { flex-direction:column; align-items:stretch; gap:6px; } .hero-actions > a { padding:7px 10px; font-size:15px; } .hero-ecosystem { grid-template-columns:minmax(0,1fr); margin-top:10px; } .eco-card { min-height:60px; padding:8px; } .eco-card img { height:34px; } }
+@media(max-width:600px) { .hero-actions { flex-direction:column; align-items:stretch; gap:6px; } .hero-actions > a { min-height:42px; padding:6px 10px; font-size:15px; } .hero-ecosystem { margin-top:6px; } .eco-card { min-height:48px; padding:6px; } .eco-card img { height:30px; } }
 .suggest-action { display:inline-block; margin:8px; padding:12px 24px; border:2px solid #101d38; border-radius:16px; background:#fff9f2; color:#101d38; font-size:19px; font-weight:800; text-decoration:none; }
 .suggest-nav-link { display:inline-block; padding:8px 13px; border:1px solid #f56818; border-radius:11px; background:#fff2e7; color:#a7430d !important; font-weight:900; text-decoration:none; }
 .question-dashboard,.suggestion-page { max-width:1100px; }
