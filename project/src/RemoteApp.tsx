@@ -381,9 +381,6 @@ export default function RemoteApp() {
                 <a className="solo-action" href="#solo">تحدي فردي (٣ دقائق)</a>
               </div>
               <div className="hero-ecosystem">
-                <a className="eco-card eco-seen" href="https://ain-seen.marwanbarbood.com">
-                  <img src={new URL("./ainseen-white.svg", import.meta.url).href} alt="عين سين" />
-                </a>
                 <a className="eco-card eco-class" href="https://ain-class.marwanbarbood.com">
                   <img src={new URL("./class-logo-dark.svg", import.meta.url).href} alt="عين class" />
                 </a>
