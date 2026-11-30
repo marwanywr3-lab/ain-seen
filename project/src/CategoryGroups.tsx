@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { categories, type Category } from "./catalog";
+import { upcomingCategories } from "./upcoming";
 
 // The order here is the order players see. A category missing from every group appears under «أخرى».
 const layout = [
@@ -7,9 +8,11 @@ const layout = [
   { id: "saudi", name: "السعودية", icon: "🌴", ids: ["c04", "c05", "c06", "c08", "c10", "c21", "c36"] },
   { id: "world", name: "دول وجغرافيا", icon: "🌍", ids: ["c01", "c13", "c17", "c25", "c33", "c34", "c18", "c28", "c19", "c09", "c29", "c31"] },
   { id: "knowledge", name: "تاريخ ولغة", icon: "📚", ids: ["c02", "c32", "c37"] },
-  { id: "sports", name: "رياضة وسيارات", icon: "⚽", ids: ["c44", "c43", "c41"] },
+  { id: "sports", name: "رياضة وسيارات", icon: "⚽", ids: ["c44", "c43", "c41", "c57", "c58", "c59"] },
   { id: "shops", name: "متاجر وماركات", icon: "🛍️", ids: ["c20", "c35", "c22", "c26", "c27", "c23"] },
-  { id: "games", name: "ألعاب وكرتون", icon: "🎮", ids: ["c39", "c40", "c42", "c14"] },
+  { id: "games", name: "ألعاب وكرتون", icon: "🎮", ids: ["c39", "c40", "c42", "c14", "c45", "c46"] },
+  { id: "anime", name: "أنمي", icon: "🍥", ids: ["c47", "c48", "c49"] },
+  { id: "screen", name: "أفلام ومسلسلات", icon: "🎬", ids: ["c50", "c51", "c52", "c53", "c54", "c55", "c56"] },
   { id: "tech", name: "تقنية وطيران", icon: "💻", ids: ["c11", "c12", "c38", "c24"] },
 ];
 
@@ -18,13 +21,23 @@ export interface CategoryGroup {
   name: string;
   icon: string;
   items: Category[];
+  soon: Upcoming[];
 }
+type Upcoming = (typeof upcomingCategories)[number];
 
 const placed = new Set(layout.flatMap((group) => group.ids));
 export const categoryGroups: CategoryGroup[] = [
-  ...layout.map(({ ids, ...group }) => ({ ...group, items: ids.flatMap((id) => categories.filter((c) => c.id === id)) })),
-  { id: "other", name: "أخرى", icon: "✨", items: categories.filter((c) => !placed.has(c.id)) },
-].filter((group) => group.items.length > 0);
+  ...layout.map(({ ids, ...group }) => ({
+    ...group,
+    items: ids.flatMap((id) => categories.filter((c) => c.id === id)),
+    soon: ids.flatMap((id) => upcomingCategories.filter((c) => c.id === id)),
+  })),
+  {
+    id: "other", name: "أخرى", icon: "✨",
+    items: categories.filter((c) => !placed.has(c.id)),
+    soon: upcomingCategories.filter((c) => !placed.has(c.id)),
+  },
+].filter((group) => group.items.length + group.soon.length > 0);
 
 const chosenIn = (group: CategoryGroup, selected: string[]) =>
   group.items.filter((c) => selected.includes(c.id)).length;
@@ -39,12 +52,12 @@ function storedGrouped(): boolean {
 }
 
 /** The category cards, either under their groups or as one list, as the player prefers. */
-export function CategorySections({ selected, gridClass, wrapperClass, renderCard, soon }: {
+export function CategorySections({ selected, gridClass, wrapperClass, renderCard, renderSoon }: {
   selected: string[];
   gridClass: string;
   wrapperClass?: string;
   renderCard: (category: Category) => ReactNode;
-  soon: ReactNode[];
+  renderSoon: (category: Upcoming) => ReactNode;
 }) {
   const [grouped, setGrouped] = useState(storedGrouped);
   const [active, setActive] = useState("all");
@@ -69,15 +82,17 @@ export function CategorySections({ selected, gridClass, wrapperClass, renderCard
             {categoryGroups.filter((group) => active === "all" || group.id === active).map((group) => (
               <div className="category-group" key={group.id}>
                 <GroupHeading group={group} selected={selected} />
-                <div className={gridClass}>{group.items.map(renderCard)}</div>
+                <div className={gridClass}>
+                  {group.items.map(renderCard)}
+                  {group.soon.map(renderSoon)}
+                </div>
               </div>
             ))}
-            {active === "all" && soon.length > 0 && <div className={gridClass}>{soon}</div>}
           </>
         ) : (
           <div className={`${gridClass} flat-categories`}>
             {categories.map(renderCard)}
-            {soon}
+            {upcomingCategories.map(renderSoon)}
           </div>
         )}
       </div>
@@ -108,7 +123,11 @@ function GroupHeading({ group, selected }: { group: CategoryGroup; selected: str
     <h3 className="group-heading">
       <span aria-hidden="true">{group.icon}</span>
       {group.name}
-      <small>{count > 0 ? `اخترت ${count.toLocaleString("ar-SA")} من ` : ""}{group.items.length.toLocaleString("ar-SA")}</small>
+      <small>
+        {group.items.length === 0
+          ? "قريبًا"
+          : `${count > 0 ? `اخترت ${count.toLocaleString("ar-SA")} من ` : ""}${group.items.length.toLocaleString("ar-SA")}`}
+      </small>
     </h3>
   );
 }

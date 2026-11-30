@@ -1,11 +1,18 @@
 import { useEffect, useState } from "react";
 import { categories } from "./catalog";
 
-// Change this key together with the list when announcing another batch of categories.
-const seenKey = "ain-seen-new-categories-c39-c44";
-const announced = ["c39", "c40", "c41", "c42", "c43", "c44"];
+// Each batch is announced by itself once its categories are in the catalog, so a batch listed here
+// while still upcoming needs no further change when its questions arrive.
+const batches = [
+  ["c39", "c40", "c41", "c42", "c43", "c44"],
+  ["c45", "c46", "c47", "c48", "c49", "c50", "c51", "c52", "c53", "c54", "c55", "c56", "c57", "c58", "c59"],
+];
+const announced =
+  batches.map((batch) => categories.filter((c) => batch.includes(c.id))).filter((list) => list.length > 0).pop() ?? [];
+const seenKey = `ain-seen-new-categories-${announced[0]?.id}-${announced[announced.length - 1]?.id}`;
 
 function unseen(): boolean {
+  if (announced.length === 0) return false;
   try {
     return localStorage.getItem(seenKey) === null;
   } catch {
@@ -36,11 +43,11 @@ export function NewCategories() {
   }, [open]);
   if (!open) return null;
   return (
-    <aside className="new-categories" role="dialog" aria-labelledby="new-categories-title">
+    <aside className={announced.length > 6 ? "new-categories many" : "new-categories"} role="dialog" aria-labelledby="new-categories-title">
       <button type="button" className="new-categories-close" aria-label="إغلاق الإعلان" onClick={close}>✕</button>
       <h2 id="new-categories-title">جرب الفئات الجديدة 🎉</h2>
       <ul>
-        {categories.filter((c) => announced.includes(c.id)).map((c) => (
+        {announced.map((c) => (
           <li key={c.id}>
             <img src={`./redesign/categories/${c.id}.webp`} alt="" width="120" height="120" />
             <span>{c.name.split(" (")[0]}</span>
