@@ -3,6 +3,7 @@ import { categories, POINTS, SOLO_DURATION_SECONDS, SOLO_QUESTION_COUNT } from "
 import { parseQuestions, type Question } from "./engine";
 import { api } from "./client";
 import { upcomingCategories } from "./upcoming";
+import { GroupHeading, GroupTabs, visibleGroups } from "./CategoryGroups";
 
 type Stage = "loading" | "selecting" | "playing" | "finished";
 function shuffle<T>(items: T[]): T[] {
@@ -41,6 +42,7 @@ export function SoloChallenge({base}:{base:string}) {
   const [loadError, setLoadError] = useState("");
   const [stage, setStage] = useState<Stage>("loading");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [group, setGroup] = useState("all");
   const [deck, setDeck] = useState<Question[]>([]);
   const [index, setIndex] = useState(0);
   const [chosen, setChosen] = useState<string | null>(null);
@@ -122,31 +124,43 @@ export function SoloChallenge({base}:{base:string}) {
           <h1>اختر فئات التحدي</h1>
           <p>اختر ٦ فئات من أصل ٤٤. سيضم التحدي ١٨ سؤالًا من اختياراتك، ووقته ٣ دقائق.</p>
           <div className="solo-picker-heading"><b>الفئات المختارة</b><strong role="status">{selectedIds.length.toLocaleString("ar-SA")} / ٦</strong></div>
-          <div className="solo-category-grid">
-            {categories.map((category) => {
-              const selected = selectedIds.includes(category.id);
-              return (
-                <button
-                  type="button"
-                  key={category.id}
-                  className={selected ? "solo-category-choice chosen" : "solo-category-choice"}
-                  aria-pressed={selected}
-                  disabled={!selected && selectedIds.length === 6}
-                  onClick={() => setSelectedIds((current) => selected ? current.filter((id) => id !== category.id) : [...current, category.id])}
-                >
-                  <img src={"./redesign/categories/" + category.id + ".webp"} alt="" loading="lazy" width="96" height="96" />
-                  <span>{category.name.split(" (")[0]}</span>
-                  <b aria-hidden="true">{selected ? "✓" : "+"}</b>
-                </button>
-              );
-            })}
-            {upcomingCategories.map((category) => (
-              <button type="button" key={category.id} className="solo-category-choice upcoming" disabled title="تُفتح هذه الفئة بعد إضافة أسئلتها">
-                <img src={category.image} alt="" loading="lazy" width="96" height="96" />
-                <span>{category.name}</span>
-                <b>قريبًا</b>
-              </button>
+          <GroupTabs active={group} onChange={setGroup} selected={selectedIds} />
+          <div className="solo-groups">
+            {visibleGroups(group).map((section) => (
+              <div className="category-group" key={section.id}>
+                <GroupHeading group={section} selected={selectedIds} />
+                <div className="solo-category-grid">
+                  {section.items.map((category) => {
+                    const selected = selectedIds.includes(category.id);
+                    return (
+                      <button
+                        type="button"
+                        key={category.id}
+                        className={selected ? "solo-category-choice chosen" : "solo-category-choice"}
+                        aria-pressed={selected}
+                        disabled={!selected && selectedIds.length === 6}
+                        onClick={() => setSelectedIds((current) => selected ? current.filter((id) => id !== category.id) : [...current, category.id])}
+                      >
+                        <img src={"./redesign/categories/" + category.id + ".webp"} alt="" loading="lazy" width="96" height="96" />
+                        <span>{category.name.split(" (")[0]}</span>
+                        <b aria-hidden="true">{selected ? "✓" : "+"}</b>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             ))}
+            {group === "all" && upcomingCategories.length > 0 && (
+              <div className="solo-category-grid">
+                {upcomingCategories.map((category) => (
+                  <button type="button" key={category.id} className="solo-category-choice upcoming" disabled title="تُفتح هذه الفئة بعد إضافة أسئلتها">
+                    <img src={category.image} alt="" loading="lazy" width="96" height="96" />
+                    <span>{category.name}</span>
+                    <b>قريبًا</b>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
           <p>كل فئة تمنحك سؤالًا بقيمة ٢٠٠ وآخر بـ٤٠٠ وثالثًا بـ٦٠٠ نقطة. الإجابة الخاطئة أو التخطي لا يخصم نقاطًا.</p>
           {loadError && <p className="error" role="alert">{loadError}</p>}
