@@ -75,7 +75,7 @@ async function body(req: Request): Promise<unknown> {
 }
 const token = () => crypto.randomUUID() + crypto.randomUUID();
 // A room snapshot must stay under the 2 MB Durable Object and D1 value limit.
-const ROOM_QUESTIONS_PER_BUCKET = 12;
+const ROOM_QUESTIONS_PER_BUCKET = 8;
 function roomPool(questions: Question[]): Question[] {
   const buckets = new Map<string, Question[]>();
   for (const q of questions) {
