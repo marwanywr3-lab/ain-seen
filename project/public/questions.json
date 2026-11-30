@@ -54702,5 +54702,4805 @@
       "الشبكات الذاتية"
     ],
     "hint": "تبدأ الإجابة بالحرف: ا"
+  },
+  {
+    "id": 103421,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "ما الاسم الحقيقي لمبتكر ماينكرافت المعروف بلقب Notch؟",
+    "answer": "Markus Persson",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "Markus Persson",
+      "Jens Bergensten",
+      "Carl Manneh",
+      "Daniel Rosenfeld"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: M"
+  },
+  {
+    "id": 103422,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "ما الشركة التي استحوذت على Mojang عام 2014؟",
+    "answer": "مايكروسوفت",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "سوني",
+      "مايكروسوفت",
+      "غوغل",
+      "نينتندو"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: م"
+  },
+  {
+    "id": 103423,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "من الممثل الذي أدّى دور Steve في فيلم A Minecraft Movie عام 2025؟",
+    "answer": "Jack Black",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "Jason Momoa",
+      "Chris Pratt",
+      "Jack Black",
+      "Jack Nicholson"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: J"
+  },
+  {
+    "id": 103424,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "ما العنصر الوحيد الذي يقبله Piglin في المقايضة؟",
+    "answer": "Gold Ingot",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "Emerald",
+      "Diamond",
+      "Iron Ingot",
+      "Gold Ingot"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: G"
+  },
+  {
+    "id": 103425,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "في أي مبنى داخل النذر يظهر مخلوق Blaze؟",
+    "answer": "Nether Fortress",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "Nether Fortress",
+      "Bastion Remnant",
+      "Stronghold",
+      "Woodland Mansion"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: N"
+  },
+  {
+    "id": 103426,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "ما الذي يوضع رأسًا فوق كتلتي ثلج لصنع Snow Golem؟",
+    "answer": "Carved Pumpkin",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "Melon",
+      "Carved Pumpkin",
+      "Hay Bale",
+      "Cake"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: C"
+  },
+  {
+    "id": 103427,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "كم كتلة حديد تحتاج لبناء Iron Golem؟",
+    "answer": "4",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "3",
+      "5",
+      "4",
+      "6"
+    ],
+    "hint": "الإجابة عدد مكوّن من خانة واحدة"
+  },
+  {
+    "id": 103428,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "ما الأداة المستخدمة لاستخراج الأغراض من Suspicious Sand؟",
+    "answer": "Brush",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "Shovel",
+      "Hoe",
+      "Shears",
+      "Brush"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: B"
+  },
+  {
+    "id": 103429,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "ما المخلوق القابل للركوب الذي يظهر في قرى الصحراء وأُضيف في تحديث Trails & Tales؟",
+    "answer": "Camel",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "Camel",
+      "Horse",
+      "Llama",
+      "Donkey"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: C"
+  },
+  {
+    "id": 103430,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "كم دقيقة حقيقية يستغرق يوم كامل في ماينكرافت؟",
+    "answer": "20",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "10",
+      "20",
+      "15",
+      "30"
+    ],
+    "hint": "الإجابة عدد مكوّن من خانتين"
+  },
+  {
+    "id": 103431,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "ما اسم الأجنحة التي تسمح للاعب بالطيران الشراعي في ماينكرافت؟",
+    "answer": "Elytra",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "Trident",
+      "Totem of Undying",
+      "Elytra",
+      "Saddle"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: E"
+  },
+  {
+    "id": 103432,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "ما السلاح ثلاثي الرؤوس الذي يُسقطه مخلوق Drowned؟",
+    "answer": "Trident",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "Bow",
+      "Crossbow",
+      "Mace",
+      "Trident"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: T"
+  },
+  {
+    "id": 103433,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "ما المخلوق البحري الذي يقود اللاعب إلى الكنز إذا أطعمه سمكًا؟",
+    "answer": "Dolphin",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "Dolphin",
+      "Turtle",
+      "Squid",
+      "Axolotl"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: D"
+  },
+  {
+    "id": 103434,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "ما اسم الشركة التي أسسها Notch عام 2009 لتطوير ماينكرافت؟",
+    "answer": "Mojang",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "Rovio",
+      "Mojang",
+      "Supercell",
+      "Valve"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: M"
+  },
+  {
+    "id": 103435,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "ما اسم الوحش الأعمى في بيوم Deep Dark الذي أُضيف في تحديث The Wild Update؟",
+    "answer": "Warden",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "Wither",
+      "Ravager",
+      "Warden",
+      "Elder Guardian"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: W"
+  },
+  {
+    "id": 103436,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "بحسب Mojang، أي حيوان كان من المفترض أن يكون عليه مخلوق Creeper قبل خطأ في البرمجة؟",
+    "answer": "Pig",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Cow",
+      "Sheep",
+      "Chicken",
+      "Pig"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: P"
+  },
+  {
+    "id": 103437,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "أي مخلوق يُسقط Totem of Undying عند هزيمته؟",
+    "answer": "Evoker",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Evoker",
+      "Vindicator",
+      "Pillager",
+      "Witch"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: E"
+  },
+  {
+    "id": 103438,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "في أي مبنى يظهر مخلوق Evoker بشكل طبيعي في العالم؟",
+    "answer": "Woodland Mansion",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Pillager Outpost",
+      "Woodland Mansion",
+      "Ocean Monument",
+      "Stronghold"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: W"
+  },
+  {
+    "id": 103439,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "أي جرعة تُصنع بإضافة Ghast Tear إلى Awkward Potion؟",
+    "answer": "Regeneration",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Strength",
+      "Healing",
+      "Regeneration",
+      "Swiftness"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: R"
+  },
+  {
+    "id": 103440,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "ما الوقود الذي يحتاجه Brewing Stand ليعمل؟",
+    "answer": "Blaze Powder",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Redstone Dust",
+      "Glowstone Dust",
+      "Coal",
+      "Blaze Powder"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: B"
+  },
+  {
+    "id": 103441,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "كم إطارًا في بوابة End Portal يجب ملؤها بـ Eye of Ender لتفعيلها؟",
+    "answer": "12",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "12",
+      "8",
+      "10",
+      "16"
+    ],
+    "hint": "الإجابة عدد مكوّن من خانتين"
+  },
+  {
+    "id": 103442,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "كم Bookshelf تحتاج حول Enchanting Table للوصول إلى سحر المستوى 30؟",
+    "answer": "15",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "10",
+      "15",
+      "12",
+      "20"
+    ],
+    "hint": "الإجابة عدد مكوّن من خانتين"
+  },
+  {
+    "id": 103443,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "كم سبيكة ذهب تحتاج لصنع Netherite Ingot واحدة؟",
+    "answer": "4",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "2",
+      "6",
+      "4",
+      "8"
+    ],
+    "hint": "الإجابة عدد مكوّن من خانة واحدة"
+  },
+  {
+    "id": 103444,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "أي جرعة تُصنع باستخدام Phantom Membrane؟",
+    "answer": "Slow Falling",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Invisibility",
+      "Water Breathing",
+      "Fire Resistance",
+      "Slow Falling"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: S"
+  },
+  {
+    "id": 103445,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "من الملحنة التي ألّفت مقطوعة Pigstep؟",
+    "answer": "Lena Raine",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Lena Raine",
+      "Kumi Tanioka",
+      "Aaron Cherof",
+      "Yoko Shimomura"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: L"
+  },
+  {
+    "id": 103446,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "ما الاسم الحقيقي للملحن C418 صاحب موسيقى ماينكرافت الأصلية؟",
+    "answer": "Daniel Rosenfeld",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Markus Persson",
+      "Daniel Rosenfeld",
+      "Jens Bergensten",
+      "Carl Manneh"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: D"
+  },
+  {
+    "id": 103447,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "ما اسم التحديث رقم 1.13 الذي أضاف Trident والدلافين والسلاحف؟",
+    "answer": "Update Aquatic",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Nether Update",
+      "Caves & Cliffs",
+      "Update Aquatic",
+      "Village & Pillage"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: U"
+  },
+  {
+    "id": 103448,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "ما رقم إصدار تحديث The Wild Update؟",
+    "answer": "1.19",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "1.17",
+      "1.18",
+      "1.20",
+      "1.19"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: 1"
+  },
+  {
+    "id": 103449,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "ما اسم التحديث الذي أضاف Sniffer وبيوم Cherry Grove؟",
+    "answer": "Trails & Tales",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Trails & Tales",
+      "The Wild Update",
+      "Caves & Cliffs",
+      "Tricky Trials"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: T"
+  },
+  {
+    "id": 103450,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "إلى أي مخلوق يتحول Zombie إذا بقي تحت الماء مدة طويلة؟",
+    "answer": "Drowned",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Husk",
+      "Drowned",
+      "Zombie Villager",
+      "Guardian"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: D"
+  },
+  {
+    "id": 103451,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "ما التأثير الذي يُصيب به Elder Guardian اللاعب ليمنعه من الحفر بسرعة؟",
+    "answer": "Mining Fatigue",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Slowness",
+      "Weakness",
+      "Mining Fatigue",
+      "Blindness"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: M"
+  },
+  {
+    "id": 103452,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "ما الكتلة التي تُرتّب على شكل T لاستدعاء Wither؟",
+    "answer": "Soul Sand",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Netherrack",
+      "Obsidian",
+      "Iron Block",
+      "Soul Sand"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: S"
+  },
+  {
+    "id": 103453,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "ما الكتلة الوحيدة التي تُصنع باستخدام Nether Star؟",
+    "answer": "Beacon",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Beacon",
+      "Conduit",
+      "Respawn Anchor",
+      "Lodestone"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: B"
+  },
+  {
+    "id": 103454,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "في Java Edition، كم Stronghold توجد في الحلقة الأولى حول مركز العالم؟",
+    "answer": "3",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "1",
+      "3",
+      "4",
+      "6"
+    ],
+    "hint": "الإجابة عدد مكوّن من خانة واحدة"
+  },
+  {
+    "id": 103455,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "من الممثل الذي أدّى دور Garrett في فيلم A Minecraft Movie عام 2025؟",
+    "answer": "Jason Momoa",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Dwayne Johnson",
+      "Chris Pratt",
+      "Jason Momoa",
+      "Jack Black"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: J"
+  },
+  {
+    "id": 103456,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "ما الاسم الذي حملته أقدم نسخة معروفة من ماينكرافت صنعها Notch عام 2009؟",
+    "answer": "Cave Game",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "Block World",
+      "Dig Quest",
+      "Stone Land",
+      "Cave Game"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: C"
+  },
+  {
+    "id": 103457,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "في أي حدث صدرت النسخة الكاملة من ماينكرافت يوم 18 نوفمبر 2011؟",
+    "answer": "MINECON 2011",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "MINECON 2011",
+      "E3 2011",
+      "Gamescom 2011",
+      "PAX 2011"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: M"
+  },
+  {
+    "id": 103458,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "بكم استحوذت مايكروسوفت على Mojang عام 2014؟",
+    "answer": "2.5 مليار دولار",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "1 مليار دولار",
+      "2.5 مليار دولار",
+      "2 مليار دولار",
+      "3.5 مليار دولار"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: 2"
+  },
+  {
+    "id": 103459,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "من مخرج فيلم A Minecraft Movie الصادر عام 2025؟",
+    "answer": "Jared Hess",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "Jared Bush",
+      "Jon Favreau",
+      "Jared Hess",
+      "Rob Letterman"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: J"
+  },
+  {
+    "id": 103460,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "ما أدنى ارتفاع Y في العوالم الجديدة منذ تحديث 1.18؟",
+    "answer": "-64",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "-32",
+      "-128",
+      "0",
+      "-64"
+    ],
+    "hint": "الإجابة عدد سالب"
+  },
+  {
+    "id": 103461,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "كم Tick يستغرق اليوم الكامل في ماينكرافت؟",
+    "answer": "24000",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "24000",
+      "12000",
+      "20000",
+      "36000"
+    ],
+    "hint": "الإجابة عدد مكوّن من ٥ خانات"
+  },
+  {
+    "id": 103462,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "ما احتمال أن ينكسر Eye of Ender عند رميه؟",
+    "answer": "1 من 5",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "1 من 2",
+      "1 من 5",
+      "1 من 10",
+      "1 من 3"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: 1"
+  },
+  {
+    "id": 103463,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "كم Elder Guardian يوجد في كل Ocean Monument؟",
+    "answer": "3",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "1",
+      "2",
+      "3",
+      "4"
+    ],
+    "hint": "الإجابة عدد مكوّن من خانة واحدة"
+  },
+  {
+    "id": 103464,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "ما المخلوقات الطائرة التي يستدعيها Evoker لمهاجمة اللاعب؟",
+    "answer": "Vex",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "Phantom",
+      "Allay",
+      "Bat",
+      "Vex"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: V"
+  },
+  {
+    "id": 103465,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "ما جنسية الملحن C418؟",
+    "answer": "ألماني",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "ألماني",
+      "سويدي",
+      "هولندي",
+      "أمريكي"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: أ"
+  },
+  {
+    "id": 103466,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "ما اسم ألبوم C418 الثاني لموسيقى ماينكرافت الصادر عام 2013؟",
+    "answer": "Minecraft – Volume Beta",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "Minecraft – Volume Gamma",
+      "Minecraft – Volume Beta",
+      "Minecraft – Volume Alpha",
+      "Minecraft – Volume Omega"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: M"
+  },
+  {
+    "id": 103467,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "أي بذور قديمة يستخرجها Sniffer من الأرض بالإضافة إلى Pitcher Pod؟",
+    "answer": "Torchflower Seeds",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "Pumpkin Seeds",
+      "Beetroot Seeds",
+      "Torchflower Seeds",
+      "Melon Seeds"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: T"
+  },
+  {
+    "id": 103468,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "يُصنع Brewing Stand من Blaze Rod واحدة وثلاث كتل من أي مادة؟",
+    "answer": "Cobblestone",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "Stone",
+      "Netherrack",
+      "Iron Ingot",
+      "Cobblestone"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: C"
+  },
+  {
+    "id": 103469,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "ما الزهرة التي قد يُسقطها Iron Golem عند هزيمته؟",
+    "answer": "Poppy",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "Poppy",
+      "Dandelion",
+      "Cornflower",
+      "Tulip"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: P"
+  },
+  {
+    "id": 103470,
+    "categoryId": "c39",
+    "category": "MINECRAFT",
+    "question": "ما البيوم المستنقعي الذي أُضيف مع الضفادع في تحديث The Wild Update؟",
+    "answer": "Mangrove Swamp",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "Cherry Grove",
+      "Mangrove Swamp",
+      "Mushroom Fields",
+      "Lush Caves"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: M"
+  },
+  {
+    "id": 103471,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "ما المنتج الذي بدأت به نينتندو عند تأسيسها عام 1889؟",
+    "answer": "أوراق لعب هانافودا",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "ألعاب خشبية",
+      "آلات خياطة",
+      "أكياس أرز",
+      "أوراق لعب هانافودا"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: أ"
+  },
+  {
+    "id": 103472,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "في أي مدينة يابانية يقع المقر الرئيسي لشركة نينتندو؟",
+    "answer": "كيوتو",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "كيوتو",
+      "طوكيو",
+      "أوساكا",
+      "ناغويا"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ك"
+  },
+  {
+    "id": 103473,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "ما اسم شقيق ماريو التوأم الأصغر؟",
+    "answer": "Luigi",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "Wario",
+      "Luigi",
+      "Toad",
+      "Yoshi"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: L"
+  },
+  {
+    "id": 103474,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "من مبتكر شخصية ماريو؟",
+    "answer": "Shigeru Miyamoto",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "Masahiro Sakurai",
+      "Satoru Iwata",
+      "Shigeru Miyamoto",
+      "Koji Kondo"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: S"
+  },
+  {
+    "id": 103475,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "ما اسم بطل سلسلة The Legend of Zelda؟",
+    "answer": "Link",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "Zelda",
+      "Ganon",
+      "Navi",
+      "Link"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: L"
+  },
+  {
+    "id": 103476,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "ما اسم المملكة التي تدور فيها أحداث The Legend of Zelda؟",
+    "answer": "Hyrule",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "Hyrule",
+      "Mushroom Kingdom",
+      "Dream Land",
+      "Kanto"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: H"
+  },
+  {
+    "id": 103477,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "ما الشركة التي طوّرت ألعاب Pokémon الأولى؟",
+    "answer": "Game Freak",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "HAL Laboratory",
+      "Game Freak",
+      "Retro Studios",
+      "Intelligent Systems"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: G"
+  },
+  {
+    "id": 103478,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "من الشرير الرئيسي في سلسلة Kirby؟",
+    "answer": "King Dedede",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "Bowser",
+      "Ganon",
+      "King Dedede",
+      "Wario"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: K"
+  },
+  {
+    "id": 103479,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "في أي عام صدر جهاز Nintendo Switch الأول؟",
+    "answer": "2017",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "2015",
+      "2016",
+      "2018",
+      "2017"
+    ],
+    "hint": "الإجابة عدد مكوّن من ٤ خانات"
+  },
+  {
+    "id": 103480,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "في أي لعبة ظهر ماريو لأول مرة عام 1981؟",
+    "answer": "Donkey Kong",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "Donkey Kong",
+      "Super Mario Bros.",
+      "Mario Bros.",
+      "Mario Kart"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: D"
+  },
+  {
+    "id": 103481,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "من الممثل الذي أدّى صوت ماريو في فيلم The Super Mario Bros. Movie عام 2023؟",
+    "answer": "Chris Pratt",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "Jack Black",
+      "Chris Pratt",
+      "Charlie Day",
+      "Seth Rogen"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: C"
+  },
+  {
+    "id": 103482,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "ما اسم جهاز الألعاب المحمول الذي أطلقته نينتندو عام 1989؟",
+    "answer": "Game Boy",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "Game Gear",
+      "Atari Lynx",
+      "Game Boy",
+      "WonderSwan"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: G"
+  },
+  {
+    "id": 103483,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "في أي مدينة ترفيهية افتُتحت منطقة Super Nintendo World عام 2021؟",
+    "answer": "Universal Studios Japan",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "Tokyo Disneyland",
+      "Legoland Japan",
+      "Fuji-Q Highland",
+      "Universal Studios Japan"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: U"
+  },
+  {
+    "id": 103484,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "ما بوكيمون البداية الناري في ألعاب Pokémon الأولى؟",
+    "answer": "Charmander",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "Charmander",
+      "Vulpix",
+      "Ponyta",
+      "Growlithe"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: C"
+  },
+  {
+    "id": 103485,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "ما اللعبة التي صدرت في حزمة مع Nintendo Switch 2 عند إطلاقه؟",
+    "answer": "Mario Kart World",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "Super Mario Odyssey",
+      "Mario Kart World",
+      "Donkey Kong Bananza",
+      "Mario Party Jamboree"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: M"
+  },
+  {
+    "id": 103486,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "في أي عام تأسست نينتندو؟",
+    "answer": "1889",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "1902",
+      "1923",
+      "1889",
+      "1947"
+    ],
+    "hint": "الإجابة عدد مكوّن من ٤ خانات"
+  },
+  {
+    "id": 103487,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "من مؤسس شركة نينتندو؟",
+    "answer": "Fusajiro Yamauchi",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Hiroshi Yamauchi",
+      "Satoru Iwata",
+      "Gunpei Yokoi",
+      "Fusajiro Yamauchi"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: F"
+  },
+  {
+    "id": 103488,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "ما الاسم الذي حمله ماريو عند ظهوره الأول في Donkey Kong؟",
+    "answer": "Jumpman",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Jumpman",
+      "Mr. Game",
+      "Plumber Man",
+      "Super Man"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: J"
+  },
+  {
+    "id": 103489,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "ما مهنة ماريو في لعبة Donkey Kong الأولى؟",
+    "answer": "نجّار",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "سبّاك",
+      "نجّار",
+      "طبيب",
+      "رجل إطفاء"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ن"
+  },
+  {
+    "id": 103490,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "ما اسم الجهاز المنزلي الذي أطلقته نينتندو عام 2006 بأذرع تتحسس الحركة؟",
+    "answer": "Wii",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Wii U",
+      "GameCube",
+      "Wii",
+      "Nintendo 64"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: W"
+  },
+  {
+    "id": 103491,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "من مبتكر شخصية Kirby؟",
+    "answer": "Masahiro Sakurai",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Shigeru Miyamoto",
+      "Satoshi Tajiri",
+      "Eiji Aonuma",
+      "Masahiro Sakurai"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: M"
+  },
+  {
+    "id": 103492,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "ما الشركة التي طوّرت ألعاب Kirby؟",
+    "answer": "HAL Laboratory",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "HAL Laboratory",
+      "Game Freak",
+      "Retro Studios",
+      "Rare"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: H"
+  },
+  {
+    "id": 103493,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "ما اسم الكوكب الذي يعيش عليه Kirby؟",
+    "answer": "Popstar",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Zebes",
+      "Popstar",
+      "Hyrule",
+      "Corneria"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: P"
+  },
+  {
+    "id": 103494,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "على أي جهاز صدرت أول لعبة Kirby عام 1992؟",
+    "answer": "Game Boy",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "NES",
+      "Super Nintendo",
+      "Game Boy",
+      "Virtual Boy"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: G"
+  },
+  {
+    "id": 103495,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "من مبتكر سلسلة Pokémon؟",
+    "answer": "Satoshi Tajiri",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Shigeru Miyamoto",
+      "Junichi Masuda",
+      "Ken Sugimori",
+      "Satoshi Tajiri"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: S"
+  },
+  {
+    "id": 103496,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "كم عدد البوكيمونات في ألعاب Pokémon الأولى Red و Green؟",
+    "answer": "151",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "151",
+      "100",
+      "150",
+      "251"
+    ],
+    "hint": "الإجابة عدد مكوّن من ٣ خانات"
+  },
+  {
+    "id": 103497,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "ما اسم المنطقة التي تدور فيها أحداث Pokémon Red و Green؟",
+    "answer": "Kanto",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Johto",
+      "Kanto",
+      "Hoenn",
+      "Sinnoh"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: K"
+  },
+  {
+    "id": 103498,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "من الشرير الرئيسي في أول لعبة The Legend of Zelda؟",
+    "answer": "Ganon",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Bowser",
+      "Ridley",
+      "Ganon",
+      "Dedede"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: G"
+  },
+  {
+    "id": 103499,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "من الملحن الذي ألّف موسيقى Super Mario Bros. و The Legend of Zelda الأصليتين؟",
+    "answer": "Koji Kondo",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Nobuo Uematsu",
+      "Hirokazu Tanaka",
+      "Yoko Shimomura",
+      "Koji Kondo"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: K"
+  },
+  {
+    "id": 103500,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "من تولّى رئاسة نينتندو من 2002 إلى 2015؟",
+    "answer": "Satoru Iwata",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Satoru Iwata",
+      "Hiroshi Yamauchi",
+      "Tatsumi Kimishima",
+      "Reggie Fils-Aimé"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: S"
+  },
+  {
+    "id": 103501,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "في أي عام صدرت لعبة Super Mario Bros.؟",
+    "answer": "1985",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "1981",
+      "1985",
+      "1983",
+      "1988"
+    ],
+    "hint": "الإجابة عدد مكوّن من ٤ خانات"
+  },
+  {
+    "id": 103502,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "ما اسم جهاز Famicom خارج اليابان؟",
+    "answer": "Nintendo Entertainment System",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Super Nintendo",
+      "Sega Genesis",
+      "Nintendo Entertainment System",
+      "Master System"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: N"
+  },
+  {
+    "id": 103503,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "في أي مدينة افتُتح متحف نينتندو عام 2024؟",
+    "answer": "Uji",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Tokyo",
+      "Osaka",
+      "Nara",
+      "Uji"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: U"
+  },
+  {
+    "id": 103504,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "في أي عام أطلقت نينتندو أجهزة Game & Watch؟",
+    "answer": "1980",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "1980",
+      "1975",
+      "1983",
+      "1986"
+    ],
+    "hint": "الإجابة عدد مكوّن من ٤ خانات"
+  },
+  {
+    "id": 103505,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "أي حيوان يمثّله King Dedede في سلسلة Kirby؟",
+    "answer": "بطريق",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "بطة",
+      "بطريق",
+      "بومة",
+      "فقمة"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ب"
+  },
+  {
+    "id": 103506,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "بحسب الرواية المشهورة، من صاحب الاسم الذي سُمّي عليه ماريو؟",
+    "answer": "Mario Segale",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "Mario Andretti",
+      "Mario Puzo",
+      "Mario Segale",
+      "Mario Lemieux"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: M"
+  },
+  {
+    "id": 103507,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "ما الاسم الذي حمله Kirby أثناء تطوير لعبته الأولى؟",
+    "answer": "Popopo",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "Puffball",
+      "Kirbo",
+      "Dededa",
+      "Popopo"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: P"
+  },
+  {
+    "id": 103508,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "على أي جهاز صدرت أول لعبة The Legend of Zelda في اليابان؟",
+    "answer": "Famicom Disk System",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "Famicom Disk System",
+      "Game Boy",
+      "Super Famicom",
+      "Virtual Boy"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: F"
+  },
+  {
+    "id": 103509,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "كم قطعة من Triforce of Wisdom يجمعها اللاعب في أول لعبة Zelda؟",
+    "answer": "8",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "3",
+      "8",
+      "6",
+      "10"
+    ],
+    "hint": "الإجابة عدد مكوّن من خانة واحدة"
+  },
+  {
+    "id": 103510,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "من شارك Shigeru Miyamoto في تصميم أول لعبة The Legend of Zelda؟",
+    "answer": "Takashi Tezuka",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "Eiji Aonuma",
+      "Satoru Iwata",
+      "Takashi Tezuka",
+      "Gunpei Yokoi"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: T"
+  },
+  {
+    "id": 103511,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "في أي عام صدرت Pokémon Red و Green في اليابان؟",
+    "answer": "1996",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "1994",
+      "1995",
+      "1998",
+      "1996"
+    ],
+    "hint": "الإجابة عدد مكوّن من ٤ خانات"
+  },
+  {
+    "id": 103512,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "ما الاسم الياباني الأصلي لمنافس اللاعب في Pokémon Red و Green؟",
+    "answer": "Shigeru",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "Shigeru",
+      "Satoshi",
+      "Takeshi",
+      "Hiroshi"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: S"
+  },
+  {
+    "id": 103513,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "في أي عام انضم الملحن Koji Kondo إلى نينتندو؟",
+    "answer": "1984",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "1980",
+      "1984",
+      "1987",
+      "1990"
+    ],
+    "hint": "الإجابة عدد مكوّن من ٤ خانات"
+  },
+  {
+    "id": 103514,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "من خلف Satoru Iwata في رئاسة نينتندو عام 2015؟",
+    "answer": "Tatsumi Kimishima",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "Shuntaro Furukawa",
+      "Shigeru Miyamoto",
+      "Tatsumi Kimishima",
+      "Genyo Takeda"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: T"
+  },
+  {
+    "id": 103515,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "من تولّى رئاسة نينتندو عام 2018؟",
+    "answer": "Shuntaro Furukawa",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "Tatsumi Kimishima",
+      "Doug Bowser",
+      "Satoru Iwata",
+      "Shuntaro Furukawa"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: S"
+  },
+  {
+    "id": 103516,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "ما اسم المصنع القديم لنينتندو الذي أُقيم في موقعه متحف نينتندو؟",
+    "answer": "Ogura Plant",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "Ogura Plant",
+      "Uji Plant",
+      "Kyoto Plant",
+      "Fushimi Plant"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: O"
+  },
+  {
+    "id": 103517,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "في أي عام افتُتح متحف نينتندو؟",
+    "answer": "2024",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "2021",
+      "2024",
+      "2022",
+      "2023"
+    ],
+    "hint": "الإجابة عدد مكوّن من ٤ خانات"
+  },
+  {
+    "id": 103518,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "ما اسم جهاز نينتندو المنزلي الذي صدر عام 2001؟",
+    "answer": "GameCube",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "Wii",
+      "Nintendo 64",
+      "GameCube",
+      "Wii U"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: G"
+  },
+  {
+    "id": 103519,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "كم كان سعر Nintendo Switch 2 وحده عند إطلاقه في أمريكا؟",
+    "answer": "449.99 دولار",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "399.99 دولار",
+      "499.99 دولار",
+      "349.99 دولار",
+      "449.99 دولار"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: 4"
+  },
+  {
+    "id": 103520,
+    "categoryId": "c40",
+    "category": "NINTENDO",
+    "question": "عبر أي مجلة وُزّعت نسخة Pocket Monsters Blue الأولى بالبريد في اليابان؟",
+    "answer": "CoroCoro Comic",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "CoroCoro Comic",
+      "Weekly Shōnen Jump",
+      "Famitsu",
+      "V Jump"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: C"
+  },
+  {
+    "id": 103521,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "ما الدولة التي تنتمي إليها شركة بورش؟",
+    "answer": "ألمانيا",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "إيطاليا",
+      "ألمانيا",
+      "النمسا",
+      "السويد"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: أ"
+  },
+  {
+    "id": 103522,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "في أي مدينة يقع مقر بورش؟",
+    "answer": "شتوتغارت",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "ميونخ",
+      "فولفسبورغ",
+      "شتوتغارت",
+      "برلين"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ش"
+  },
+  {
+    "id": 103523,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "من مؤسس شركة بورش؟",
+    "answer": "Ferdinand Porsche",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "Ferry Porsche",
+      "Max Hoffman",
+      "Ernst Fuhrmann",
+      "Ferdinand Porsche"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: F"
+  },
+  {
+    "id": 103524,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "ما الحيوان الذي يتوسط شعار بورش؟",
+    "answer": "حصان",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "حصان",
+      "ثور",
+      "أسد",
+      "نسر"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ح"
+  },
+  {
+    "id": 103525,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "ما أول سيارة بورش كهربائية بالكامل؟",
+    "answer": "Taycan",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "Macan",
+      "Taycan",
+      "Cayenne",
+      "Panamera"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: T"
+  },
+  {
+    "id": 103526,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "أي طراز من بورش سُمّي تيمّنًا بنوع من الفلفل الحار؟",
+    "answer": "Cayenne",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "Macan",
+      "Cayman",
+      "Cayenne",
+      "Taycan"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: C"
+  },
+  {
+    "id": 103527,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "ما الحيوان الذي يعنيه اسم Macan في اللغة الجاوية؟",
+    "answer": "النمر",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "الأسد",
+      "الحصان",
+      "الفهد",
+      "النمر"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ا"
+  },
+  {
+    "id": 103528,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "ما الرقم الذي يحمله أشهر طرازات بورش الرياضية منذ 1964؟",
+    "answer": "911",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "911",
+      "901",
+      "918",
+      "959"
+    ],
+    "hint": "الإجابة عدد مكوّن من ٣ خانات"
+  },
+  {
+    "id": 103529,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "أي طراز من بورش سُمّي على اسم تمساح من أمريكا الجنوبية؟",
+    "answer": "Cayman",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "Macan",
+      "Cayman",
+      "Boxster",
+      "Cayenne"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: C"
+  },
+  {
+    "id": 103530,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "ما اسم سيارة بورش السيدان رباعية الأبواب التي قُدّمت عام 2009؟",
+    "answer": "Panamera",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "Cayenne",
+      "Macan",
+      "Panamera",
+      "Taycan"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: P"
+  },
+  {
+    "id": 103531,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "ما سيارة فولكس فاجن الشهيرة التي صمّمها مكتب فرديناند بورش؟",
+    "answer": "Beetle",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "Golf",
+      "Passat",
+      "Polo",
+      "Beetle"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: B"
+  },
+  {
+    "id": 103532,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "في أي سباق تحمل بورش 19 فوزًا عامًا؟",
+    "answer": "24 Hours of Le Mans",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "24 Hours of Le Mans",
+      "Monaco Grand Prix",
+      "Indianapolis 500",
+      "Dakar Rally"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: 2"
+  },
+  {
+    "id": 103533,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "ما اسم نسخة 911 ذات السقف المفتوح وقضيب الحماية؟",
+    "answer": "Targa",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "Spyder",
+      "Targa",
+      "Carrera",
+      "Turbo"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: T"
+  },
+  {
+    "id": 103534,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "ما اسم ابن فرديناند بورش الذي شارك في فريق التصميم الأول؟",
+    "answer": "Ferry Porsche",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "Butzi Porsche",
+      "Max Porsche",
+      "Ferry Porsche",
+      "Ernst Porsche"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: F"
+  },
+  {
+    "id": 103535,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "ما أول سيارة رياضية حملت اسم بورش؟",
+    "answer": "356",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "911",
+      "550",
+      "917",
+      "356"
+    ],
+    "hint": "الإجابة عدد مكوّن من ٣ خانات"
+  },
+  {
+    "id": 103536,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "في أي عام تأسس مكتب تصميم فرديناند بورش في شتوتغارت؟",
+    "answer": "1931",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "1931",
+      "1924",
+      "1938",
+      "1948"
+    ],
+    "hint": "الإجابة عدد مكوّن من ٤ خانات"
+  },
+  {
+    "id": 103537,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "ما الاسم الأول الذي عُرضت به سيارة 911 عام 1963؟",
+    "answer": "901",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "900",
+      "901",
+      "910",
+      "930"
+    ],
+    "hint": "الإجابة عدد مكوّن من ٣ خانات"
+  },
+  {
+    "id": 103538,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "أي شركة اعترضت على اسم 901 لاحتكارها الأرقام ذات الصفر في الوسط؟",
+    "answer": "Peugeot",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Renault",
+      "Citroën",
+      "Peugeot",
+      "Fiat"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: P"
+  },
+  {
+    "id": 103539,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "في أي معرض سيارات عُرضت 901 لأول مرة عام 1963؟",
+    "answer": "IAA فرانكفورت",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "معرض جنيف",
+      "معرض باريس",
+      "معرض ديترويت",
+      "IAA فرانكفورت"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: I"
+  },
+  {
+    "id": 103540,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "في أي عام حققت بورش أول فوز عام في سباق لومان؟",
+    "answer": "1970",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "1970",
+      "1966",
+      "1975",
+      "1982"
+    ],
+    "hint": "الإجابة عدد مكوّن من ٤ خانات"
+  },
+  {
+    "id": 103541,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "ما السيارة التي حققت أول فوز عام لبورش في لومان؟",
+    "answer": "917",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "956",
+      "917",
+      "962",
+      "936"
+    ],
+    "hint": "الإجابة عدد مكوّن من ٣ خانات"
+  },
+  {
+    "id": 103542,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "في أي عام ظهر شعار بورش لأول مرة؟",
+    "answer": "1952",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "1931",
+      "1948",
+      "1952",
+      "1963"
+    ],
+    "hint": "الإجابة عدد مكوّن من ٤ خانات"
+  },
+  {
+    "id": 103543,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "من رجل الأعمال الذي اقترح على فيري بورش ابتكار شعار للشركة؟",
+    "answer": "Max Hoffman",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Ferdinand Piëch",
+      "Ernst Fuhrmann",
+      "Enzo Ferrari",
+      "Max Hoffman"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: M"
+  },
+  {
+    "id": 103544,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "من أي منطقة تاريخية أُخذت قرون الأيل والخطوط الحمراء والسوداء في شعار بورش؟",
+    "answer": "Württemberg",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Württemberg",
+      "Bavaria",
+      "Saxony",
+      "Hesse"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: W"
+  },
+  {
+    "id": 103545,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "في أي دولة صُنعت 356 No. 1 عام 1948؟",
+    "answer": "النمسا",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "ألمانيا",
+      "النمسا",
+      "سويسرا",
+      "إيطاليا"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ا"
+  },
+  {
+    "id": 103546,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "من أي سباق مكسيكي اشتُق اسم Panamera؟",
+    "answer": "Carrera Panamericana",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Baja 1000",
+      "Targa Florio",
+      "Carrera Panamericana",
+      "Mille Miglia"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: C"
+  },
+  {
+    "id": 103547,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "ما معنى كلمة Carrera بالإسبانية؟",
+    "answer": "سباق",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "سرعة",
+      "بطل",
+      "طريق",
+      "سباق"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: س"
+  },
+  {
+    "id": 103548,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "اسم Boxster مركّب من نوع المحرك Boxer وأي كلمة أخرى؟",
+    "answer": "Roadster",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Roadster",
+      "Booster",
+      "Monster",
+      "Coaster"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: R"
+  },
+  {
+    "id": 103549,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "في أي مدينة ألمانية افتتحت بورش مصنعًا عام 2002؟",
+    "answer": "لايبزيغ",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "دريسدن",
+      "لايبزيغ",
+      "هامبورغ",
+      "كولونيا"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ل"
+  },
+  {
+    "id": 103550,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "أي طراز من بورش فاز برالي باريس-داكار عام 1986؟",
+    "answer": "959",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "911 Turbo",
+      "924",
+      "959",
+      "944"
+    ],
+    "hint": "الإجابة عدد مكوّن من ٣ خانات"
+  },
+  {
+    "id": 103551,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "ما اسم النموذج الاختباري الذي تحوّل إلى Taycan؟",
+    "answer": "Mission E",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Concept E",
+      "Project Volt",
+      "E-Spyder",
+      "Mission E"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: M"
+  },
+  {
+    "id": 103552,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "في أي معرض سيارات ظهرت 911 Turbo لأول مرة عام 1974؟",
+    "answer": "معرض باريس",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "معرض باريس",
+      "معرض فرانكفورت",
+      "معرض جنيف",
+      "معرض طوكيو"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: م"
+  },
+  {
+    "id": 103553,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "من بطل العالم في الفورمولا 1 عام 1984 بمحرك TAG Turbo من صنع بورش؟",
+    "answer": "Niki Lauda",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Alain Prost",
+      "Niki Lauda",
+      "Nelson Piquet",
+      "Ayrton Senna"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: N"
+  },
+  {
+    "id": 103554,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "في أي عام كُشف عن Taycan؟",
+    "answer": "2019",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "2015",
+      "2017",
+      "2019",
+      "2021"
+    ],
+    "hint": "الإجابة عدد مكوّن من ٤ خانات"
+  },
+  {
+    "id": 103555,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "ما اسم مجلة عملاء بورش التي صدر عددها الأول عام 1952؟",
+    "answer": "Christophorus",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Porsche Times",
+      "Carrera Journal",
+      "Zuffenhausen News",
+      "Christophorus"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: C"
+  },
+  {
+    "id": 103556,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "من صمّم شعار بورش؟",
+    "answer": "Franz Xaver Reimspiess",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "Franz Xaver Reimspiess",
+      "Ferdinand Alexander Porsche",
+      "Erwin Komenda",
+      "Max Hoffman"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: F"
+  },
+  {
+    "id": 103557,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "من غيّر اسم 901 إلى 911؟",
+    "answer": "Ferdinand Alexander Porsche",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "Ferry Porsche",
+      "Ferdinand Alexander Porsche",
+      "Ferdinand Piëch",
+      "Erwin Komenda"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: F"
+  },
+  {
+    "id": 103558,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "من السائقان اللذان حققا أول فوز عام لبورش في لومان؟",
+    "answer": "Hans Herrmann و Richard Attwood",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "Jacky Ickx و Derek Bell",
+      "Vic Elford و Kurt Ahrens",
+      "Hans Herrmann و Richard Attwood",
+      "Jo Siffert و Brian Redman"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: H"
+  },
+  {
+    "id": 103559,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "ما رقم سيارة 917 التي حققت أول فوز عام لبورش في لومان؟",
+    "answer": "23",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "3",
+      "17",
+      "20",
+      "23"
+    ],
+    "hint": "الإجابة عدد مكوّن من خانتين"
+  },
+  {
+    "id": 103560,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "كم سيارة كوبيه من طراز 356/2 صُنعت في غموند؟",
+    "answer": "44",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "44",
+      "8",
+      "25",
+      "100"
+    ],
+    "hint": "الإجابة عدد مكوّن من خانتين"
+  },
+  {
+    "id": 103561,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "كم كانت قوة محرك 356 No. 1 بالحصان (PS)؟",
+    "answer": "35",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "40",
+      "35",
+      "50",
+      "60"
+    ],
+    "hint": "الإجابة عدد مكوّن من خانتين"
+  },
+  {
+    "id": 103562,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "كم أسطوانة كان في محرك سيارة سباق Auto Union التي صمّمها مكتب بورش؟",
+    "answer": "16",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "8",
+      "12",
+      "16",
+      "10"
+    ],
+    "hint": "الإجابة عدد مكوّن من خانتين"
+  },
+  {
+    "id": 103563,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "أي شركة دراجات نارية طلبت من مكتب بورش تصميم Type 12؟",
+    "answer": "Zündapp",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "NSU",
+      "BMW",
+      "DKW",
+      "Zündapp"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: Z"
+  },
+  {
+    "id": 103564,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "من السائق الذي فاز مع بورش برالي باريس-داكار عامي 1984 و1986؟",
+    "answer": "René Metge",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "René Metge",
+      "Jacky Ickx",
+      "Ari Vatanen",
+      "Hubert Auriol"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: R"
+  },
+  {
+    "id": 103565,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "ما الاسم الداخلي لسيارة 911 التي فازت برالي باريس-داكار 1984؟",
+    "answer": "953",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "959",
+      "953",
+      "961",
+      "935"
+    ],
+    "hint": "الإجابة عدد مكوّن من ٣ خانات"
+  },
+  {
+    "id": 103566,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "من أي لغات اشتُق اسم Taycan؟",
+    "answer": "اللغات التركية",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "اللغة الجاوية",
+      "اللغة الإسبانية",
+      "اللغات التركية",
+      "اللغة الإيطالية"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ا"
+  },
+  {
+    "id": 103567,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "في أي جزيرة كان يُقام سباق Targa Florio الذي اشتُق منه اسم Targa؟",
+    "answer": "صقلية",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "سردينيا",
+      "كورسيكا",
+      "مالطا",
+      "صقلية"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ص"
+  },
+  {
+    "id": 103568,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "في أي عام صُنعت بورش رقم مليون؟",
+    "answer": "1996",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "1996",
+      "1988",
+      "2002",
+      "2009"
+    ],
+    "hint": "الإجابة عدد مكوّن من ٤ خانات"
+  },
+  {
+    "id": 103569,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "كم مرة فازت 919 Hybrid بسباق لومان؟",
+    "answer": "3",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "1",
+      "3",
+      "2",
+      "4"
+    ],
+    "hint": "الإجابة عدد مكوّن من خانة واحدة"
+  },
+  {
+    "id": 103570,
+    "categoryId": "c41",
+    "category": "بورش PORSCHE",
+    "question": "ما اسم السيارة الصغيرة التي طوّرها مكتب بورش لشركة NSU؟",
+    "answer": "Type 32",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "Type 12",
+      "Type 60",
+      "Type 32",
+      "Type 64"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: T"
+  },
+  {
+    "id": 103571,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "ما العلم الذي يُرفع عند نهاية السباق في الفورمولا 1؟",
+    "answer": "العلم المربعات",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "العلم الأخضر",
+      "العلم الأزرق",
+      "العلم الأبيض",
+      "العلم المربعات"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ا"
+  },
+  {
+    "id": 103572,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "ماذا يعني رفع العلم الأحمر في الفورمولا 1؟",
+    "answer": "إيقاف الجلسة أو السباق",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "إيقاف الجلسة أو السباق",
+      "بداية السباق",
+      "وجود زيت على الحلبة",
+      "استبعاد سائق"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: إ"
+  },
+  {
+    "id": 103573,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "ماذا يعني العلم الأزرق للسائق في السباق؟",
+    "answer": "سيارة أسرع ستتجاوزه ويجب أن يفسح لها",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "عليه دخول منطقة الصيانة",
+      "سيارة أسرع ستتجاوزه ويجب أن يفسح لها",
+      "انتهاء السباق",
+      "الحلبة آمنة"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: س"
+  },
+  {
+    "id": 103574,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "كم نقطة يحصل عليها الفائز بسباق الجائزة الكبرى؟",
+    "answer": "25",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "10",
+      "20",
+      "25",
+      "30"
+    ],
+    "hint": "الإجابة عدد مكوّن من خانتين"
+  },
+  {
+    "id": 103575,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "من بطل العالم في الفورمولا 1 لعام 2025؟",
+    "answer": "Lando Norris",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "Max Verstappen",
+      "Oscar Piastri",
+      "Charles Leclerc",
+      "Lando Norris"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: L"
+  },
+  {
+    "id": 103576,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "مع أي فريق فاز Lando Norris ببطولة العالم 2025؟",
+    "answer": "McLaren",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "McLaren",
+      "Red Bull",
+      "Ferrari",
+      "Mercedes"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: M"
+  },
+  {
+    "id": 103577,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "من بطل فيلم F1 الصادر عام 2025؟",
+    "answer": "Brad Pitt",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "Tom Cruise",
+      "Brad Pitt",
+      "Chris Hemsworth",
+      "Ryan Gosling"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: B"
+  },
+  {
+    "id": 103578,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "ما الجزء من جسم السائق الذي صُمّم نظام Halo لحمايته؟",
+    "answer": "الرأس",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "القدمان",
+      "الظهر",
+      "الرأس",
+      "اليدان"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ا"
+  },
+  {
+    "id": 103579,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "لأي فريق يقود Lewis Hamilton في موسم 2026؟",
+    "answer": "Ferrari",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "Mercedes",
+      "McLaren",
+      "Williams",
+      "Ferrari"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: F"
+  },
+  {
+    "id": 103580,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "في أي مدينة سعودية أُقيم أول سباق جائزة كبرى سعودي؟",
+    "answer": "جدة",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "جدة",
+      "الرياض",
+      "الدمام",
+      "القدية"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ج"
+  },
+  {
+    "id": 103581,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "في أي دولة أُقيم أول سباق فورمولا 1 في الشرق الأوسط؟",
+    "answer": "البحرين",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "الإمارات",
+      "البحرين",
+      "السعودية",
+      "قطر"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ا"
+  },
+  {
+    "id": 103582,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "كم لقبًا عالميًا حققه Michael Schumacher؟",
+    "answer": "7",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "5",
+      "6",
+      "7",
+      "8"
+    ],
+    "hint": "الإجابة عدد مكوّن من خانة واحدة"
+  },
+  {
+    "id": 103583,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "من فاز بأول سباق جائزة كبرى سعودي عام 2021؟",
+    "answer": "Lewis Hamilton",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "Max Verstappen",
+      "Valtteri Bottas",
+      "Sergio Pérez",
+      "Lewis Hamilton"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: L"
+  },
+  {
+    "id": 103584,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "ما الفريق الأمريكي الجديد الذي انضم إلى الفورمولا 1 عام 2026؟",
+    "answer": "Cadillac",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "Cadillac",
+      "Ford",
+      "Andretti",
+      "Chevrolet"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: C"
+  },
+  {
+    "id": 103585,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "ماذا يعني العلم الأصفر في الفورمولا 1؟",
+    "answer": "خطر قريب وممنوع التجاوز",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "سيارة أسرع خلفك",
+      "خطر قريب وممنوع التجاوز",
+      "انتهاء السباق",
+      "استبعاد السائق"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: خ"
+  },
+  {
+    "id": 103586,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "في أي عام انطلقت بطولة العالم للفورمولا 1؟",
+    "answer": "1950",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "1946",
+      "1955",
+      "1950",
+      "1960"
+    ],
+    "hint": "الإجابة عدد مكوّن من ٤ خانات"
+  },
+  {
+    "id": 103587,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "على أي حلبة أُقيم أول سباق في تاريخ بطولة العالم للفورمولا 1؟",
+    "answer": "Silverstone",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Monza",
+      "Monaco",
+      "Spa",
+      "Silverstone"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: S"
+  },
+  {
+    "id": 103588,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "من أول بطل للعالم في الفورمولا 1؟",
+    "answer": "Giuseppe Farina",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Giuseppe Farina",
+      "Juan Manuel Fangio",
+      "Alberto Ascari",
+      "Luigi Fagioli"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: G"
+  },
+  {
+    "id": 103589,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "أي فريق فاز بأول سباق في تاريخ بطولة العالم للفورمولا 1؟",
+    "answer": "Alfa Romeo",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Ferrari",
+      "Alfa Romeo",
+      "Maserati",
+      "Mercedes"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: A"
+  },
+  {
+    "id": 103590,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "كم لقبًا عالميًا حققه Juan Manuel Fangio؟",
+    "answer": "5",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "3",
+      "4",
+      "5",
+      "7"
+    ],
+    "hint": "الإجابة عدد مكوّن من خانة واحدة"
+  },
+  {
+    "id": 103591,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "كم لقبًا متتاليًا حققه Sebastian Vettel بين 2010 و2013؟",
+    "answer": "4",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "2",
+      "3",
+      "5",
+      "4"
+    ],
+    "hint": "الإجابة عدد مكوّن من خانة واحدة"
+  },
+  {
+    "id": 103592,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "من بطل العالم في موسم 1976؟",
+    "answer": "James Hunt",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "James Hunt",
+      "Niki Lauda",
+      "Mario Andretti",
+      "Jody Scheckter"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: J"
+  },
+  {
+    "id": 103593,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "على أي حلبة تعرّض Niki Lauda لحادثه الناري عام 1976؟",
+    "answer": "Nürburgring",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Monza",
+      "Nürburgring",
+      "Brands Hatch",
+      "Fuji"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: N"
+  },
+  {
+    "id": 103594,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "ما اسم الفيلم الذي تناول منافسة Hunt و Lauda في موسم 1976؟",
+    "answer": "Rush",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Le Mans '66",
+      "Senna",
+      "Rush",
+      "Driven"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: R"
+  },
+  {
+    "id": 103595,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "ماذا يعني العلم الأسود في الفورمولا 1؟",
+    "answer": "استبعاد السائق",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "إنذار بسلوك غير رياضي",
+      "عطل ميكانيكي",
+      "انتهاء السباق",
+      "استبعاد السائق"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ا"
+  },
+  {
+    "id": 103596,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "ماذا يعني العلم الأسود الذي تتوسطه دائرة برتقالية؟",
+    "answer": "عطل ميكانيكي خطير يجب إصلاحه",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "عطل ميكانيكي خطير يجب إصلاحه",
+      "استبعاد السائق",
+      "سيارة أسرع خلفه",
+      "سطح زلق"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ع"
+  },
+  {
+    "id": 103597,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "في أي موسم أصبح نظام Halo إلزاميًا في الفورمولا 1؟",
+    "answer": "2018",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "2014",
+      "2018",
+      "2016",
+      "2020"
+    ],
+    "hint": "الإجابة عدد مكوّن من ٤ خانات"
+  },
+  {
+    "id": 103598,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "ما الفريق الذي تحوّل إلى فريق Audi الرسمي في 2026؟",
+    "answer": "Sauber",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Haas",
+      "Williams",
+      "Sauber",
+      "Alpine"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: S"
+  },
+  {
+    "id": 103599,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "كم نقطة يحصل عليها الفائز بالسباق القصير Sprint؟",
+    "answer": "8",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "5",
+      "10",
+      "12",
+      "8"
+    ],
+    "hint": "الإجابة عدد مكوّن من خانة واحدة"
+  },
+  {
+    "id": 103600,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "بفارق كم نقطة فاز Lando Norris ببطولة 2025 على Max Verstappen؟",
+    "answer": "2",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "2",
+      "1",
+      "5",
+      "10"
+    ],
+    "hint": "الإجابة عدد مكوّن من خانة واحدة"
+  },
+  {
+    "id": 103601,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "من مخرج فيلم F1 الصادر عام 2025؟",
+    "answer": "Joseph Kosinski",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "James Mangold",
+      "Joseph Kosinski",
+      "Ron Howard",
+      "Michael Mann"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: J"
+  },
+  {
+    "id": 103602,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "ما سبب تسمية منعطف Piscine في حلبة موناكو؟",
+    "answer": "وجود مسبح بجواره",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "وجود كازينو",
+      "وجود محطة قطار",
+      "وجود مسبح بجواره",
+      "وجود فندق"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: و"
+  },
+  {
+    "id": 103603,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "ما الذي سُمّي عليه منعطف Tabac في حلبة موناكو؟",
+    "answer": "متجر تبغ",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "مطعم",
+      "كنيسة",
+      "ميناء",
+      "متجر تبغ"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: م"
+  },
+  {
+    "id": 103604,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "ما الدور الذي شارك به Lewis Hamilton في فيلم F1 عام 2025؟",
+    "answer": "منتج",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "منتج",
+      "مخرج",
+      "ممثل رئيسي",
+      "كاتب السيناريو"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: م"
+  },
+  {
+    "id": 103605,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "من مدير فريق Ferrari في موسم 2026؟",
+    "answer": "Fred Vasseur",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Mattia Binotto",
+      "Fred Vasseur",
+      "Christian Horner",
+      "Toto Wolff"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: F"
+  },
+  {
+    "id": 103606,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "أي ملك بريطاني حضر أول سباق في تاريخ بطولة العالم عام 1950؟",
+    "answer": "George VI",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "George V",
+      "Edward VIII",
+      "George VI",
+      "Charles III"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: G"
+  },
+  {
+    "id": 103607,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "ما اسم أول منعطف في تاريخ سباقات بطولة العالم للفورمولا 1؟",
+    "answer": "Woodcote",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "Copse",
+      "Becketts",
+      "Stowe",
+      "Woodcote"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: W"
+  },
+  {
+    "id": 103608,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "ما الاسم الرسمي لأول سباق في بطولة العالم عام 1950؟",
+    "answer": "Grand Prix d'Europe",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "Grand Prix d'Europe",
+      "Grand Prix of Nations",
+      "Silverstone Trophy",
+      "Royal Grand Prix"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: G"
+  },
+  {
+    "id": 103609,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "في أي سباق عاد Niki Lauda بعد 42 يومًا فقط من حادثه عام 1976؟",
+    "answer": "Italian Grand Prix في Monza",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "Austrian Grand Prix",
+      "Italian Grand Prix في Monza",
+      "Japanese Grand Prix",
+      "Canadian Grand Prix"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: I"
+  },
+  {
+    "id": 103610,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "بفارق كم نقطة فاز James Hunt ببطولة 1976؟",
+    "answer": "1",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "2",
+      "3",
+      "1",
+      "5"
+    ],
+    "hint": "الإجابة عدد مكوّن من خانة واحدة"
+  },
+  {
+    "id": 103611,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "ما اسم شخصية Brad Pitt في فيلم F1؟",
+    "answer": "Sonny Hayes",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "Joshua Pearce",
+      "Cole Trickle",
+      "Ken Miles",
+      "Sonny Hayes"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: S"
+  },
+  {
+    "id": 103612,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "ما اسم الفريق الخيالي في فيلم F1 عام 2025؟",
+    "answer": "APXGP",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "APXGP",
+      "Expensify",
+      "Rocket Racing",
+      "Velocity GP"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: A"
+  },
+  {
+    "id": 103613,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "ما اسم الشخصية التي أدّاها Damson Idris في فيلم F1؟",
+    "answer": "Joshua Pearce",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "Sonny Hayes",
+      "Joshua Pearce",
+      "Ruben Cervantes",
+      "Kaspar Smolinski"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: J"
+  },
+  {
+    "id": 103614,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "ما الاسم الحالي لمنعطف الدبوس في موناكو الذي عُرف سابقًا باسم Station Hairpin؟",
+    "answer": "Fairmont Hairpin",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "Mirabeau",
+      "Portier",
+      "Fairmont Hairpin",
+      "Massenet"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: F"
+  },
+  {
+    "id": 103615,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "في أي عام أُقيم أول سباق جائزة موناكو الكبرى؟",
+    "answer": "1929",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "1921",
+      "1933",
+      "1950",
+      "1929"
+    ],
+    "hint": "الإجابة عدد مكوّن من ٤ خانات"
+  },
+  {
+    "id": 103616,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "ما الذي يعنيه اسم منعطف La Rascasse في موناكو؟",
+    "answer": "نوع من الأسماك",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "نوع من الأسماك",
+      "نوع من الطيور",
+      "اسم أمير",
+      "نوع من الأشجار"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ن"
+  },
+  {
+    "id": 103617,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "ماذا يعني العلم المخطط بالأحمر والأصفر؟",
+    "answer": "تدهور التماسك بسبب زيت أو ماء",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "إيقاف السباق",
+      "تدهور التماسك بسبب زيت أو ماء",
+      "استبعاد السائق",
+      "آخر لفة"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ت"
+  },
+  {
+    "id": 103618,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "من صاحب المركز الثاني في أول سباق بتاريخ بطولة العالم 1950؟",
+    "answer": "Luigi Fagioli",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "Reg Parnell",
+      "Juan Manuel Fangio",
+      "Luigi Fagioli",
+      "Alberto Ascari"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: L"
+  },
+  {
+    "id": 103619,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "ماذا يعني العلم المقسوم قطريًا بالأسود والأبيض؟",
+    "answer": "إنذار بسلوك غير رياضي",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "استبعاد فوري",
+      "عطل ميكانيكي",
+      "آخر لفة",
+      "إنذار بسلوك غير رياضي"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: إ"
+  },
+  {
+    "id": 103620,
+    "categoryId": "c43",
+    "category": "فورمولا 1 (F1)",
+    "question": "من زميل Lewis Hamilton في فريق Ferrari موسم 2026؟",
+    "answer": "Charles Leclerc",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "Charles Leclerc",
+      "Carlos Sainz",
+      "Oliver Bearman",
+      "Kimi Antonelli"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: C"
+  },
+  {
+    "id": 103621,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "في أي عام انطلق بث قناة سبيستون؟",
+    "answer": "2000",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "1995",
+      "2000",
+      "1998",
+      "2004"
+    ],
+    "hint": "الإجابة عدد مكوّن من ٤ خانات"
+  },
+  {
+    "id": 103622,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "في أي مدينة يقع المقر الحالي لقناة سبيستون؟",
+    "answer": "دبي",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "الدوحة",
+      "الرياض",
+      "دبي",
+      "القاهرة"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: د"
+  },
+  {
+    "id": 103623,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "ما الشعار المعروف لقناة سبيستون؟",
+    "answer": "قناة شباب المستقبل",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "قناة كل العائلة",
+      "عالم الأطفال",
+      "قناة الأبطال",
+      "قناة شباب المستقبل"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ق"
+  },
+  {
+    "id": 103624,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "ما لون حرف S في شعار سبيستون؟",
+    "answer": "أصفر",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "أصفر",
+      "أحمر",
+      "أزرق",
+      "أخضر"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: أ"
+  },
+  {
+    "id": 103625,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "ما كوكب سبيستون المخصص للبنات؟",
+    "answer": "زمردة",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "بون بون",
+      "زمردة",
+      "أبجد",
+      "مغامرات"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ز"
+  },
+  {
+    "id": 103626,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "ما كوكب سبيستون المخصص لأطفال ما قبل المدرسة؟",
+    "answer": "بون بون",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "زمردة",
+      "أكشن",
+      "بون بون",
+      "علوم"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ب"
+  },
+  {
+    "id": 103627,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "ما الاسم الأصلي للأنمي المعروف عربيًا باسم الكابتن ماجد؟",
+    "answer": "Captain Tsubasa",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "Inazuma Eleven",
+      "Slam Dunk",
+      "Hajime no Ippo",
+      "Captain Tsubasa"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: C"
+  },
+  {
+    "id": 103628,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "ما الاسم العربي لأنمي Digimon Adventure على سبيستون؟",
+    "answer": "أبطال الديجيتال",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "أبطال الديجيتال",
+      "أبطال الكرة",
+      "أبطال الغد",
+      "فرسان الديجيتال"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: أ"
+  },
+  {
+    "id": 103629,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "ما الاسم العربي لأنمي Inazuma Eleven؟",
+    "answer": "أبطال الكرة",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "الكابتن ماجد",
+      "أبطال الكرة",
+      "أبطال الديجيتال",
+      "الهداف"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: أ"
+  },
+  {
+    "id": 103630,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "ما الاسم العربي لأنمي Romeo's Blue Skies؟",
+    "answer": "عهد الأصدقاء",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "ريمي",
+      "روميو وجولييت",
+      "عهد الأصدقاء",
+      "جزيرة الكنز"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ع"
+  },
+  {
+    "id": 103631,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "ما اسم تطبيق المشاهدة حسب الطلب التابع لسبيستون؟",
+    "answer": "Spacetoon Go",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "Spacetoon Play",
+      "Spacetoon Plus",
+      "Toon Go",
+      "Spacetoon Go"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: S"
+  },
+  {
+    "id": 103632,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "على شاشة أي تلفزيون بدأ بث سبيستون كفقرة للأطفال؟",
+    "answer": "تلفزيون البحرين",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "تلفزيون البحرين",
+      "تلفزيون دبي",
+      "التلفزيون السوري",
+      "تلفزيون الكويت"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ت"
+  },
+  {
+    "id": 103633,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "ما جنسية المغنية رشا رزق صاحبة شارات سبيستون؟",
+    "answer": "سورية",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "لبنانية",
+      "سورية",
+      "أردنية",
+      "مصرية"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: س"
+  },
+  {
+    "id": 103634,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "ما اسم صديق روميو في أنمي عهد الأصدقاء؟",
+    "answer": "ألفريدو",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "أنطونيو",
+      "ماركو",
+      "ألفريدو",
+      "لويجي"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: أ"
+  },
+  {
+    "id": 103635,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "ما الاسم الكامل لماجد في الكابتن ماجد؟",
+    "answer": "ماجد كامل",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "ماجد عبدالله",
+      "ماجد سالم",
+      "ماجد حسن",
+      "ماجد كامل"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: م"
+  },
+  {
+    "id": 103636,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "في أي مدينة كان المقر الأول لسبيستون؟",
+    "answer": "دمشق",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "دمشق",
+      "بيروت",
+      "عمّان",
+      "المنامة"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: د"
+  },
+  {
+    "id": 103637,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "في أي عام أصبحت سبيستون قناة مستقلة؟",
+    "answer": "2002",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "2000",
+      "2002",
+      "2005",
+      "2008"
+    ],
+    "hint": "الإجابة عدد مكوّن من ٤ خانات"
+  },
+  {
+    "id": 103638,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "ما كوكب سبيستون التعليمي؟",
+    "answer": "أبجد",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "علوم",
+      "زمردة",
+      "أبجد",
+      "بون بون"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: أ"
+  },
+  {
+    "id": 103639,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "ما الكوكب الذي أُزيل من كواكب سبيستون؟",
+    "answer": "تاريخ",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "أكشن",
+      "رياضة",
+      "كوميديا",
+      "تاريخ"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ت"
+  },
+  {
+    "id": 103640,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "كم عدد كواكب سبيستون الحالية؟",
+    "answer": "9",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "9",
+      "7",
+      "10",
+      "12"
+    ],
+    "hint": "الإجابة عدد مكوّن من خانة واحدة"
+  },
+  {
+    "id": 103641,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "في أي عام أُغلقت قناة سبيستون الإنجليزية؟",
+    "answer": "2011",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "2005",
+      "2011",
+      "2008",
+      "2014"
+    ],
+    "hint": "الإجابة عدد مكوّن من ٤ خانات"
+  },
+  {
+    "id": 103642,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "في أي مدينة انطلقت سبيستون إندونيسيا؟",
+    "answer": "جاكرتا",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "سورابايا",
+      "باندونغ",
+      "جاكرتا",
+      "بالي"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ج"
+  },
+  {
+    "id": 103643,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "على أي منصة صدرت دبلجة Hunter x Hunter (2011) العربية حصريًا؟",
+    "answer": "Spacetoon Go",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Netflix",
+      "Shahid",
+      "Crunchyroll",
+      "Spacetoon Go"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: S"
+  },
+  {
+    "id": 103644,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "ما جنسية الملحن طارق العربي طرقان؟",
+    "answer": "جزائرية",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "جزائرية",
+      "سورية",
+      "تونسية",
+      "مغربية"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ج"
+  },
+  {
+    "id": 103645,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "ما أول عمل لطارق العربي طرقان في مركز الزهرة؟",
+    "answer": "أغنية كتاب الأدغال",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "أغنية الكابتن ماجد",
+      "أغنية كتاب الأدغال",
+      "أغنية ريمي",
+      "أغنية سيمبا"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: أ"
+  },
+  {
+    "id": 103646,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "من غنّت شارة المحقق كونان العربية؟",
+    "answer": "رشا رزق",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "هالة الصباغ",
+      "سونيا بيطار",
+      "رشا رزق",
+      "عنان الخياط"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ر"
+  },
+  {
+    "id": 103647,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "من مؤلف مانغا Captain Tsubasa؟",
+    "answer": "Yoichi Takahashi",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Takehiko Inoue",
+      "Akira Toriyama",
+      "Gosho Aoyama",
+      "Yoichi Takahashi"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: Y"
+  },
+  {
+    "id": 103648,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "ما رقم قميص ماجد في الكابتن ماجد؟",
+    "answer": "10",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "10",
+      "7",
+      "9",
+      "11"
+    ],
+    "hint": "الإجابة عدد مكوّن من خانتين"
+  },
+  {
+    "id": 103649,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "إلى أي اسم غُيّر اسم شينيتشي في الدبلجة العربية لكونان؟",
+    "answer": "سينشي",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "شين",
+      "سينشي",
+      "سامي",
+      "سليم"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: س"
+  },
+  {
+    "id": 103650,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "من المغني الذي شارك في أداء أغاني وأناشيد سبيستون؟",
+    "answer": "عاصم سكر",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "طارق العربي طرقان",
+      "فايز الصباغ",
+      "عاصم سكر",
+      "إبراهيم سليماني"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ع"
+  },
+  {
+    "id": 103651,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "ما اسم مركز الدبلجة السوري الذي نشأت عنه فكرة سبيستون؟",
+    "answer": "مركز الزهرة",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "مركز البحرين",
+      "مركز الشرق",
+      "مركز النجوم",
+      "مركز الزهرة"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: م"
+  },
+  {
+    "id": 103652,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "ما الكلمتان اللتان اشتُق منهما اسم Digimon؟",
+    "answer": "Digital Monsters",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Digital Monsters",
+      "Digital Money",
+      "Digger Monsters",
+      "Digital Mons"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: D"
+  },
+  {
+    "id": 103653,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "في أي مدينة وُلد الملحن طارق العربي طرقان؟",
+    "answer": "دمشق",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "الجزائر العاصمة",
+      "دمشق",
+      "وهران",
+      "بيروت"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: د"
+  },
+  {
+    "id": 103654,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "أي من هذه الشارات غنّتها رشا رزق؟",
+    "answer": "Beyblade",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Grendizer",
+      "Adnan wa Lina",
+      "Beyblade",
+      "Sindbad"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: B"
+  },
+  {
+    "id": 103655,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "في أي شهر بدأ البث التجريبي لسبيستون عام 2000؟",
+    "answer": "مارس",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "يناير",
+      "يوليو",
+      "أكتوبر",
+      "مارس"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: م"
+  },
+  {
+    "id": 103656,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "من مؤسس قناة سبيستون؟",
+    "answer": "فايز الصباغ",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "فايز الصباغ",
+      "طارق العربي طرقان",
+      "رشا رزق",
+      "عاصم سكر"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ف"
+  },
+  {
+    "id": 103657,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "في أي عام تأسس مركز الزهرة للدبلجة؟",
+    "answer": "1985",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "1979",
+      "1985",
+      "1990",
+      "1995"
+    ],
+    "hint": "الإجابة عدد مكوّن من ٤ خانات"
+  },
+  {
+    "id": 103658,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "على أي قناة عُرض أنمي إينيوشا أولًا عام 2008 قبل سبيستون؟",
+    "answer": "Space Power",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "MBC 3",
+      "Space Kids",
+      "Space Power",
+      "تلفزيون قطر"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: S"
+  },
+  {
+    "id": 103659,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "ما اسم الفرقة التي شاركت رشا رزق في تأسيسها عام 2000؟",
+    "answer": "إطار شمع",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "فرقة الزهرة",
+      "مسار",
+      "أصوات",
+      "إطار شمع"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: إ"
+  },
+  {
+    "id": 103660,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "في أي عام عُرض أبطال الديجيتال لأول مرة على سبيستون؟",
+    "answer": "2001",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "2001",
+      "2000",
+      "2003",
+      "2005"
+    ],
+    "hint": "الإجابة عدد مكوّن من ٤ خانات"
+  },
+  {
+    "id": 103661,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "كم حلقة من المحقق كونان دُبلجت إلى العربية؟",
+    "answer": "406",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "206",
+      "406",
+      "300",
+      "500"
+    ],
+    "hint": "الإجابة عدد مكوّن من ٣ خانات"
+  },
+  {
+    "id": 103662,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "في أي عام نُشرت مانغا Captain Tsubasa لأول مرة؟",
+    "answer": "1981",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "1975",
+      "1985",
+      "1981",
+      "1990"
+    ],
+    "hint": "الإجابة عدد مكوّن من ٤ خانات"
+  },
+  {
+    "id": 103663,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "ما العمل الذي اضطر روميو للقيام به في عهد الأصدقاء؟",
+    "answer": "تنظيف المداخن",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "بيع الصحف",
+      "رعي الأغنام",
+      "صيد السمك",
+      "تنظيف المداخن"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ت"
+  },
+  {
+    "id": 103664,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "ما اسم الحيوان الأبيض الصغير الذي يرافق روميو في عهد الأصدقاء؟",
+    "answer": "بيكورينو",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "بيكورينو",
+      "بيكو",
+      "بيبو",
+      "تشيكو"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ب"
+  },
+  {
+    "id": 103665,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "كم فيلمًا من أفلام المحقق كونان دُبلج إلى العربية؟",
+    "answer": "8",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "5",
+      "8",
+      "12",
+      "20"
+    ],
+    "hint": "الإجابة عدد مكوّن من خانة واحدة"
+  },
+  {
+    "id": 103666,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "مع أي ملحن أسست رشا رزق فرقة إطار شمع؟",
+    "answer": "إبراهيم سليماني",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "طارق العربي طرقان",
+      "عاصم سكر",
+      "إبراهيم سليماني",
+      "فايز الصباغ"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: إ"
+  },
+  {
+    "id": 103667,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "ما الشركة التي أنتجت نسخة فريق المحققين الصغار المختلفة من كونان؟",
+    "answer": "تهامة",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "مركز الزهرة",
+      "سبيستون",
+      "روتانا",
+      "تهامة"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ت"
+  },
+  {
+    "id": 103668,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "ما الاسم الياباني لشخصية ماجد كامل؟",
+    "answer": "Ozora Tsubasa",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "Ozora Tsubasa",
+      "Kojiro Hyuga",
+      "Taro Misaki",
+      "Genzo Wakabayashi"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: O"
+  },
+  {
+    "id": 103669,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "في أي عام افتُتح مقر سبيستون في دبي؟",
+    "answer": "2003",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "2000",
+      "2003",
+      "2006",
+      "2010"
+    ],
+    "hint": "الإجابة عدد مكوّن من ٤ خانات"
+  },
+  {
+    "id": 103670,
+    "categoryId": "c42",
+    "category": "سبيستون",
+    "question": "في أي عام انطلقت سبيستون إندونيسيا؟",
+    "answer": "2005",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "2002",
+      "2008",
+      "2005",
+      "2011"
+    ],
+    "hint": "الإجابة عدد مكوّن من ٤ خانات"
+  },
+  {
+    "id": 103671,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "من بطل كأس العالم 2026؟",
+    "answer": "إسبانيا",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "الأرجنتين",
+      "فرنسا",
+      "إنجلترا",
+      "إسبانيا"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: إ"
+  },
+  {
+    "id": 103672,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "من خسر نهائي كأس العالم 2026؟",
+    "answer": "الأرجنتين",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "الأرجنتين",
+      "فرنسا",
+      "إنجلترا",
+      "البرازيل"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ا"
+  },
+  {
+    "id": 103673,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "ما الدول الثلاث المستضيفة لكأس العالم 2026؟",
+    "answer": "كندا والمكسيك والولايات المتحدة",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "المكسيك والولايات المتحدة وكوستاريكا",
+      "كندا والمكسيك والولايات المتحدة",
+      "كندا والولايات المتحدة وكوبا",
+      "المكسيك وكندا وغواتيمالا"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ك"
+  },
+  {
+    "id": 103674,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "من هدّاف كأس العالم 2026؟",
+    "answer": "كيليان مبابي",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "ليونيل ميسي",
+      "هاري كين",
+      "كيليان مبابي",
+      "إيرلينغ هالاند"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ك"
+  },
+  {
+    "id": 103675,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "أي منتخب واجه المكسيك في مباراة افتتاح كأس العالم 2026؟",
+    "answer": "جنوب أفريقيا",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "كندا",
+      "الولايات المتحدة",
+      "السعودية",
+      "جنوب أفريقيا"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ج"
+  },
+  {
+    "id": 103676,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "على أي ملعب أُقيمت مباراة افتتاح كأس العالم 2026؟",
+    "answer": "ملعب أزتيكا",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "ملعب أزتيكا",
+      "ملعب نيويورك نيوجيرسي",
+      "ملعب دالاس",
+      "ملعب BC Place"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: م"
+  },
+  {
+    "id": 103677,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "كم منتخبًا شارك في كأس العالم 2026؟",
+    "answer": "48",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "32",
+      "48",
+      "40",
+      "64"
+    ],
+    "hint": "الإجابة عدد مكوّن من خانتين"
+  },
+  {
+    "id": 103678,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "كم مباراة أُقيمت في كأس العالم 2026؟",
+    "answer": "104",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "64",
+      "80",
+      "104",
+      "96"
+    ],
+    "hint": "الإجابة عدد مكوّن من ٣ خانات"
+  },
+  {
+    "id": 103679,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "ما اسم الكرة الرسمية لكأس العالم 2026؟",
+    "answer": "Trionda",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "Al Rihla",
+      "Jabulani",
+      "Brazuca",
+      "Trionda"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: T"
+  },
+  {
+    "id": 103680,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "ما الشركة المصنعة للكرة الرسمية لكأس العالم 2026؟",
+    "answer": "أديداس",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "أديداس",
+      "نايكي",
+      "بوما",
+      "أمبرو"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: أ"
+  },
+  {
+    "id": 103681,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "في أي عام فازت إسبانيا بلقبها الأول في كأس العالم قبل 2026؟",
+    "answer": "2010",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "2006",
+      "2010",
+      "2014",
+      "1982"
+    ],
+    "hint": "الإجابة عدد مكوّن من ٤ خانات"
+  },
+  {
+    "id": 103682,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "من حصل على المركز الثالث في كأس العالم 2026؟",
+    "answer": "إنجلترا",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "فرنسا",
+      "البرازيل",
+      "إنجلترا",
+      "المغرب"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: إ"
+  },
+  {
+    "id": 103683,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "من الفائز بجائزة أفضل لاعب (الكرة الذهبية) في كأس العالم 2026؟",
+    "answer": "رودري",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "ليونيل ميسي",
+      "كيليان مبابي",
+      "لامين يامال",
+      "رودري"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ر"
+  },
+  {
+    "id": 103684,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "ما الحيوان الذي تمثّله تميمة المكسيك Zayu؟",
+    "answer": "جاغوار",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "جاغوار",
+      "نسر",
+      "أيل",
+      "ذئب"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ج"
+  },
+  {
+    "id": 103685,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "أي منتخب عربي خرج من ربع نهائي كأس العالم 2026 أمام فرنسا؟",
+    "answer": "المغرب",
+    "points": 200,
+    "difficulty": "سهل",
+    "options": [
+      "مصر",
+      "المغرب",
+      "السعودية",
+      "الأردن"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ا"
+  },
+  {
+    "id": 103686,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "على أي ملعب أُقيم نهائي كأس العالم 2026؟",
+    "answer": "ملعب نيويورك نيوجيرسي",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "ملعب أزتيكا",
+      "ملعب دالاس",
+      "ملعب نيويورك نيوجيرسي",
+      "ملعب لوس أنجلوس"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: م"
+  },
+  {
+    "id": 103687,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "ما نتيجة نهائي كأس العالم 2026؟",
+    "answer": "1-0 بعد الأشواط الإضافية",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "2-1 في الوقت الأصلي",
+      "0-0 وركلات الترجيح",
+      "2-0 في الوقت الأصلي",
+      "1-0 بعد الأشواط الإضافية"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: 1"
+  },
+  {
+    "id": 103688,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "من سجّل هدف إسبانيا في نهائي كأس العالم 2026؟",
+    "answer": "فيران توريس",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "فيران توريس",
+      "ميكيل أويارزابال",
+      "لامين يامال",
+      "داني أولمو"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ف"
+  },
+  {
+    "id": 103689,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "من حارس المرمى الفائز بالقفاز الذهبي في كأس العالم 2026؟",
+    "answer": "أوناي سيمون",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "إيميليانو مارتينيز",
+      "أوناي سيمون",
+      "مايك ماينان",
+      "جوردان بيكفورد"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: أ"
+  },
+  {
+    "id": 103690,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "من الفائز بجائزة أفضل لاعب شاب في كأس العالم 2026؟",
+    "answer": "باو كوبارسي",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "لامين يامال",
+      "وارن زاير-إيمري",
+      "باو كوبارسي",
+      "كوبي ماينو"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ب"
+  },
+  {
+    "id": 103691,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "من مدرب منتخب إسبانيا بطل كأس العالم 2026؟",
+    "answer": "لويس دي لا فوينتي",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "فيسنتي ديل بوسكي",
+      "لويس إنريكي",
+      "تشابي هيرنانديز",
+      "لويس دي لا فوينتي"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ل"
+  },
+  {
+    "id": 103692,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "من هزمت إسبانيا في نصف نهائي كأس العالم 2026؟",
+    "answer": "فرنسا",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "فرنسا",
+      "إنجلترا",
+      "البرازيل",
+      "المغرب"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ف"
+  },
+  {
+    "id": 103693,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "من هزمت الأرجنتين في نصف نهائي كأس العالم 2026؟",
+    "answer": "إنجلترا",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "فرنسا",
+      "إنجلترا",
+      "البرتغال",
+      "هولندا"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: إ"
+  },
+  {
+    "id": 103694,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "ما اسم تميمة كندا في كأس العالم 2026؟",
+    "answer": "Maple",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "Clutch",
+      "Zayu",
+      "Maple",
+      "Moosey"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: M"
+  },
+  {
+    "id": 103695,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "أي دولة تمثّلها التميمة Clutch (النسر الأصلع)؟",
+    "answer": "الولايات المتحدة",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "كندا",
+      "المكسيك",
+      "الأرجنتين",
+      "الولايات المتحدة"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ا"
+  },
+  {
+    "id": 103696,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "كم ملعبًا استضاف مباريات كأس العالم 2026؟",
+    "answer": "16",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "16",
+      "12",
+      "14",
+      "20"
+    ],
+    "hint": "الإجابة عدد مكوّن من خانتين"
+  },
+  {
+    "id": 103697,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "مع أي منتخب تعادلت السعودية 1-1 في كأس العالم 2026؟",
+    "answer": "الأوروغواي",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "إسبانيا",
+      "الأوروغواي",
+      "الرأس الأخضر",
+      "المكسيك"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ا"
+  },
+  {
+    "id": 103698,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "أي منتخب فاز على السعودية 4-0 في كأس العالم 2026؟",
+    "answer": "إسبانيا",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "الأوروغواي",
+      "الرأس الأخضر",
+      "إسبانيا",
+      "فرنسا"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: إ"
+  },
+  {
+    "id": 103699,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "مع أي منتخب تعادلت السعودية 0-0 في آخر مبارياتها بكأس العالم 2026؟",
+    "answer": "الرأس الأخضر",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "الأوروغواي",
+      "إسبانيا",
+      "العراق",
+      "الرأس الأخضر"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ا"
+  },
+  {
+    "id": 103700,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "أي هذه المنتخبات شارك في كأس العالم لأول مرة عام 2026؟",
+    "answer": "الأردن",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "الأردن",
+      "قطر",
+      "العراق",
+      "السعودية"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ا"
+  },
+  {
+    "id": 103701,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "مع أي منتخب تعادلت مصر 1-1 لتتأهل إلى دور الـ32 في كأس العالم 2026؟",
+    "answer": "إيران",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "بلجيكا",
+      "إيران",
+      "نيوزيلندا",
+      "العراق"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: إ"
+  },
+  {
+    "id": 103702,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "أي فنانة كانت ضمن نجوم عرض استراحة نهائي كأس العالم 2026؟",
+    "answer": "شاكيرا",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "بيونسيه",
+      "تايلور سويفت",
+      "شاكيرا",
+      "أديل"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ش"
+  },
+  {
+    "id": 103703,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "من الفائز بالكرة الفضية في كأس العالم 2026؟",
+    "answer": "ليونيل ميسي",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "كيليان مبابي",
+      "جود بيلينغهام",
+      "رودري",
+      "ليونيل ميسي"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ل"
+  },
+  {
+    "id": 103704,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "من سجّل هدف إسبانيا الأول من ركلة جزاء في نصف النهائي أمام فرنسا؟",
+    "answer": "ميكيل أويارزابال",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "ميكيل أويارزابال",
+      "فيران توريس",
+      "بيدري",
+      "لامين يامال"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: م"
+  },
+  {
+    "id": 103705,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "أي منتخب هزم العراق 5-0 في كأس العالم 2026؟",
+    "answer": "السنغال",
+    "points": 400,
+    "difficulty": "متوسط",
+    "options": [
+      "بلجيكا",
+      "السنغال",
+      "هولندا",
+      "المكسيك"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ا"
+  },
+  {
+    "id": 103706,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "في أي دقيقة سُجّل هدف نهائي كأس العالم 2026؟",
+    "answer": "106",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "94",
+      "112",
+      "106",
+      "118"
+    ],
+    "hint": "الإجابة عدد مكوّن من ٣ خانات"
+  },
+  {
+    "id": 103707,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "كم هدفًا سجّل مبابي في كأس العالم 2026؟",
+    "answer": "10",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "7",
+      "8",
+      "9",
+      "10"
+    ],
+    "hint": "الإجابة عدد مكوّن من خانتين"
+  },
+  {
+    "id": 103708,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "كم مباراة حافظ فيها أوناي سيمون على نظافة شباكه في كأس العالم 2026؟",
+    "answer": "7",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "7",
+      "4",
+      "5",
+      "6"
+    ],
+    "hint": "الإجابة عدد مكوّن من خانة واحدة"
+  },
+  {
+    "id": 103709,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "ما نتيجة مباراة المركز الثالث بين إنجلترا وفرنسا في كأس العالم 2026؟",
+    "answer": "6-4",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "3-2",
+      "6-4",
+      "2-1",
+      "4-3"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: 6"
+  },
+  {
+    "id": 103710,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "كم هدفًا سُجّل في كأس العالم 2026 كاملة؟",
+    "answer": "308",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "172",
+      "256",
+      "308",
+      "344"
+    ],
+    "hint": "الإجابة عدد مكوّن من ٣ خانات"
+  },
+  {
+    "id": 103711,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "ما معنى اسم الكرة Trionda؟",
+    "answer": "ثلاث موجات",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "ثلاث نجوم",
+      "ثلاث دول",
+      "ثلاث قارات",
+      "ثلاث موجات"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ث"
+  },
+  {
+    "id": 103712,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "كم لوحًا تتكون منه كرة Trionda؟",
+    "answer": "4",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "4",
+      "6",
+      "8",
+      "20"
+    ],
+    "hint": "الإجابة عدد مكوّن من خانة واحدة"
+  },
+  {
+    "id": 103713,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "في أي مجموعة لعبت السعودية في كأس العالم 2026؟",
+    "answer": "H",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "A",
+      "H",
+      "D",
+      "F"
+    ],
+    "hint": "الإجابة حرف إنجليزي واحد"
+  },
+  {
+    "id": 103714,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "من مدرب منتخب السعودية في كأس العالم 2026؟",
+    "answer": "جورجيوس دونيس",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "هيرفي رينارد",
+      "روبرتو مانشيني",
+      "جورجيوس دونيس",
+      "مارسيلو غاياردو"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ج"
+  },
+  {
+    "id": 103715,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "من سجّل أول هدف في كأس العالم 2026؟",
+    "answer": "خوليان كينيونيس",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "راؤول خيمينيز",
+      "سانتياغو خيمينيز",
+      "هيرفينغ لوزانو",
+      "خوليان كينيونيس"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: خ"
+  },
+  {
+    "id": 103716,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "أي منتخب فاز بجائزة اللعب النظيف في كأس العالم 2026؟",
+    "answer": "هولندا",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "هولندا",
+      "اليابان",
+      "إسبانيا",
+      "المغرب"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ه"
+  },
+  {
+    "id": 103717,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "على أي ملعب أُقيم نصف النهائي بين إسبانيا وفرنسا؟",
+    "answer": "ملعب دالاس",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "ملعب أتلانتا",
+      "ملعب دالاس",
+      "ملعب ميامي",
+      "ملعب هيوستن"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: م"
+  },
+  {
+    "id": 103718,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "من سجّل هدف فوز الأرجنتين على إنجلترا في نصف النهائي؟",
+    "answer": "لاوتارو مارتينيز",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "ليونيل ميسي",
+      "إنزو فرنانديز",
+      "لاوتارو مارتينيز",
+      "خوليان ألفاريز"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ل"
+  },
+  {
+    "id": 103719,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "من الفائز بالكرة البرونزية في كأس العالم 2026؟",
+    "answer": "كيليان مبابي",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "ليونيل ميسي",
+      "جود بيلينغهام",
+      "إيرلينغ هالاند",
+      "كيليان مبابي"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: ك"
+  },
+  {
+    "id": 103720,
+    "categoryId": "c44",
+    "category": "كأس العالم 2026",
+    "question": "من مدرب منتخب المغرب في كأس العالم 2026؟",
+    "answer": "محمد وهبي",
+    "points": 600,
+    "difficulty": "صعب",
+    "options": [
+      "محمد وهبي",
+      "وليد الركراكي",
+      "هيرفي رينارد",
+      "بادو الزاكي"
+    ],
+    "hint": "تبدأ الإجابة بالحرف: م"
   }
 ]
