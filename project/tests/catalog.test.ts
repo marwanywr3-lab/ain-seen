@@ -6,12 +6,13 @@ import { categories, selection } from "../src/catalog.ts";
 const read = (path: string) =>
   JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 const data = read("../src/data.json");
+const bank = parseQuestions(read("../src/questions.json"));
 const source = read("../content/source-questions-v3.json");
 const questions = parseQuestions(
   data.categories.flatMap((c: { questions: unknown[] }) => c.questions),
 );
-test("source texts, answers and points preserved; 38 vector categories", () => {
-  assert.equal(categories.length, 38);
+test("source texts, answers and points preserved; 44 categories", () => {
+  assert.equal(categories.length, 44);
   assert.equal(questions.length, source.length);
   for (const q of questions) {
     assert.equal(q.question, source[q.sourceIndex!].question);
@@ -20,15 +21,11 @@ test("source texts, answers and points preserved; 38 vector categories", () => {
     assert.equal(q.options.filter((o) => o === q.answer).length, 1);
   }
   for (const c of categories) {
-    assert.ok(
-      readFileSync(
-        new URL("../public/" + c.icon, import.meta.url),
-        "utf8",
-      ).includes("<svg"),
-    );
+    const icon = readFileSync(new URL("../public/" + c.icon, import.meta.url));
+    assert.ok(c.icon.endsWith(".svg") ? icon.includes("<svg") : icon.length > 0);
     for (const tier of [200, 400, 600])
       assert.ok(
-        questions.filter((q) => q.categoryId === c.id && q.points === tier)
+        bank.filter((q) => q.categoryId === c.id && q.points === tier)
           .length >= 3,
       );
   }
@@ -45,12 +42,12 @@ test("selection rejects duplicates, five/seven categories and unknown category I
     assert.throws(() => selection(input));
 });
 test("all categories form a 36-cell match with two of every tier per category", () => {
-  for (let offset = 0; offset < 38; offset++) {
+  for (let offset = 0; offset < categories.length; offset++) {
     const ids = Array.from(
       { length: 6 },
-      (_, i) => categories[(i + offset) % 38]!.id,
+      (_, i) => categories[(i + offset) % categories.length]!.id,
     );
-    const game = createGame(questions, ["أ", "ب"], offset, ids);
+    const game = createGame(bank, ["أ", "ب"], offset, ids);
     assert.equal(game.cells.length, 36);
     for (const id of ids)
       assert.deepEqual(

@@ -222,7 +222,7 @@ test("question bank supports 100 seeds with 36 unique questions and unused repla
   for (let seed = 0; seed < 100; seed++) {
     const selected = Array.from(
       { length: 6 },
-      (_, i) => categories[(seed + i * 3) % 38]!.id,
+      (_, i) => categories[(seed + i * 3) % categories.length]!.id,
     );
     const s = createGame(real, ["أ", "ب"], seed, selected);
     assert.equal(new Set(s.cells.map((c) => c.categoryId)).size, 6);
