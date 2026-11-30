@@ -31,12 +31,7 @@ run([
   "--config",
   "wrangler.deploy.json",
 ]);
-const imported = spawnSync(
-  "node",
-  ["scripts/migrate-question-bank.mjs", "--remote"],
-  { stdio: "inherit", env: { ...process.env, WRANGLER_CONFIG: "wrangler.deploy.json" } },
-);
-if (imported.status !== 0) process.exit(imported.status || 1);
+// The Worker goes first: it must know any new category before its questions reach the database.
 const deployed = spawnSync(
   "npx",
   ["wrangler", "deploy", "--config", "wrangler.deploy.json"],
@@ -45,6 +40,12 @@ const deployed = spawnSync(
 process.stdout.write(deployed.stdout || "");
 process.stderr.write(deployed.stderr || "");
 if (deployed.status !== 0) process.exit(deployed.status || 1);
+const imported = spawnSync(
+  "node",
+  ["scripts/migrate-question-bank.mjs", "--remote"],
+  { stdio: "inherit", env: { ...process.env, WRANGLER_CONFIG: "wrangler.deploy.json" } },
+);
+if (imported.status !== 0) process.exit(imported.status || 1);
 const apiUrl = deployedServiceUrl(
   (deployed.stdout || "") + "\n" + (deployed.stderr || ""),
   config.name,
@@ -64,7 +65,8 @@ if (
   !Array.isArray(bankData.questions) ||
   bankData.schemaVersion !== 3 ||
   bankData.questions.length !== localBank.length ||
-  new Set(bankData.questions.map((q) => q.categoryId)).size !== 38 ||
+  new Set(bankData.questions.map((q) => q.categoryId)).size !==
+    new Set(localBank.map((q) => q.categoryId)).size ||
   bankData.questions.some((q) => ![200, 400, 600].includes(q.points))
 )
   throw Error("Published question database check failed");

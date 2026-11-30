@@ -14,8 +14,9 @@ const run = (rows) => {
   ], { stdio: "inherit", env: process.env });
   if (result.status !== 0) process.exit(result.status || 1);
 };
-for (let offset = 0; offset < questions.length; offset += 10) {
-  const rows = questions.slice(offset, offset + 10).map((q) => {
+const BATCH = 40;
+for (let offset = 0; offset < questions.length; offset += BATCH) {
+  const rows = questions.slice(offset, offset + BATCH).map((q) => {
     const payload = JSON.stringify(q);
     const created = Date.now();
     return "INSERT INTO questions(id,category_id,category,points,payload,status,source,created_at,updated_at) VALUES(" +
@@ -24,5 +25,5 @@ for (let offset = 0; offset < questions.length; offset += 10) {
       created + "," + created + ") ON CONFLICT(id) DO NOTHING;";
   }).join("\n");
   run(rows);
-  console.log("Imported " + Math.min(offset + 10, questions.length) + " / " + questions.length);
+  console.log("Imported " + Math.min(offset + BATCH, questions.length) + " / " + questions.length);
 }
