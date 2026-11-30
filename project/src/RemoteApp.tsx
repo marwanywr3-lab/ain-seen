@@ -5,6 +5,7 @@ import { AccountControls } from "./AccountControls";
 import { MyGames, useArchiveGame } from "./GameArchive";
 import { OfflineApp } from "./OfflineApp";
 import { CategoryPicker } from "./CategoryPicker";
+import { NewCategories } from "./NewCategories";
 import { SoloChallenge } from "./SoloChallenge";
 import { QuestionDashboard } from "./QuestionDashboard";
 import { QuestionSuggestion } from "./QuestionSuggestion";
@@ -371,6 +372,7 @@ export default function RemoteApp() {
         <Room base={base} code={code} sessionKey={key} />
       ) : (
         <main className="setup redesign-home">
+          <NewCategories />
           <section className="hero">
             <div className="hero-content">
               <h1><picture><source media="(max-width: 550px)" srcSet="./redesign/brand/wordmark-nav.svg" /><img className="hero-wordmark" src="./redesign/brand/wordmark-hero.svg" alt="عين سين" /></picture></h1>

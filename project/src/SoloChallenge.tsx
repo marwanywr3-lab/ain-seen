@@ -120,7 +120,7 @@ export function SoloChallenge({base}:{base:string}) {
         <section className="solo-card">
           <span className="solo-kicker">تحدي فردي</span>
           <h1>اختر فئات التحدي</h1>
-          <p>اختر ٦ فئات من أصل ٣٨. سيضم التحدي ١٨ سؤالًا من اختياراتك، ووقته ٣ دقائق.</p>
+          <p>اختر ٦ فئات من أصل ٤٤. سيضم التحدي ١٨ سؤالًا من اختياراتك، ووقته ٣ دقائق.</p>
           <div className="solo-picker-heading"><b>الفئات المختارة</b><strong role="status">{selectedIds.length.toLocaleString("ar-SA")} / ٦</strong></div>
           <div className="solo-category-grid">
             {categories.map((category) => {

@@ -340,5 +340,59 @@
     "icon": "categories-v3/c38.svg",
     "presentation": "text",
     "accent": "#f7eccb"
+  },
+  {
+    "id": "c39",
+    "name": "MINECRAFT",
+    "description": "MINECRAFT",
+    "iconId": "category-v3-39",
+    "icon": "redesign/categories/c39.webp",
+    "presentation": "text",
+    "accent": "#cbf7d6"
+  },
+  {
+    "id": "c40",
+    "name": "NINTENDO",
+    "description": "NINTENDO",
+    "iconId": "category-v3-40",
+    "icon": "redesign/categories/c40.webp",
+    "presentation": "text",
+    "accent": "#f7d6cb"
+  },
+  {
+    "id": "c41",
+    "name": "بورش PORSCHE",
+    "description": "بورش PORSCHE",
+    "iconId": "category-v3-41",
+    "icon": "redesign/categories/c41.webp",
+    "presentation": "text",
+    "accent": "#cbd6f7"
+  },
+  {
+    "id": "c42",
+    "name": "سبيستون",
+    "description": "سبيستون",
+    "iconId": "category-v3-42",
+    "icon": "redesign/categories/c42.webp",
+    "presentation": "text",
+    "accent": "#cbecf7"
+  },
+  {
+    "id": "c43",
+    "name": "فورمولا 1 (F1)",
+    "description": "فورمولا 1 (F1)",
+    "iconId": "category-v3-43",
+    "icon": "redesign/categories/c43.webp",
+    "presentation": "text",
+    "accent": "#f7cbd6"
+  },
+  {
+    "id": "c44",
+    "name": "كأس العالم 2026",
+    "description": "كأس العالم 2026",
+    "iconId": "category-v3-44",
+    "icon": "redesign/categories/c44.webp",
+    "presentation": "text",
+    "accent": "#f7eccb"
   }
 ]
