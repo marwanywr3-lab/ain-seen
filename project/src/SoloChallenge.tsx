@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { categories, POINTS, SOLO_DURATION_SECONDS, SOLO_QUESTION_COUNT } from "./catalog";
 import { parseQuestions, type Question } from "./engine";
 import { api } from "./client";
+import { upcomingCategories } from "./upcoming";
 
 type Stage = "loading" | "selecting" | "playing" | "finished";
 function shuffle<T>(items: T[]): T[] {
@@ -139,6 +140,13 @@ export function SoloChallenge({base}:{base:string}) {
                 </button>
               );
             })}
+            {upcomingCategories.map((category) => (
+              <button type="button" key={category.id} className="solo-category-choice upcoming" disabled title="تُفتح هذه الفئة بعد إضافة أسئلتها">
+                <img src={category.image} alt="" loading="lazy" width="96" height="96" />
+                <span>{category.name}</span>
+                <b>قريبًا</b>
+              </button>
+            ))}
           </div>
           <p>كل فئة تمنحك سؤالًا بقيمة ٢٠٠ وآخر بـ٤٠٠ وثالثًا بـ٦٠٠ نقطة. الإجابة الخاطئة أو التخطي لا يخصم نقاطًا.</p>
           {loadError && <p className="error" role="alert">{loadError}</p>}

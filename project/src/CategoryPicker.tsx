@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { categories } from "./catalog";
 import { useAccountLibrary } from "./account";
+import { upcomingCategories } from "./upcoming";
 type FavoriteGroup = { id: string; name: string; categories: string[] };
 const favoritesKey = "ain-favorite-groups-v2";
 function readFavorites(): FavoriteGroup[] {
@@ -123,6 +124,13 @@ export function CategoryPicker({
             </button>
           );
         })}
+        {upcomingCategories.map((c) => (
+          <button type="button" key={c.id} className="category-choice upcoming" disabled title="تُفتح هذه الفئة بعد إضافة أسئلتها">
+            <img src={c.image} alt="" loading="lazy" width="100" height="100" />
+            <span>{c.name}</span>
+            <b>قريبًا</b>
+          </button>
+        ))}
       </div>
       {children && <div className="category-confirm">{children}</div>}
     </section>
