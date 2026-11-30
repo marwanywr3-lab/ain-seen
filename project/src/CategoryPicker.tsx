@@ -48,7 +48,7 @@ export function CategoryPicker({
       <div className="toolbar">
         <div>
           <h2>اختاروا ساحة التحدي</h2>
-          <p>٦ فئات من أصل ٤٤ · ٣٦ سؤالًا · ٢٠٠ / ٤٠٠ / ٦٠٠</p>
+          <p>٦ فئات من أصل {categories.length.toLocaleString("ar-SA")} · ٣٦ سؤالًا · ٢٠٠ / ٤٠٠ / ٦٠٠</p>
         </div>
         <b role="status">{value.length.toLocaleString("ar-SA")} / ٦</b>
         <button
