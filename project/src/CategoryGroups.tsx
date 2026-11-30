@@ -1,3 +1,4 @@
+import { useState, type ReactNode } from "react";
 import { categories, type Category } from "./catalog";
 
 // The order here is the order players see. A category missing from every group appears under «أخرى».
@@ -25,13 +26,66 @@ export const categoryGroups: CategoryGroup[] = [
   { id: "other", name: "أخرى", icon: "✨", items: categories.filter((c) => !placed.has(c.id)) },
 ].filter((group) => group.items.length > 0);
 
-export const visibleGroups = (active: string) =>
-  active === "all" ? categoryGroups : categoryGroups.filter((group) => group.id === active);
-
 const chosenIn = (group: CategoryGroup, selected: string[]) =>
   group.items.filter((c) => selected.includes(c.id)).length;
 
-export function GroupTabs({ active, onChange, selected }: { active: string; onChange: (id: string) => void; selected: string[] }) {
+const viewKey = "ain-category-view";
+function storedGrouped(): boolean {
+  try {
+    return localStorage.getItem(viewKey) !== "flat";
+  } catch {
+    return true;
+  }
+}
+
+/** The category cards, either under their groups or as one list, as the player prefers. */
+export function CategorySections({ selected, gridClass, wrapperClass, renderCard, soon }: {
+  selected: string[];
+  gridClass: string;
+  wrapperClass?: string;
+  renderCard: (category: Category) => ReactNode;
+  soon: ReactNode[];
+}) {
+  const [grouped, setGrouped] = useState(storedGrouped);
+  const [active, setActive] = useState("all");
+  const show = (next: boolean) => {
+    setGrouped(next);
+    try {
+      localStorage.setItem(viewKey, next ? "grouped" : "flat");
+    } catch {
+      /* Optional storage. */
+    }
+  };
+  return (
+    <>
+      <div className="view-switch" role="group" aria-label="طريقة عرض الفئات">
+        <button type="button" aria-pressed={grouped} onClick={() => show(true)}>بالتصنيفات</button>
+        <button type="button" aria-pressed={!grouped} onClick={() => show(false)}>بدون تصنيف</button>
+      </div>
+      {grouped && <GroupTabs active={active} onChange={setActive} selected={selected} />}
+      <div className={wrapperClass}>
+        {grouped ? (
+          <>
+            {categoryGroups.filter((group) => active === "all" || group.id === active).map((group) => (
+              <div className="category-group" key={group.id}>
+                <GroupHeading group={group} selected={selected} />
+                <div className={gridClass}>{group.items.map(renderCard)}</div>
+              </div>
+            ))}
+            {active === "all" && soon.length > 0 && <div className={gridClass}>{soon}</div>}
+          </>
+        ) : (
+          <div className={`${gridClass} flat-categories`}>
+            {categories.map(renderCard)}
+            {soon}
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+function GroupTabs({ active, onChange, selected }: { active: string; onChange: (id: string) => void; selected: string[] }) {
   return (
     <div className="group-tabs" role="group" aria-label="تصنيفات الفئات">
       <button type="button" aria-pressed={active === "all"} onClick={() => onChange("all")}>الكل</button>
@@ -48,7 +102,7 @@ export function GroupTabs({ active, onChange, selected }: { active: string; onCh
   );
 }
 
-export function GroupHeading({ group, selected }: { group: CategoryGroup; selected: string[] }) {
+function GroupHeading({ group, selected }: { group: CategoryGroup; selected: string[] }) {
   const count = chosenIn(group, selected);
   return (
     <h3 className="group-heading">

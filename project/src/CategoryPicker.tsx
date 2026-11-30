@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { categories } from "./catalog";
 import { useAccountLibrary } from "./account";
 import { upcomingCategories } from "./upcoming";
-import { GroupHeading, GroupTabs, visibleGroups } from "./CategoryGroups";
+import { CategorySections } from "./CategoryGroups";
 type FavoriteGroup = { id: string; name: string; categories: string[] };
 const favoritesKey = "ain-favorite-groups-v2";
 function readFavorites(): FavoriteGroup[] {
@@ -30,7 +30,6 @@ export function CategoryPicker({
   children?: ReactNode;
 }) {
   const account = useAccountLibrary();
-  const [group, setGroup] = useState("all");
   const [localFavorites, setLocalFavorites] = useState<FavoriteGroup[]>(readFavorites);
   const favorites:FavoriteGroup[] = account.userId ? account.items.filter(x => x.kind === "favorite" && !x.payload.deleted && typeof x.payload.name === "string" && Array.isArray(x.payload.categories) && x.payload.categories.length === 6 && new Set(x.payload.categories).size === 6 && x.payload.categories.every(id => typeof id === "string" && categories.some(c => c.id === id))).map(x => ({id:x.id,name:x.payload.name as string,categories:x.payload.categories as string[]})) : localFavorites;
   const [favoriteName, setFavoriteName] = useState("");
@@ -95,55 +94,47 @@ export function CategoryPicker({
         {account.userId && <small>{account.error || (!navigator.onLine ? "محفوظة على الجهاز وستزامن عند الاتصال." : account.syncing ? "جارٍ مزامنة المفضلة…" : "مجموعاتك مرتبطة بحسابك.")}</small>}
         </div>
       </details>
-      <GroupTabs active={group} onChange={setGroup} selected={value} />
-      {visibleGroups(group).map((section) => (
-        <div className="category-group" key={section.id}>
-          <GroupHeading group={section} selected={value} />
-          <div className="category-choices">
-            {section.items.map((c) => {
-              const checked = value.includes(c.id);
-              return (
-                <button
-                  type="button"
-                  key={c.id}
-                  className={`category-choice ${checked ? "chosen" : ""}`}
-                  aria-pressed={checked}
-                  disabled={disabled || (!checked && value.length === 6)}
-                  onClick={() =>
-                    onChange(
-                      checked
-                        ? value.filter((id) => id !== c.id)
-                        : [...value, c.id],
-                    )
-                  }
-                  title="٦ أسئلة في المباراة: سؤالان لكل قيمة ٢٠٠ و٤٠٠ و٦٠٠"
-                >
-                  <img
-                    src={`./redesign/categories/${c.id}.webp`}
-                    alt=""
-                    loading="lazy"
-                    width="100"
-                    height="100"
-                  />
-                  <span>{c.name.split(" (")[0]}</span>
-                  <b aria-hidden="true">{checked ? "✓" : "+"}</b>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ))}
-      {group === "all" && upcomingCategories.length > 0 && (
-        <div className="category-choices">
-          {upcomingCategories.map((c) => (
-            <button type="button" key={c.id} className="category-choice upcoming" disabled title="تُفتح هذه الفئة بعد إضافة أسئلتها">
-              <img src={c.image} alt="" loading="lazy" width="100" height="100" />
-              <span>{c.name}</span>
-              <b>قريبًا</b>
+      <CategorySections
+        selected={value}
+        gridClass="category-choices"
+        renderCard={(c) => {
+          const checked = value.includes(c.id);
+          return (
+            <button
+              type="button"
+              key={c.id}
+              className={`category-choice ${checked ? "chosen" : ""}`}
+              aria-pressed={checked}
+              disabled={disabled || (!checked && value.length === 6)}
+              onClick={() =>
+                onChange(
+                  checked
+                    ? value.filter((id) => id !== c.id)
+                    : [...value, c.id],
+                )
+              }
+              title="٦ أسئلة في المباراة: سؤالان لكل قيمة ٢٠٠ و٤٠٠ و٦٠٠"
+            >
+              <img
+                src={`./redesign/categories/${c.id}.webp`}
+                alt=""
+                loading="lazy"
+                width="100"
+                height="100"
+              />
+              <span>{c.name.split(" (")[0]}</span>
+              <b aria-hidden="true">{checked ? "✓" : "+"}</b>
             </button>
-          ))}
-        </div>
-      )}
+          );
+        }}
+        soon={upcomingCategories.map((c) => (
+          <button type="button" key={c.id} className="category-choice upcoming" disabled title="تُفتح هذه الفئة بعد إضافة أسئلتها">
+            <img src={c.image} alt="" loading="lazy" width="100" height="100" />
+            <span>{c.name}</span>
+            <b>قريبًا</b>
+          </button>
+        ))}
+      />
       {children && <div className="category-confirm">{children}</div>}
     </section>
   );
