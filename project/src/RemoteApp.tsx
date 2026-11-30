@@ -6,6 +6,7 @@ import { MyGames, useArchiveGame } from "./GameArchive";
 import { OfflineApp } from "./OfflineApp";
 import { CategoryPicker } from "./CategoryPicker";
 import { NewCategories } from "./NewCategories";
+import { ResumeMatch, noteRoom } from "./ResumeMatch";
 import { SoloChallenge } from "./SoloChallenge";
 import { QuestionDashboard } from "./QuestionDashboard";
 import { QuestionSuggestion } from "./QuestionSuggestion";
@@ -300,6 +301,7 @@ export default function RemoteApp() {
       );
 
       location.hash = `room=${data.code}&key=${data.keys.host}`;
+      setCategoryIds([]);
       setError("");
     } catch (e) {
       setError((e as Error).message);
@@ -492,6 +494,7 @@ export default function RemoteApp() {
         </main>
       )}
       <footer>عين سين · القرار للقائد، والمتعة للجميع. · <a href="./privacy.html">سياسة الخصوصية</a></footer>
+      <ResumeMatch route={route} />
       {intro && !reducedMotion && (
         <Animation kind="intro" onEnd={() => setIntro(false)} />
       )}
@@ -525,6 +528,9 @@ function Room({
   const [hideHost, setHideHost] = useState(false);
   const s = r?.game;
   useArchiveGame(s ?? null, r ? `room_${r.code}_${r.createdAt ?? 0}` : undefined, "online", r?.createdAt);
+  useEffect(() => {
+    if (r) noteRoom(r.code, r.game?.phase === "FINISHED");
+  }, [r]);
   const host = r?.role === "host";
   useEffect(() => {
     if (!s) return;

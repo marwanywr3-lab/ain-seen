@@ -36,7 +36,8 @@ export function useAinSeenEngine() {
     save();
     const timer = window.setInterval(save, 1000);
     window.addEventListener("pagehide", save);
-    return () => { clearInterval(timer); window.removeEventListener("pagehide", save); };
+    // Saving on the way out keeps the exact remaining time when the screen is left.
+    return () => { save(); clearInterval(timer); window.removeEventListener("pagehide", save); };
   }, [state]);
   useEffect(() => {
     const tick = () => {
