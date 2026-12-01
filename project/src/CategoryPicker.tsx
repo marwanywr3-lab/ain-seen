@@ -54,7 +54,9 @@ export function CategoryPicker({
         <button
           disabled={disabled}
           onClick={() => {
-            const shuffled = categories.map((c) => c.id);
+            // A partial choice is kept and only the missing places are drawn; a full or empty one is drawn anew.
+            const kept = value.length < 6 ? value : [];
+            const shuffled = categories.map((c) => c.id).filter((id) => !kept.includes(id));
             for (let i = shuffled.length - 1; i > 0; i--) {
               let n;
               const limit = Math.floor(0x100000000 / (i + 1)) * (i + 1);
@@ -64,10 +66,10 @@ export function CategoryPicker({
               const j = n % (i + 1);
               [shuffled[i], shuffled[j]] = [shuffled[j]!, shuffled[i]!];
             }
-            onChange(shuffled.slice(0, 6));
+            onChange([...kept, ...shuffled.slice(0, 6 - kept.length)]);
           }}
         >
-          قرعة ٦ فئات
+          {value.length > 0 && value.length < 6 ? "أكمل بالقرعة" : "قرعة ٦ فئات"}
         </button>
         <button
           disabled={disabled || !value.length}
