@@ -121,7 +121,7 @@ export function CategoryPicker({
                 width="100"
                 height="100"
               />
-              <span>{c.name.split(" (")[0]}</span>
+              <span>{c.name.replace(/ \([A-Za-z0-9 ]+\)$/, "")}</span>
               <b aria-hidden="true">{checked ? "✓" : "+"}</b>
             </button>
           );

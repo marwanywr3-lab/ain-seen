@@ -655,5 +655,122 @@
     "icon": "redesign/categories/c75.webp",
     "presentation": "text",
     "accent": "#cbf7d6"
+  },
+  {
+    "id": "c76",
+    "name": "لهجات السعودية",
+    "description": "لهجات السعودية",
+    "iconId": "category-v3-76",
+    "icon": "redesign/categories/c76.webp",
+    "presentation": "text",
+    "accent": "#cbf7d6"
+  },
+  {
+    "id": "c77",
+    "name": "فرنسا",
+    "description": "فرنسا",
+    "iconId": "category-v3-77",
+    "icon": "redesign/categories/c77.webp",
+    "presentation": "text",
+    "accent": "#f7d6cb"
+  },
+  {
+    "id": "c78",
+    "name": "بريطانيا",
+    "description": "بريطانيا",
+    "iconId": "category-v3-78",
+    "icon": "redesign/categories/c78.webp",
+    "presentation": "text",
+    "accent": "#cbd6f7"
+  },
+  {
+    "id": "c79",
+    "name": "أمريكا",
+    "description": "أمريكا",
+    "iconId": "category-v3-79",
+    "icon": "redesign/categories/c79.webp",
+    "presentation": "text",
+    "accent": "#cbecf7"
+  },
+  {
+    "id": "c80",
+    "name": "أوروبا",
+    "description": "أوروبا",
+    "iconId": "category-v3-80",
+    "icon": "redesign/categories/c80.webp",
+    "presentation": "text",
+    "accent": "#f7cbd6"
+  },
+  {
+    "id": "c81",
+    "name": "اليابان",
+    "description": "اليابان",
+    "iconId": "category-v3-81",
+    "icon": "redesign/categories/c81.webp",
+    "presentation": "text",
+    "accent": "#f7eccb"
+  },
+  {
+    "id": "c82",
+    "name": "أكلات سعودية",
+    "description": "أكلات سعودية",
+    "iconId": "category-v3-82",
+    "icon": "redesign/categories/c82.webp",
+    "presentation": "text",
+    "accent": "#cbf7d6"
+  },
+  {
+    "id": "c83",
+    "name": "معالم سياحية (السعودية)",
+    "description": "معالم سياحية (السعودية)",
+    "iconId": "category-v3-83",
+    "icon": "redesign/categories/c83.webp",
+    "presentation": "text",
+    "accent": "#f7d6cb"
+  },
+  {
+    "id": "c84",
+    "name": "معالم سياحية (الخليج)",
+    "description": "معالم سياحية (الخليج)",
+    "iconId": "category-v3-84",
+    "icon": "redesign/categories/c84.webp",
+    "presentation": "text",
+    "accent": "#cbd6f7"
+  },
+  {
+    "id": "c85",
+    "name": "معالم سياحية (عالمية)",
+    "description": "معالم سياحية (عالمية)",
+    "iconId": "category-v3-85",
+    "icon": "redesign/categories/c85.webp",
+    "presentation": "text",
+    "accent": "#cbecf7"
+  },
+  {
+    "id": "c86",
+    "name": "أكمل المثل أو المقولة",
+    "description": "أكمل المثل أو المقولة",
+    "iconId": "category-v3-86",
+    "icon": "redesign/categories/c86.webp",
+    "presentation": "text",
+    "accent": "#f7cbd6"
+  },
+  {
+    "id": "c87",
+    "name": "وش الرابط",
+    "description": "وش الرابط",
+    "iconId": "category-v3-87",
+    "icon": "redesign/categories/c87.webp",
+    "presentation": "text",
+    "accent": "#f7eccb"
+  },
+  {
+    "id": "c88",
+    "name": "شخصيات ألعاب الفيديو",
+    "description": "شخصيات ألعاب الفيديو",
+    "iconId": "category-v3-88",
+    "icon": "redesign/categories/c88.webp",
+    "presentation": "text",
+    "accent": "#cbf7d6"
   }
 ]

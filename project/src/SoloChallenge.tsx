@@ -142,7 +142,7 @@ export function SoloChallenge({base}:{base:string}) {
                   onClick={() => setSelectedIds((current) => selected ? current.filter((id) => id !== category.id) : [...current, category.id])}
                 >
                   <img src={"./redesign/categories/" + category.id + ".webp"} alt="" loading="lazy" width="96" height="96" />
-                  <span>{category.name.split(" (")[0]}</span>
+                  <span>{category.name.replace(/ \([A-Za-z0-9 ]+\)$/, "")}</span>
                   <b aria-hidden="true">{selected ? "✓" : "+"}</b>
                 </button>
               );

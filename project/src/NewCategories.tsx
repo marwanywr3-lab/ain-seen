@@ -7,6 +7,7 @@ const batches = [
   ["c39", "c40", "c41", "c42", "c43", "c44"],
   ["c45", "c46", "c47", "c48", "c49", "c50", "c51", "c52", "c53", "c54", "c55", "c56", "c57", "c58", "c59", "c60"],
   ["c61", "c62", "c63", "c64", "c65", "c66", "c67", "c68", "c69", "c70", "c71", "c72", "c73", "c74", "c75"],
+  ["c61", "c62", "c76", "c77", "c78", "c79", "c80", "c81", "c82", "c83", "c84", "c85", "c86", "c87", "c88"],
 ];
 const announced =
   batches.map((batch) => categories.filter((c) => batch.includes(c.id))).filter((list) => list.length > 0).pop() ?? [];
@@ -53,7 +54,7 @@ export function NewCategories() {
         {announced.map((c) => (
           <li key={c.id}>
             <img src={`./redesign/categories/${c.id}.webp`} alt="" width="120" height="120" />
-            <span>{c.name.split(" (")[0]}</span>
+            <span>{c.name.replace(/ \([A-Za-z0-9 ]+\)$/, "")}</span>
           </li>
         ))}
       </ul>
