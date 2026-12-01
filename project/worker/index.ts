@@ -6,6 +6,8 @@ import { userLibrary } from "./user-library";
 import { activeQuestions, questionRoutes } from "./questions";
 
 import {
+  ASKED_LIMIT,
+  askedAges,
   createGame,
   parseQuestions,
   transition,
@@ -59,6 +61,8 @@ interface Saved {
   names: [string, string];
   keys: Record<Exclude<Role, "viewer">, string>;
   questions: Question[];
+  /** Questions the host's device has been shown, oldest first. */
+  asked?: number[];
   game: GameState | null;
   revision: number;
   paused: boolean;
@@ -76,7 +80,8 @@ async function body(req: Request): Promise<unknown> {
 const token = () => crypto.randomUUID() + crypto.randomUUID();
 // A room snapshot must stay under the 2 MB Durable Object and D1 value limit.
 const ROOM_QUESTIONS_PER_BUCKET = 6;
-function roomPool(questions: Question[]): Question[] {
+function roomPool(questions: Question[], asked: readonly number[] = []): Question[] {
+  const ages = askedAges(questions, asked);
   const buckets = new Map<string, Question[]>();
   for (const q of questions) {
     const key = `${q.categoryId}:${q.points}`;
@@ -90,6 +95,8 @@ function roomPool(questions: Question[]): Question[] {
       const j = crypto.getRandomValues(new Uint32Array(1))[0]! % (i + 1);
       [pool[i], pool[j]] = [pool[j]!, pool[i]!];
     }
+    // Questions the host has not been shown come first, then those shown longest ago; the sort keeps the shuffle.
+    pool.sort((a, b) => (ages.get(a.question) ?? -1) - (ages.get(b.question) ?? -1));
     // A question listed under two categories is kept once, unless a bucket would run short.
     const picked = [
       ...pool.filter((q) => !taken.has(q.question)),
@@ -172,9 +179,14 @@ export default {
         )
           throw Error("أسماء الفريقين أو وضع اللعب غير صالح");
         const data = await bank(env);
+        const asked = Array.isArray(b.asked)
+          ? b.asked.filter((id): id is number => Number.isInteger(id)).slice(-ASKED_LIMIT)
+          : [];
         const questions = roomPool(
           data.questions.filter((q) => !data.disabled.includes(q.id)),
+          asked,
         );
+        const pooled = new Set(questions.map((q) => q.id));
         const categoryIds = selection(b.categoryIds ?? defaultCategories);
         createGame(questions, b.names as [string, string], 1, categoryIds);
         const code = crypto
@@ -202,6 +214,7 @@ export default {
           mode: b.mode as Mode,
           names: b.names as [string, string],
           questions,
+          asked: asked.filter((id) => pooled.has(id)),
           game: null,
           revision: 0,
           paused: false,
@@ -545,6 +558,7 @@ export class GameRoom extends DurableObject<Env> {
         crypto.getRandomValues(new Uint32Array(1))[0]!,
         s.categoryIds,
         s.turnSeconds ?? 20,
+        s.asked ?? [],
       );
     } else if (action.type === "PAUSE") {
       if (s.game && s.game.phase !== "BOARD" && s.game.phase !== "RESOLUTION")
