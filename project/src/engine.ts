@@ -175,15 +175,19 @@ export function createGame(
   const sudden = pick(riddles.length ? riddles : questions);
   const cells: Cell[] = [];
   const used = new Set<number>([sudden.id]);
+  // Some questions belong to two categories; one match asks each of them once.
+  const asked = new Set<string>([sudden.question]);
   for (const category of categories)
     for (const points of POINTS)
       for (let slot = 0; slot < 2; slot++) {
-        const pool = questions.filter(
+        const open = questions.filter(
           (q) =>
             q.categoryId === category.id &&
             q.points === points &&
             !used.has(q.id),
         );
+        const fresh = open.filter((q) => !asked.has(q.question));
+        const pool = fresh.length >= 2 ? fresh : open;
         if (pool.length < 2)
           throw Error(
             `نحتاج سؤالين على الأقل: ${category.name} / ${points} بعد حجز الفاصل`,
@@ -192,6 +196,8 @@ export function createGame(
         const fallback = pick(pool.filter((q) => q.id !== question.id));
         used.add(question.id);
         used.add(fallback.id);
+        asked.add(question.question);
+        asked.add(fallback.question);
         cells.push({
           id: `${category.id}:${points}:${slot}`,
           category: category.name,

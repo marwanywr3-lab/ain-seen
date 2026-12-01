@@ -21,10 +21,14 @@ function buildDeck(bank: Question[], selectedIds: string[]): Question[] {
   const selected = picked as (typeof categories)[number][];
   if (selected.some((category) => POINTS.some((points) => !bank.some((q) => q.categoryId === category.id && q.points === points))))
     throw new Error("تحتاج إحدى الفئات إلى أسئلة إضافية لبدء التحدي");
+  const asked = new Set<string>();
   const deck = selected.flatMap((category) =>
     POINTS.map((points) => {
-      const pool = bank.filter((q) => q.categoryId === category.id && q.points === points);
+      const open = bank.filter((q) => q.categoryId === category.id && q.points === points);
+      const fresh = open.filter((q) => !asked.has(q.question));
+      const pool = fresh.length ? fresh : open;
       const question = pool[Math.floor(Math.random() * pool.length)]!;
+      asked.add(question.question);
       return { ...question, options: shuffle(question.options) };
     }),
   );

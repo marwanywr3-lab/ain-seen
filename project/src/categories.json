@@ -538,5 +538,122 @@
     "icon": "redesign/categories/c60.webp",
     "presentation": "text",
     "accent": "#cbecf7"
+  },
+  {
+    "id": "c63",
+    "name": "DEXTER",
+    "description": "DEXTER",
+    "iconId": "category-v3-63",
+    "icon": "redesign/categories/c63.webp",
+    "presentation": "text",
+    "accent": "#cbf7d6"
+  },
+  {
+    "id": "c64",
+    "name": "GAME OF THRONES",
+    "description": "GAME OF THRONES",
+    "iconId": "category-v3-64",
+    "icon": "redesign/categories/c64.webp",
+    "presentation": "text",
+    "accent": "#f7d6cb"
+  },
+  {
+    "id": "c65",
+    "name": "HARRY POTTER",
+    "description": "HARRY POTTER",
+    "iconId": "category-v3-65",
+    "icon": "redesign/categories/c65.webp",
+    "presentation": "text",
+    "accent": "#cbd6f7"
+  },
+  {
+    "id": "c66",
+    "name": "HUNTER × HUNTER",
+    "description": "HUNTER × HUNTER",
+    "iconId": "category-v3-66",
+    "icon": "redesign/categories/c66.webp",
+    "presentation": "text",
+    "accent": "#cbecf7"
+  },
+  {
+    "id": "c67",
+    "name": "مسيرة لاعب",
+    "description": "مسيرة لاعب",
+    "iconId": "category-v3-67",
+    "icon": "redesign/categories/c67.webp",
+    "presentation": "text",
+    "accent": "#f7cbd6"
+  },
+  {
+    "id": "c68",
+    "name": "ما هو النادي",
+    "description": "ما هو النادي",
+    "iconId": "category-v3-68",
+    "icon": "redesign/categories/c68.webp",
+    "presentation": "text",
+    "accent": "#f7eccb"
+  },
+  {
+    "id": "c69",
+    "name": "مطاعم برجر",
+    "description": "مطاعم برجر",
+    "iconId": "category-v3-69",
+    "icon": "redesign/categories/c69.webp",
+    "presentation": "text",
+    "accent": "#cbf7d6"
+  },
+  {
+    "id": "c70",
+    "name": "شركات سعودية",
+    "description": "شركات سعودية",
+    "iconId": "category-v3-70",
+    "icon": "redesign/categories/c70.webp",
+    "presentation": "text",
+    "accent": "#f7d6cb"
+  },
+  {
+    "id": "c71",
+    "name": "شركات أمريكية",
+    "description": "شركات أمريكية",
+    "iconId": "category-v3-71",
+    "icon": "redesign/categories/c71.webp",
+    "presentation": "text",
+    "accent": "#cbd6f7"
+  },
+  {
+    "id": "c72",
+    "name": "شطرنج",
+    "description": "شطرنج",
+    "iconId": "category-v3-72",
+    "icon": "redesign/categories/c72.webp",
+    "presentation": "text",
+    "accent": "#cbecf7"
+  },
+  {
+    "id": "c73",
+    "name": "البحرين",
+    "description": "البحرين",
+    "iconId": "category-v3-73",
+    "icon": "redesign/categories/c73.webp",
+    "presentation": "text",
+    "accent": "#f7cbd6"
+  },
+  {
+    "id": "c74",
+    "name": "الإمارات",
+    "description": "الإمارات",
+    "iconId": "category-v3-74",
+    "icon": "redesign/categories/c74.webp",
+    "presentation": "text",
+    "accent": "#f7eccb"
+  },
+  {
+    "id": "c75",
+    "name": "السعودية",
+    "description": "السعودية",
+    "iconId": "category-v3-75",
+    "icon": "redesign/categories/c75.webp",
+    "presentation": "text",
+    "accent": "#cbf7d6"
   }
 ]
