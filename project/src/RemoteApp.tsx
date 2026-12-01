@@ -25,6 +25,7 @@ import { other, type JokerCard, type TeamId } from "./engine";
 import { Admin } from "./admin";
 import { create as createQR } from "qrcode";
 import { roomJoinUrl, readJoinCode } from "./room-links";
+import { askedQuestions, noteAsked } from "./asked";
 const wordmark = "./redesign/brand/wordmark-nav.svg";
 const ReducedMotion = createContext(false);
 function initialReducedMotion() {
@@ -297,7 +298,7 @@ export default function RemoteApp() {
       const data = await api<{ code: string; keys: Record<string, string> }>(
         base,
         "/rooms",
-        { method: "POST", body: JSON.stringify({ names, mode, categoryIds }) },
+        { method: "POST", body: JSON.stringify({ names, mode, categoryIds, asked: askedQuestions() }) },
       );
 
       location.hash = `room=${data.code}&key=${data.keys.host}`;
@@ -544,6 +545,9 @@ function Room({
     setPrevious({ phase: s.phase, round: s.round });
   }, [s?.phase, s?.round, reducedMotion]);
   useEffect(() => setSelected(null), [s?.current?.id]);
+  useEffect(() => {
+    if (s?.current) noteAsked(s.current.id);
+  }, [s?.current?.id]);
   if (!r)
     return (
       <main className="panel">

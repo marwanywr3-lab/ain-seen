@@ -146,12 +146,32 @@ function random(seed: number) {
   const next = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
   return next;
 }
+/** How many shown questions are remembered. */
+export const ASKED_LIMIT = 8000;
+/** When each text was last shown, from the ids remembered oldest first: larger is more recent. */
+export function askedAges(questions: Question[], asked: readonly number[]): Map<string, number> {
+  const order = new Map(asked.map((id, at) => [id, at]));
+  const ages = new Map<string, number>();
+  for (const q of questions) {
+    const at = order.get(q.id);
+    if (at !== undefined) ages.set(q.question, Math.max(at, ages.get(q.question) ?? at));
+  }
+  return ages;
+}
+/** The questions not shown before; when none are left, the one shown longest ago. */
+export function freshest(pool: Question[], ages: ReadonlyMap<string, number>): Question[] {
+  const unseen = pool.filter((q) => !ages.has(q.question));
+  if (unseen.length) return unseen;
+  const oldest = Math.min(...pool.map((q) => ages.get(q.question)!));
+  return pool.filter((q) => ages.get(q.question) === oldest);
+}
 export function createGame(
   questions: Question[],
   names: [string, string],
   seed: number,
   categoryIds: string[] = defaultCategories,
   turnSeconds = 20,
+  asked: readonly number[] = [],
 ): GameState {
   if (!Number.isInteger(turnSeconds) || turnSeconds < 20 || turnSeconds > 120)
     throw Error("مدة الدور يجب أن تكون من ٢٠ إلى ١٢٠ ثانية");
@@ -164,6 +184,7 @@ export function createGame(
     cursor = random(cursor);
     return pool[cursor % pool.length]!;
   };
+  const ages = askedAges(questions, asked);
   const riddles = questions.filter(
     (q) =>
       q.category.includes("ألغاز") &&
@@ -172,11 +193,11 @@ export function createGame(
       ).length >= 3,
   );
 
-  const sudden = pick(riddles.length ? riddles : questions);
+  const sudden = pick(freshest(riddles.length ? riddles : questions, ages));
   const cells: Cell[] = [];
   const used = new Set<number>([sudden.id]);
   // Some questions belong to two categories; one match asks each of them once.
-  const asked = new Set<string>([sudden.question]);
+  const taken = new Set<string>([sudden.question]);
   for (const category of categories)
     for (const points of POINTS)
       for (let slot = 0; slot < 2; slot++) {
@@ -186,18 +207,23 @@ export function createGame(
             q.points === points &&
             !used.has(q.id),
         );
-        const fresh = open.filter((q) => !asked.has(q.question));
+        const fresh = open.filter((q) => !taken.has(q.question));
         const pool = fresh.length >= 2 ? fresh : open;
         if (pool.length < 2)
           throw Error(
             `نحتاج سؤالين على الأقل: ${category.name} / ${points} بعد حجز الفاصل`,
           );
-        const question = pick(pool);
-        const fallback = pick(pool.filter((q) => q.id !== question.id));
+        const question = pick(freshest(pool, ages));
+        // The swap question must not take the last unseen one that the second slot still needs.
+        const rest = pool.filter((q) => q.id !== question.id);
+        const unseen = rest.filter((q) => !ages.has(q.question));
+        const seen = rest.filter((q) => ages.has(q.question));
+        const spare = unseen.length > 1 - slot || !seen.length ? rest : seen;
+        const fallback = pick(freshest(spare, ages));
         used.add(question.id);
         used.add(fallback.id);
-        asked.add(question.question);
-        asked.add(fallback.question);
+        taken.add(question.question);
+        taken.add(fallback.question);
         cells.push({
           id: `${category.id}:${points}:${slot}`,
           category: category.name,

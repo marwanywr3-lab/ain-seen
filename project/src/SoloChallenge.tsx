@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { categories, POINTS, SOLO_DURATION_SECONDS, SOLO_QUESTION_COUNT } from "./catalog";
-import { parseQuestions, type Question } from "./engine";
+import { askedAges, freshest, parseQuestions, type Question } from "./engine";
+import { askedQuestions, noteAsked } from "./asked";
 import { api } from "./client";
 import { CategorySections } from "./CategoryGroups";
 
@@ -21,14 +22,15 @@ function buildDeck(bank: Question[], selectedIds: string[]): Question[] {
   const selected = picked as (typeof categories)[number][];
   if (selected.some((category) => POINTS.some((points) => !bank.some((q) => q.categoryId === category.id && q.points === points))))
     throw new Error("تحتاج إحدى الفئات إلى أسئلة إضافية لبدء التحدي");
-  const asked = new Set<string>();
+  const ages = askedAges(bank, askedQuestions());
+  const taken = new Set<string>();
   const deck = selected.flatMap((category) =>
     POINTS.map((points) => {
       const open = bank.filter((q) => q.categoryId === category.id && q.points === points);
-      const fresh = open.filter((q) => !asked.has(q.question));
-      const pool = fresh.length ? fresh : open;
+      const fresh = open.filter((q) => !taken.has(q.question));
+      const pool = freshest(fresh.length ? fresh : open, ages);
       const question = pool[Math.floor(Math.random() * pool.length)]!;
-      asked.add(question.question);
+      taken.add(question.question);
       return { ...question, options: shuffle(question.options) };
     }),
   );
@@ -99,6 +101,9 @@ export function SoloChallenge({base}:{base:string}) {
     }
   };
   const question = deck[index];
+  useEffect(() => {
+    if (stage === "playing" && question) noteAsked(question.id);
+  }, [stage, question?.id]);
   const choose = (option: string) => {
     if (!question || chosen !== null || Date.now() >= deadline.current) return;
     setChosen(option);

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { CategoryPicker } from "./CategoryPicker";
 import { categoryFor } from "./catalog";
 import { createGame, parseQuestions, type GameAction, other } from "./engine";
+import { askedQuestions, noteAsked } from "./asked";
 import { useAinSeenEngine } from "./useAinSeenEngine";
 import { FinishScreen } from "./FinishScreen";
 import { ScoreCorrection } from "./ScoreCorrection";
@@ -79,6 +80,9 @@ export function OfflineApp() {
   }, [base, serviceReady]);
   useEffect(() => setReveal(false), [s?.current?.id, s?.phase]);
   useEffect(() => {
+    if (s?.current) noteAsked(s.current.id);
+  }, [s?.current?.id]);
+  useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
     let alive = true;
     void navigator.serviceWorker.ready.then(() => {
@@ -98,6 +102,7 @@ export function OfflineApp() {
           crypto.getRandomValues(new Uint32Array(1))[0]!,
           ids,
           seconds,
+          askedQuestions(),
         ),
       );
     } catch (e) {
