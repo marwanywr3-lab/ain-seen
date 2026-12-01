@@ -56,7 +56,7 @@ const health = await fetch(`${apiUrl}/health`, {
 if (!health.ok || (await health.json()).ok !== true)
   throw Error("Published Worker health check failed");
 const bankCheck = await fetch(`${apiUrl}/bank`, {
-  signal: AbortSignal.timeout(15000),
+  signal: AbortSignal.timeout(90000),
 });
 const bankData = await bankCheck.json();
 const localBank = JSON.parse(await readFile("src/questions.json", "utf8"));
