@@ -6,11 +6,13 @@ import { categories } from "./catalog";
 const batches = [
   ["c39", "c40", "c41", "c42", "c43", "c44"],
   ["c45", "c46", "c47", "c48", "c49", "c50", "c51", "c52", "c53", "c54", "c55", "c56", "c57", "c58", "c59", "c60"],
-  ["c61", "c62"],
+  ["c61", "c62", "c63", "c64", "c65", "c66", "c67", "c68", "c69", "c70", "c71", "c72", "c73", "c74", "c75"],
 ];
 const announced =
   batches.map((batch) => categories.filter((c) => batch.includes(c.id))).filter((list) => list.length > 0).pop() ?? [];
-const seenKey = `ain-seen-new-categories-${announced[0]?.id}-${announced[announced.length - 1]?.id}`;
+// Batches after c60 may be released a few categories at a time, so their size is part of the key.
+const size = announced.some((c) => c.id > "c60") ? `-${announced.length}` : "";
+const seenKey = `ain-seen-new-categories-${announced[0]?.id}-${announced[announced.length - 1]?.id}${size}`;
 
 function unseen(): boolean {
   if (announced.length === 0) return false;
