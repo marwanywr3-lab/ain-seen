@@ -67,6 +67,8 @@ export interface Cell {
 export interface GameState {
   archiveId?: string;
   startedAt?: number;
+  /** Set in matches against the computer opponent «سين». */
+  seenLevel?: string;
   history?: RoundRecord[];
   currentAttempts?: RoundRecord["attempts"];
   currentHelpers?: RoundRecord["helpers"];

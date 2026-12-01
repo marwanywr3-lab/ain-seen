@@ -4,6 +4,7 @@ import { CategoryPicker } from "./CategoryPicker";
 import { categoryFor } from "./catalog";
 import { createGame, parseQuestions, type GameAction, other } from "./engine";
 import { askedQuestions, noteAsked } from "./asked";
+import { SEEN, seenLevel, seenLevels, seenMove, type SeenLevel } from "./seenBot";
 import { useAinSeenEngine } from "./useAinSeenEngine";
 import { FinishScreen } from "./FinishScreen";
 import { ScoreCorrection } from "./ScoreCorrection";
@@ -19,16 +20,16 @@ const teamColors = [
   { name: "كحلي", value: "#273b68" },
 ];
 
-export function OfflineApp() {
+export function OfflineApp({ vsSeen = false }: { vsSeen?: boolean }) {
   const { base, ready: serviceReady } = useServiceUrl();
-  const { state: s, start, reset, dispatch, remaining } = useAinSeenEngine();
+  const { state: s, start, reset, dispatch, remaining } = useAinSeenEngine(vsSeen ? "ain-vs-seen-match-v1" : undefined);
   useArchiveGame(s, s?.archiveId, "offline", s?.startedAt);
-  const [names, setNames] = useState<[string, string]>([
-    "الفريق الأحمر",
-    "الفريق الأزرق",
-  ]);
+  const [names, setNames] = useState<[string, string]>(
+    vsSeen ? ["أنا", "سين"] : ["الفريق الأحمر", "الفريق الأزرق"],
+  );
+  const [level, setLevel] = useState<SeenLevel>("good");
   const [ids, setIds] = useState<string[]>([]);
-  const [colors, setColors] = useState<[string, string]>(["#bd3540", "#205cb5"]);
+  const [colors, setColors] = useState<[string, string]>(["#bd3540", vsSeen ? "#7146a3" : "#205cb5"]);
   const [seconds, setSeconds] = useState(20);
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
@@ -82,6 +83,15 @@ export function OfflineApp() {
   useEffect(() => {
     if (s?.current) noteAsked(s.current.id);
   }, [s?.current?.id]);
+  // سين plays its own moves; each change of the match plans the next one.
+  useEffect(() => {
+    if (!vsSeen || !s) return;
+    const left = s.deadline === null ? 0 : Math.max(0, s.deadline - performance.now());
+    const move = seenMove(s, seenLevel(s.seenLevel), left);
+    if (!move) return;
+    const timer = window.setTimeout(() => dispatch(move.action), move.delay);
+    return () => window.clearTimeout(timer);
+  }, [vsSeen, s, dispatch]);
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
     let alive = true;
@@ -95,30 +105,34 @@ export function OfflineApp() {
   const begin = async () => {
     try {
       if (!availableQuestions) throw Error("بنك الأسئلة غير جاهز على هذا الجهاز.");
-      start(
-        createGame(
-          availableQuestions,
-          names,
-          crypto.getRandomValues(new Uint32Array(1))[0]!,
-          ids,
-          seconds,
-          askedQuestions(),
-        ),
+      const game = createGame(
+        availableQuestions,
+        names,
+        crypto.getRandomValues(new Uint32Array(1))[0]!,
+        ids,
+        seconds,
+        askedQuestions(),
       );
+      start(vsSeen ? { ...game, seenLevel: level } : game);
     } catch (e) {
       setError((e as Error).message);
     }
   };
   const send = (a: GameAction) => dispatch(a);
+  const seensTurn = vsSeen && s?.turn === SEEN;
+  const seensAnswer = vsSeen && s?.answerTeam === SEEN;
+  const lastTry = s?.currentAttempts?.[s.currentAttempts.length - 1];
+  const seensLevelName = seenLevels.find((l) => l.id === seenLevel(s?.seenLevel))!.name;
   return (
     <main>
       <div className="toolbar">
-        <h1>أوفلاين · شاشة واحدة</h1>
+        <h1>{vsSeen ? "تحدّى سين · قدّها؟" : "أوفلاين · شاشة واحدة"}</h1>
         <a href="#">الرئيسية</a>
       </div>
       <p>
-        مقدم وفريقان على الجهاز نفسه، دون غرف أو جوالات. يمكن للمقدم المشاركة مع
-        أي فريق؛ الإجابة الصحيحة مخفية حتى انتهاء السؤال.
+        {vsSeen
+          ? "العب وحدك ضد سين: اختر مستواه وست فئات، وهو يلعب دوره بنفسه ويخطف منك."
+          : "مقدم وفريقان على الجهاز نفسه، دون غرف أو جوالات. يمكن للمقدم المشاركة مع أي فريق؛ الإجابة الصحيحة مخفية حتى انتهاء السؤال."}
       </p>
       <p role="status">
         {cached
@@ -130,10 +144,10 @@ export function OfflineApp() {
         <>
           <section className="panel">
             <h2>جهّز القيم</h2>
-            {names.map((name, i) => (
+            {names.slice(0, vsSeen ? 1 : 2).map((name, i) => (
               <div className="team-setup" key={i}>
               <label>
-                اسم الفريق {i + 1}
+                {vsSeen ? "اسمك" : `اسم الفريق ${i + 1}`}
                 <input
                   maxLength={32}
                   value={name}
@@ -147,7 +161,7 @@ export function OfflineApp() {
                 />
               </label>
               <label>
-                لون الفريق {i + 1}
+                {vsSeen ? "لونك" : `لون الفريق ${i + 1}`}
                 <select value={colors[i]} onChange={(e) => setColors(i === 0 ? [e.target.value, colors[1]] : [colors[0], e.target.value])}>
                   {teamColors.map((color) => <option key={color.value} value={color.value}>{color.name}</option>)}
                 </select>
@@ -155,6 +169,16 @@ export function OfflineApp() {
               <span className="team-color-preview" style={{ backgroundColor: colors[i] }} aria-hidden="true" />
               </div>
             ))}
+            {vsSeen && (
+              <div className="seen-levels" role="group" aria-label="مستوى سين">
+                <b>مستوى سين</b>
+                {seenLevels.map((l) => (
+                  <button type="button" key={l.id} aria-pressed={level === l.id} onClick={() => setLevel(l.id)}>
+                    {l.name}
+                  </button>
+                ))}
+              </div>
+            )}
             <label>
               مدة الدور: {seconds} ثانية
               <input
@@ -179,7 +203,7 @@ export function OfflineApp() {
               }
               onClick={() => void begin()}
             >
-              ابدأ مباراة أوفلاين · ٣٦ سؤالًا
+              {vsSeen ? "تحدّى سين" : "ابدأ مباراة أوفلاين"} · ٣٦ سؤالًا
             </button>
           </CategoryPicker>
         </>
@@ -195,6 +219,7 @@ export function OfflineApp() {
           </div>
           <div className="toolbar">
             <b>الدور: {s.teams[s.turn].name}</b>
+            {vsSeen && <span className="seen-badge">سين: {seensLevelName}</span>}
             <span>
               {s.cells.filter((c) => c.status === "exhausted").length} / ٣٦
             </span>
@@ -203,13 +228,16 @@ export function OfflineApp() {
             </button>
           </div>
           {s.phase === "BOARD" ? (
-            <GameBoard
-              cells={s.cells}
-              enabled={true}
-              onSelect={(cellId) =>
-                send({ type: "SELECT_CELL", team: s.turn, cellId })
-              }
-            />
+            <>
+              {seensTurn && <p className="seen-say" role="status">سين يختار سؤالًا…</p>}
+              <GameBoard
+                cells={s.cells}
+                enabled={!seensTurn}
+                onSelect={(cellId) =>
+                  send({ type: "SELECT_CELL", team: s.turn, cellId })
+                }
+              />
+            </>
           ) : s.phase === "FINISHED" ? (
             <FinishScreen game={s} onReplay={reset} />
           ) : (
@@ -219,20 +247,26 @@ export function OfflineApp() {
                   <h2>
                     {s.current?.category} · {s.current?.points}
                   </h2>
-                  <button
-                    onClick={() =>
-                      send({ type: "TRIGGER_DOUBLE_DOWN", team: s.turn })
-                    }
-                    disabled={s.double || s.teams[s.turn].doubleUsed}
-                  >
-                    مضاعفة قبل السؤال
-                  </button>
-                  <button
-                    className="primary"
-                    onClick={() => send({ type: "REVEAL_QUESTION" })}
-                  >
-                    إظهار السؤال وبدء الوقت
-                  </button>
+                  {seensTurn ? (
+                    <p className="seen-say" role="status">{s.double ? "سين فعّل عين التحدي × ٢…" : "سين يستعد…"}</p>
+                  ) : (
+                    <>
+                      <button
+                        onClick={() =>
+                          send({ type: "TRIGGER_DOUBLE_DOWN", team: s.turn })
+                        }
+                        disabled={s.double || s.teams[s.turn].doubleUsed}
+                      >
+                        مضاعفة قبل السؤال
+                      </button>
+                      <button
+                        className="primary"
+                        onClick={() => send({ type: "REVEAL_QUESTION" })}
+                      >
+                        إظهار السؤال وبدء الوقت
+                      </button>
+                    </>
+                  )}
                 </>
               ) : (
                 <>
@@ -242,20 +276,29 @@ export function OfflineApp() {
                       الوقت: {Math.ceil(remaining / 1000)} ثانية
                     </p>
                   )}
+                  {vsSeen && lastTry?.team === SEEN && s.phase !== "MAIN" && (
+                    <p className="seen-say" role="status">
+                      {lastTry.option === null ? "سين انتهى وقته" : `سين اختار: ${lastTry.option} — ${lastTry.correct ? "صح ✓" : "خطأ ✗"}`}
+                    </p>
+                  )}
                   {["MAIN", "STEAL_ANSWER", "SUDDEN_ANSWER"].includes(
                     s.phase,
                   ) &&
                     s.answerTeam && (
                       <>
-                        <p>
-                          إجابة فريق {s.teams[s.answerTeam].name}؛ يختارها
-                          الفريق أو المقدم نيابة عنه.
-                        </p>
+                        {vsSeen ? (
+                          <p className="seen-say" role="status">{seensAnswer ? "سين يفكّر…" : "دورك، اختر الإجابة."}</p>
+                        ) : (
+                          <p>
+                            إجابة فريق {s.teams[s.answerTeam].name}؛ يختارها
+                            الفريق أو المقدم نيابة عنه.
+                          </p>
+                        )}
                         <div className="options">
                           {s.current?.options.map((o, i) => (
                             <button
                               key={i}
-                              disabled={s.hidden.includes(i)}
+                              disabled={s.hidden.includes(i) || seensAnswer}
                               onClick={() =>
                                 send({
                                   type: "SUBMIT_ANSWER",
@@ -270,8 +313,12 @@ export function OfflineApp() {
                         </div>
                       </>
                     )}
+                  {vsSeen && s.phase === "MAIN" && s.currentHelpers?.some((h) => h.card === "FREEZE") && (
+                    <p className="seen-say" role="status">{seensTurn ? "رميت على سين عين حارة!" : "سين رماك بعين حارة!"}</p>
+                  )}
                   {s.phase === "MAIN" && (
                     <div className="toolbar">
+                      {!seensTurn && (<>
                       <button
                         disabled={
                           !s.teams[s.turn].inventory.includes("FIFTY_FIFTY")
@@ -298,6 +345,8 @@ export function OfflineApp() {
                       >
                         تثبيت المخ
                       </button>
+                      </>)}
+                      {(!vsSeen || seensTurn) && (
                       <button
                         disabled={
                           !s.teams[other(s.turn)].inventory.includes("FREEZE")
@@ -310,11 +359,15 @@ export function OfflineApp() {
                           })
                         }
                       >
-                        عين حارة للمنافس
+                        {vsSeen ? "عين حارة على سين" : "عين حارة للمنافس"}
                       </button>
+                      )}
                     </div>
                   )}
-                  {s.phase === "STEAL_BUZZ" && (
+                  {s.phase === "STEAL_BUZZ" && vsSeen && !seensTurn && (
+                    <p className="seen-say" role="status">فرصة الخطف عند سين…</p>
+                  )}
+                  {s.phase === "STEAL_BUZZ" && (!vsSeen || seensTurn) && (
                     <button
                       onClick={() =>
                         send({ type: "BUZZ_STEAL", team: other(s.turn) })
@@ -324,7 +377,7 @@ export function OfflineApp() {
                     </button>
                   )}
                   {s.phase === "SUDDEN_BUZZ" &&
-                    (["red", "blue"] as const).map((t) => (
+                    (["red", "blue"] as const).filter((t) => !vsSeen || t !== SEEN).map((t) => (
                       <button
                         key={t}
                         onClick={() => send({ type: "BUZZ_SUDDEN", team: t })}
@@ -337,7 +390,7 @@ export function OfflineApp() {
                       <h2>{s.result}</h2>
                       <p><b>السؤال:</b> {s.current?.question}</p>
                       <p><b>الإجابة الصحيحة:</b> {s.current?.answer}</p>
-                      <ScoreCorrection key={s.current?.id} teams={s.teams} onCorrect={(team, score) => send({ type: "CORRECT_SCORE", team, score })} />
+                      {!vsSeen && <ScoreCorrection key={s.current?.id} teams={s.teams} onCorrect={(team, score) => send({ type: "CORRECT_SCORE", team, score })} />}
                       <button
                         className="primary"
                         onClick={() => send({ type: "RESOLVE_ROUND" })}
