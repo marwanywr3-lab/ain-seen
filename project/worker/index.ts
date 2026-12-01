@@ -75,7 +75,7 @@ async function body(req: Request): Promise<unknown> {
 }
 const token = () => crypto.randomUUID() + crypto.randomUUID();
 // A room snapshot must stay under the 2 MB Durable Object and D1 value limit.
-const ROOM_QUESTIONS_PER_BUCKET = 8;
+const ROOM_QUESTIONS_PER_BUCKET = 6;
 function roomPool(questions: Question[]): Question[] {
   const buckets = new Map<string, Question[]>();
   for (const q of questions) {
@@ -84,12 +84,19 @@ function roomPool(questions: Question[]): Question[] {
     if (bucket) bucket.push(q);
     else buckets.set(key, [q]);
   }
+  const taken = new Set<string>();
   return [...buckets.values()].flatMap((pool) => {
     for (let i = pool.length - 1; i > 0; i--) {
       const j = crypto.getRandomValues(new Uint32Array(1))[0]! % (i + 1);
       [pool[i], pool[j]] = [pool[j]!, pool[i]!];
     }
-    return pool.slice(0, ROOM_QUESTIONS_PER_BUCKET);
+    // A question listed under two categories is kept once, unless a bucket would run short.
+    const picked = [
+      ...pool.filter((q) => !taken.has(q.question)),
+      ...pool.filter((q) => taken.has(q.question)),
+    ].slice(0, ROOM_QUESTIONS_PER_BUCKET);
+    for (const q of picked) taken.add(q.question);
+    return picked;
   });
 }
 async function bank(env: Env): Promise<Bank> {
