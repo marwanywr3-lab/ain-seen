@@ -331,9 +331,7 @@ export default function RemoteApp() {
       ) : route === "#solo" ? (
         <SoloChallenge base={base} />
       ) : route === "#offline" ? (
-        <OfflineApp key="offline" />
-      ) : route === "#seen" ? (
-        <OfflineApp key="seen" vsSeen />
+        <OfflineApp />
       ) : route === "#admin" ? (
         <QuestionDashboard base={base} />
       ) : invitedCode ? (
@@ -386,7 +384,6 @@ export default function RemoteApp() {
                 <a className="hero-action" href="#categories">ابدأ التحدي</a>
                 <a className="offline-action" href="#offline">العب أوفلاين</a>
                 <a className="solo-action" href="#solo">تحدي فردي (٣ دقائق)</a>
-                <a className="seen-action" href="#seen">تحدّى سين<small>قدّها؟</small></a>
               </div>
               <div className="hero-ecosystem">
                 <a className="eco-card eco-class" href="https://ain-class.marwanbarbood.com">

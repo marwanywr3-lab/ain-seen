@@ -1,12 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 
-// The matches kept on this device, each with the screen it belongs to.
-const localMatches = [
-  { route: "#offline", key: "ain-offline-match-v1" },
-  { route: "#seen", key: "ain-vs-seen-match-v1" },
-];
+const offlineKey = "ain-offline-match-v1";
 const visibleSeconds = 5;
-type Match = { kind: "local"; route: string; key: string; saved: string } | { kind: "room"; code: string };
+type Match = { kind: "offline"; saved: string } | { kind: "room"; code: string };
 type Pending = Match & { until: number };
 
 // The room screen reports here, so leaving it can tell whether the match had ended.
@@ -17,12 +13,12 @@ export function noteRoom(code: string, finished: boolean) {
 
 const roomCode = (route: string) => new URLSearchParams(route.slice(1)).get("room") || "";
 
-// Takes a saved match out of storage, so the play button always starts a new one.
-function takeMatch(key: string): string | null {
+// Takes the saved offline match out of storage, so the play button always starts a new one.
+function takeOfflineMatch(): string | null {
   try {
-    const saved = localStorage.getItem(key);
+    const saved = localStorage.getItem(offlineKey);
     if (saved === null) return null;
-    localStorage.removeItem(key);
+    localStorage.removeItem(offlineKey);
     const phase = JSON.parse(saved)?.game?.phase;
     return phase && phase !== "FINISHED" ? saved : null;
   } catch {
@@ -39,15 +35,13 @@ export function ResumeMatch({ route }: { route: string }) {
     if (from === route) return;
     previous.current = route;
     const code = roomCode(route);
-    const playing = localMatches.some((m) => m.route === route) || route === "#solo" || code !== "";
+    const playing = route === "#offline" || route === "#solo" || code !== "";
     let left: Match | null = null;
-    // Reopening the app away from a match screen also counts as having left it.
-    for (const match of localMatches) {
-      if ((from !== null && from !== match.route) || route === match.route) continue;
-      const saved = takeMatch(match.key);
-      if (saved) left = { kind: "local", ...match, saved };
-    }
-    if (from && roomCode(from) && roomCode(from) !== code) {
+    // Reopening the app away from the offline screen also counts as having left it.
+    if ((from === null || from === "#offline") && route !== "#offline") {
+      const saved = takeOfflineMatch();
+      if (saved) left = { kind: "offline", saved };
+    } else if (from && roomCode(from) && roomCode(from) !== code) {
       if (lastRoom && lastRoom.code === roomCode(from) && !lastRoom.finished) left = { kind: "room", code: lastRoom.code };
       lastRoom = null;
     }
@@ -73,11 +67,11 @@ export function ResumeMatch({ route }: { route: string }) {
       return;
     }
     try {
-      localStorage.setItem(pending.key, pending.saved);
+      localStorage.setItem(offlineKey, pending.saved);
     } catch {
       return;
     }
-    location.hash = pending.route.slice(1);
+    location.hash = "offline";
   };
   return (
     <button type="button" className="resume-match" onClick={resume}>
