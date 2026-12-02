@@ -817,14 +817,5 @@
     "icon": "redesign/categories/c93.webp",
     "presentation": "text",
     "accent": "#f7cbd6"
-  },
-  {
-    "id": "c94",
-    "name": "خمّن من الإيموجي",
-    "description": "خمّن من الإيموجي",
-    "iconId": "category-v3-94",
-    "icon": "redesign/categories/c94.webp",
-    "presentation": "text",
-    "accent": "#f7eccb"
   }
 ]
