@@ -11,8 +11,8 @@ const source = read("../content/source-questions-v3.json");
 const questions = parseQuestions(
   data.categories.flatMap((c: { questions: unknown[] }) => c.questions),
 );
-test("source texts, answers and points preserved; 86 categories", () => {
-  assert.equal(categories.length, 86);
+test("source texts, answers and points preserved; 92 categories", () => {
+  assert.equal(categories.length, 92);
   assert.equal(questions.length, source.length);
   for (const q of questions) {
     assert.equal(q.question, source[q.sourceIndex!].question);
