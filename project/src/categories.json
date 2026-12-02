@@ -772,5 +772,59 @@
     "icon": "redesign/categories/c88.webp",
     "presentation": "text",
     "accent": "#cbf7d6"
+  },
+  {
+    "id": "c89",
+    "name": "مسلسلات خليجية",
+    "description": "مسلسلات خليجية",
+    "iconId": "category-v3-89",
+    "icon": "redesign/categories/c89.webp",
+    "presentation": "text",
+    "accent": "#cbf7d6"
+  },
+  {
+    "id": "c90",
+    "name": "مسلسلات أجنبية",
+    "description": "مسلسلات أجنبية",
+    "iconId": "category-v3-90",
+    "icon": "redesign/categories/c90.webp",
+    "presentation": "text",
+    "accent": "#f7d6cb"
+  },
+  {
+    "id": "c91",
+    "name": "أفلام أجنبية",
+    "description": "أفلام أجنبية",
+    "iconId": "category-v3-91",
+    "icon": "redesign/categories/c91.webp",
+    "presentation": "text",
+    "accent": "#cbd6f7"
+  },
+  {
+    "id": "c92",
+    "name": "أفلام عربية",
+    "description": "أفلام عربية",
+    "iconId": "category-v3-92",
+    "icon": "redesign/categories/c92.webp",
+    "presentation": "text",
+    "accent": "#cbecf7"
+  },
+  {
+    "id": "c93",
+    "name": "GTA",
+    "description": "GTA",
+    "iconId": "category-v3-93",
+    "icon": "redesign/categories/c93.webp",
+    "presentation": "text",
+    "accent": "#f7cbd6"
+  },
+  {
+    "id": "c94",
+    "name": "خمّن من الإيموجي",
+    "description": "خمّن من الإيموجي",
+    "iconId": "category-v3-94",
+    "icon": "redesign/categories/c94.webp",
+    "presentation": "text",
+    "accent": "#f7eccb"
   }
 ]
