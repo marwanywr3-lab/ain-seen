@@ -1,4 +1,5 @@
 import { GameBoard } from "./GameBoard";
+import { GuessEyes, GuessJudge, GuessStart } from "./GuessRound";
 import { FinishScreen } from "./FinishScreen";
 import { ScoreCorrection } from "./ScoreCorrection";
 import { AccountControls } from "./AccountControls";
@@ -10,7 +11,7 @@ import { ResumeMatch, noteRoom } from "./ResumeMatch";
 import { SoloChallenge } from "./SoloChallenge";
 import { QuestionDashboard } from "./QuestionDashboard";
 import { QuestionSuggestion } from "./QuestionSuggestion";
-import { choiceFor, categoryFor, isList } from "./catalog";
+import { choiceFor, choiceImage, categoryFor, guessChallenge } from "./catalog";
 import {
   createContext,
   useContext,
@@ -72,6 +73,7 @@ const cardNames: Record<JokerCard, string> = {
   FREEZE: "عين حارة",
   SWAP: "تثبيت المخ",
   FIFTY_FIFTY: "شيل خيارين",
+  TWO_ANSWERS: "جاوب بجوابين",
 };
 function Animation({
   kind,
@@ -381,7 +383,7 @@ export default function RemoteApp() {
               <h1 className="visually-hidden">بلبل</h1><img className="hero-logo" src="./redesign/brand/bulbul-logo.png" alt="بلبل" />
               <p>لعبة أسئلة ثقافية واجتماعية ممتعة<br /> للعب مع الأصدقاء والعائلة</p>
               <div className="hero-actions">
-                <a className="hero-action" href="#categories">ابدأ التحدي</a>
+                <a className="hero-action" href="#online">العب أونلاين</a>
                 <a className="offline-action" href="#offline">العب أوفلاين</a>
                 <a className="solo-action" href="#solo">تحدي فردي (٣ دقائق)</a>
               </div>
@@ -392,6 +394,7 @@ export default function RemoteApp() {
               </div>
             </div>
           </section>
+          {route === "#online" && (<>
           <section className="panel">
             <h2>جهّز القيم</h2>
             <label>
@@ -490,6 +493,17 @@ export default function RemoteApp() {
               {creating ? "نجهز الغرفة…" : "أنشئ الجلسة بالفئات المختارة ←"}
             </button>
           </CategoryPicker>
+          </>)}
+          <section className="helpers-info panel" id="helpers" aria-labelledby="helpers-title">
+            <h2 id="helpers-title">وسائل المساعدة</h2>
+            <p>لكل فريق أربع وسائل، وكل وسيلة تُستخدم مرة واحدة في المباراة.</p>
+            <ul>
+              <li><b>{cardNames.FREEZE}:</b> تستخدمها على فريق المنافس وقت دوره، فيقل وقته المتبقي إلى النصف.</li>
+              <li><b>{cardNames.SWAP}:</b> تستبدل السؤال الحالي بسؤال بديل من نفس الخانة.</li>
+              <li><b>{cardNames.FIFTY_FIFTY}:</b> تخفي خيارين من الخيارات الخاطئة.</li>
+              <li><b>{cardNames.TWO_ANSWERS}:</b> إذا شكيت بين خيارين، لك محاولتين على نفس السؤال. ما تجتمع مع «شيل خيارين».</li>
+            </ul>
+          </section>
           <section className="how-to-play panel" id="how-to-play"><h2>طريقة اللعب</h2><p>اختاروا ٦ فئات، وجهّزوا فريقين ومقدمًا، وتنافسوا على ٣٦ سؤالًا بقيم ٢٠٠ و٤٠٠ و٦٠٠. استخدموا وسائل المساعدة واحذروا الخطف!</p><a href="#offline">العب على شاشة واحدة دون إنترنت</a></section>
           <section className="about-game panel" id="about"><h2>عن لعبة بلبل 🎮</h2><p><b>بلبل</b> لعبة مسابقات وتحديات جماعية، تجمع بين المتعة والحماس والمنافسة في أجواء مليئة بالتحدي والضحك!</p><p>اختبر معلوماتك، وتحدَّ أصدقاءك وعائلتك في مجموعة متنوعة من الفئات والأسئلة، واجمع النقاط لتثبت أن فريقك هو الأفضل!</p><p>صُممت بلبل لتكون تجربة ترفيهية سهلة وممتعة، تناسب الجلسات العائلية وجمعات الأصدقاء.</p><h3>👨‍💻 عن المطور</h3><p>تم تطوير وتصميم لعبة <b>بلبل</b> بواسطة <b>مروان باربود (Marwan Barbood)</b>.</p><p>الهدف من اللعبة هو تقديم تجربة عربية ممتعة تجمع الأصدقاء والعائلة بروح المنافسة والتحدي.</p><h3>🚀 جاهز للتحدي؟</h3><p>اجمع فريقك، واختر فئاتك المفضلة، وابدأ المنافسة الآن!</p><p><b>جرّب بلبل اليوم، واكتشف من هو صاحب المعلومات الأقوى بينكم! 🏆</b></p><p><b>تطوير وتصميم: مروان باربود</b><br /><i>صُنعت بشغف، لتُلعب بمتعة. ❤️</i></p></section>
         </main>
@@ -546,8 +560,8 @@ function Room({
   }, [s?.phase, s?.round, reducedMotion]);
   useEffect(() => setSelected(null), [s?.current?.id]);
   useEffect(() => {
-    if (s?.current) noteAsked(s.current.id);
-  }, [s?.current?.id]);
+    if (s?.current) (s.current.wordIds ?? [s.current.id]).forEach(noteAsked);
+  }, [s?.current?.id, s?.current?.wordIds]);
   if (!r)
     return (
       <main className="panel">
@@ -567,6 +581,8 @@ function Room({
   };
   const visibleHost = host && !hideHost;
   const chosen = categoryDraft ?? r.categoryIds;
+  const guessCell = s?.cells.find((c) => c.id === s.activeId)?.category === guessChallenge.name;
+  const teamNames = { red: r.names[0], blue: r.names[1] };
   const categoriesDirty =
     JSON.stringify(chosen) !== JSON.stringify(r.categoryIds);
   return (
@@ -642,11 +658,7 @@ function Room({
               const c = choiceFor(id)!;
               return (
                 <span key={id}>
-                  {isList(c) ? (
-                    <img src={c.image} alt="" width="50" height="50" />
-                  ) : (
-                    <img src={`./redesign/categories/${c.id}.webp`} alt="" width="50" height="50" />
-                  )}
+                  <img src={choiceImage(c)} alt="" width="50" height="50" />
                   {c.name}
                 </span>
               );
@@ -803,7 +815,35 @@ function Room({
                       : "قبل الكشف"}
                 </span>
               </div>
-              {s.phase === "PREPARE" ? (
+              {s.phase === "PREPARE" && guessCell ? (
+                <div className="prepare">
+                  <h1>تحدي التخمين</h1>
+                  {r.mode === "phones" ? (
+                    <>
+                      <p>كل فريق يرشّح لاعب. المقدم يعيّنه قائدًا لفريقه، وتظهر على جواله كلمة الخصم.</p>
+                      {visibleHost && (
+                        <>
+                          <LobbyMembers room={r} host={connected} send={command} />
+                          <GuessStart
+                            disabled={!connected || r.paused}
+                            onStart={(seconds) => command({ type: "REVEAL_QUESTION", seconds })}
+                          />
+                        </>
+                      )}
+                    </>
+                  ) : visibleHost && s.current?.guess ? (
+                    <GuessEyes
+                      key={s.round}
+                      words={s.current.guess}
+                      names={teamNames}
+                      disabled={!connected || r.paused}
+                      onStart={(seconds) => command({ type: "REVEAL_QUESTION", seconds })}
+                    />
+                  ) : (
+                    <p>في الشاشة الواحدة يشغّل المقدم هذه الجولة، ويلزم اختيار «مقدم فقط» قبل المباراة.</p>
+                  )}
+                </div>
+              ) : s.phase === "PREPARE" ? (
                 <div className="prepare">
                   <h1>جاهزين للتحدي؟</h1>
                   <p>قرار عين التحدي قبل ما ينكشف السؤال.</p>
@@ -845,7 +885,7 @@ function Room({
                       <div className="track">
                         <i
                           style={{
-                            width: `${Math.min(100, (remaining / (s.phase === "MAIN" ? (s.turnSeconds ?? 20) * 1000 : s.phase === "SUDDEN_ANSWER" ? 5000 : 7000)) * 100)}%`,
+                            width: `${Math.min(100, (remaining / (s.phase === "MAIN" ? ((guessCell ? s.guessSeconds : s.turnSeconds) || 20) * 1000 : s.phase === "SUDDEN_ANSWER" ? 5000 : 7000)) * 100)}%`,
                           }}
                         />
                       </div>
@@ -857,6 +897,33 @@ function Room({
                             : ""}
                       </small>
                     </div>
+                  )}
+                  {s.current?.opponentWord && (
+                    <div className="guess-card">
+                      <p>كلمة الخصم (لا تقولها). أنت تخمّن كلمتك اللي عنده:</p>
+                      <strong className="guess-word">{s.current.opponentWord}</strong>
+                    </div>
+                  )}
+                  {guessCell && s.phase === "MAIN" && (
+                    <>
+                      <p>اسألوا أسئلة جوابها «نعم» أو «لا». أول من يخمّن كلمته ياخذ النقاط.</p>
+                      {visibleHost && r.mode === "phones" && s.current?.guess && (
+                        <details>
+                          <summary>للمقدم فقط: الكلمتان</summary>
+                          {teamNames.red}: {s.current.guess.red} · {teamNames.blue}: {s.current.guess.blue}
+                        </details>
+                      )}
+                      {visibleHost && (
+                        <GuessJudge
+                          names={teamNames}
+                          disabled={!connected || r.paused}
+                          onResult={(winner) => command({ type: "GUESS_RESULT", winner })}
+                        />
+                      )}
+                    </>
+                  )}
+                  {s.phase === "MAIN" && s.twoAnswers && (
+                    <p role="status">جاوب بجوابين: محاولتين على هذا السؤال.</p>
                   )}
                   <div className="options">
                     {s.current?.options.map((option, index) => (
@@ -944,7 +1011,11 @@ function Room({
                     <div className="resolution">
                       <h2>{s.result}</h2>
                       <p><b>السؤال:</b> {s.current?.question}</p>
-                      <b>الإجابة: {s.current?.answer}</b>
+                      {s.current?.guess ? (
+                        <b>كلمة {teamNames.red}: {s.current.guess.red} · كلمة {teamNames.blue}: {s.current.guess.blue}</b>
+                      ) : (
+                        <b>الإجابة: {s.current?.answer}</b>
+                      )}
                       <p>{s.current?.hint}</p>
                       {visibleHost && <ScoreCorrection key={s.current?.id} teams={s.teams} onCorrect={(team, score) => command({ type: "CORRECT_SCORE", team, score })} />}
                       {visibleHost && (
@@ -958,12 +1029,12 @@ function Room({
                       )}
                     </div>
                   )}
-                  {s.phase === "MAIN" && (
+                  {s.phase === "MAIN" && !guessCell && (
                     <div className="trays">
                       {(["red", "blue"] as const).map((team) => (
                         <div className={`tray ${team}`} key={team}>
                           <b>{s.teams[team].name}</b>
-                          {(["FREEZE", "SWAP", "FIFTY_FIFTY"] as const).map(
+                          {(["FREEZE", "SWAP", "FIFTY_FIFTY", "TWO_ANSWERS"] as const).map(
                             (card) => (
                               <button
                                 key={card}
@@ -989,6 +1060,7 @@ function Room({
                     </div>
                   )}
                   {visibleHost &&
+                    !guessCell &&
                     s.current?.answer &&
                     s.phase !== "RESOLUTION" && (
                       <details>

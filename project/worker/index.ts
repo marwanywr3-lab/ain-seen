@@ -532,7 +532,10 @@ export class GameRoom extends DurableObject<Env> {
         return json({ error: "المقدم هو قائد هذا الفريق" }, 409);
       if (
         s.mode !== "phones" ||
-        (s.game && !["BOARD", "RESOLUTION"].includes(s.game.phase))
+        (s.game &&
+          !(["BOARD", "RESOLUTION"].includes(s.game.phase) ||
+            // The player of a guessing round is picked after its cell is chosen.
+            (s.game.phase === "PREPARE" && s.game.current?.guess)))
       )
         return json(
           { error: "تعيين القادة متاح قبل البداية وبين الجولات" },

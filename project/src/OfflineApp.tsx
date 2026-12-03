@@ -1,4 +1,5 @@
 import { GameBoard } from "./GameBoard";
+import { GuessEyes, GuessJudge } from "./GuessRound";
 import { useEffect, useState } from "react";
 import { CategoryPicker } from "./CategoryPicker";
 import { categoryFor } from "./catalog";
@@ -80,7 +81,7 @@ export function OfflineApp() {
   }, [base, serviceReady]);
   useEffect(() => setReveal(false), [s?.current?.id, s?.phase]);
   useEffect(() => {
-    if (s?.current) noteAsked(s.current.id);
+    if (s?.current) (s.current.wordIds ?? [s.current.id]).forEach(noteAsked);
   }, [s?.current?.id]);
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
@@ -214,7 +215,19 @@ export function OfflineApp() {
             <FinishScreen game={s} onReplay={reset} />
           ) : (
             <section className="panel question">
-              {s.phase === "PREPARE" ? (
+              {s.phase === "PREPARE" && s.current?.guess ? (
+                <>
+                  <h2>
+                    {s.current.question} · {s.current.points}
+                  </h2>
+                  <GuessEyes
+                    key={s.round}
+                    words={s.current.guess}
+                    names={{ red: s.teams.red.name, blue: s.teams.blue.name }}
+                    onStart={(seconds) => send({ type: "REVEAL_QUESTION", seconds })}
+                  />
+                </>
+              ) : s.phase === "PREPARE" ? (
                 <>
                   <h2>
                     {s.current?.category} · {s.current?.points}
@@ -270,8 +283,34 @@ export function OfflineApp() {
                         </div>
                       </>
                     )}
-                  {s.phase === "MAIN" && (
+                  {s.phase === "MAIN" && s.current?.guess && (
+                    <>
+                      <p>اسألوا أسئلة جوابها «نعم» أو «لا». المقدم يحدد من خمّن أول.</p>
+                      <GuessJudge
+                        names={{ red: s.teams.red.name, blue: s.teams.blue.name }}
+                        onResult={(winner) => send({ type: "GUESS_RESULT", winner })}
+                      />
+                    </>
+                  )}
+                  {s.phase === "MAIN" && !s.current?.guess && s.twoAnswers && (
+                    <p role="status">جاوب بجوابين: عندكم محاولتين على هذا السؤال.</p>
+                  )}
+                  {s.phase === "MAIN" && !s.current?.guess && (
                     <div className="toolbar">
+                      <button
+                        disabled={
+                          !s.teams[s.turn].inventory.includes("TWO_ANSWERS") || s.hidden.length > 0
+                        }
+                        onClick={() =>
+                          send({
+                            type: "USE_JOKER",
+                            team: s.turn,
+                            card: "TWO_ANSWERS",
+                          })
+                        }
+                      >
+                        جاوب بجوابين
+                      </button>
                       <button
                         disabled={
                           !s.teams[s.turn].inventory.includes("FIFTY_FIFTY")
@@ -336,7 +375,13 @@ export function OfflineApp() {
                     <>
                       <h2>{s.result}</h2>
                       <p><b>السؤال:</b> {s.current?.question}</p>
-                      <p><b>الإجابة الصحيحة:</b> {s.current?.answer}</p>
+                      {s.current?.guess ? (
+                        <p>
+                          <b>كلمة {s.teams.red.name}:</b> {s.current.guess.red} · <b>كلمة {s.teams.blue.name}:</b> {s.current.guess.blue}
+                        </p>
+                      ) : (
+                        <p><b>الإجابة الصحيحة:</b> {s.current?.answer}</p>
+                      )}
                       <ScoreCorrection key={s.current?.id} teams={s.teams} onCorrect={(team, score) => send({ type: "CORRECT_SCORE", team, score })} />
                       <button
                         className="primary"

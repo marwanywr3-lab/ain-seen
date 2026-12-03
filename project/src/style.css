@@ -1093,6 +1093,8 @@ nav,
   }
 }
 .list-choices { margin-bottom: 16px; }
+.guess-word { display: block; margin: 12px 0; padding: 20px; text-align: center; font-size: clamp(2rem, 9vw, 3.5rem); border: 3px dashed currentColor; border-radius: 16px; }
+.guess-eyes, .guess-card, .guess-start { display: grid; gap: 10px; justify-items: center; text-align: center; }
 /* Thirty-category selection and the six-category war board. */
 .setup > .category-picker {
   grid-column: 1 / -1;

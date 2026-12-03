@@ -74,7 +74,7 @@ export async function saveRoomToD1(
           t?.name ?? s.names[index],
           t?.score ?? 0,
           Number(t?.doubleUsed ?? false),
-          JSON.stringify(t?.inventory ?? ["FREEZE", "SWAP", "FIFTY_FIFTY"]),
+          JSON.stringify(t?.inventory ?? ["FREEZE", "SWAP", "FIFTY_FIFTY", "TWO_ANSWERS"]),
         ),
     );
   }

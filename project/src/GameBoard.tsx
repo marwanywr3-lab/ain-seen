@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { categoryFor } from "./catalog";
+import { categoryFor, choiceImage, choiceNamed } from "./catalog";
 type BoardCell = {
   id: string;
   category: string;
@@ -28,6 +28,7 @@ export function GameBoard({
       {[...new Set(cells.map((c) => c.category))].map((name, i) => {
         const rows = cells.filter((c) => c.category === name);
         const cat = categoryFor(name);
+        const choice = choiceNamed(name);
         const color = cat?.accent ?? colors[Number(cat?.id.slice(1) ?? i) % colors.length];
         return (
           <article
@@ -55,7 +56,7 @@ export function GameBoard({
             </div>
             <div className="category-strip">
               <h3>{name}</h3>
-              <img src={cat ? `./redesign/categories/${cat.id}.webp` : undefined} alt={name} width="150" height="180" />
+              <img src={choice ? choiceImage(choice) : undefined} alt={name} width="150" height="180" />
               <div className="category-strip-bottom" />
             </div>
             <div className="question-column">
