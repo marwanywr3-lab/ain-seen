@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { CategoryPicker } from "./CategoryPicker";
 import { clearHandedCategories, handedCategories } from "./picked";
 import { categoryFor } from "./catalog";
-import { createGame, parseQuestions, type GameAction, other } from "./engine";
+import { createGame, defaultHelpers, parseQuestions, validHelpers, type GameAction, type JokerCard, type TeamId, other } from "./engine";
+import { HelperNotices, HelperPicker, HelperTrays, OpenArt, OpenJudge } from "./MatchExtras";
 import { askedQuestions, noteAsked } from "./asked";
 import { useAinSeenEngine } from "./useAinSeenEngine";
 import { FinishScreen } from "./FinishScreen";
@@ -34,6 +35,7 @@ export function OfflineApp() {
   useEffect(clearHandedCategories, []);
   const [colors, setColors] = useState<[string, string]>(["#bd3540", "#205cb5"]);
   const [seconds, setSeconds] = useState(20);
+  const [helpers, setHelpers] = useState<Record<TeamId, JokerCard[]>>({ red: [...defaultHelpers], blue: [...defaultHelpers] });
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
   const [cached, setCached] = useState(false);
@@ -107,6 +109,7 @@ export function OfflineApp() {
           ids,
           seconds,
           askedQuestions(),
+          helpers,
         ),
       );
     } catch (e) {
@@ -114,6 +117,10 @@ export function OfflineApp() {
     }
   };
   const send = (a: GameAction) => dispatch(a);
+  // While «الفزعة» runs, the time above the kept answering time is the call itself.
+  const calling = s?.friendRemain != null && s.deadline !== null && remaining > s.friendRemain;
+  const callSeconds = calling ? Math.ceil((remaining - s!.friendRemain!) / 1000) : 0;
+  const answerLeft = calling ? s!.friendRemain! : remaining;
   return (
     <main>
       <div className="toolbar">
@@ -177,10 +184,18 @@ export function OfflineApp() {
                 : "جارٍ تجهيز الأسئلة…"}
             </p>
           </section>
+          <section className="panel">
+            <h2>وسائل المساعدة</h2>
+            <HelperPicker
+              names={{ red: names[0], blue: names[1] }}
+              value={helpers}
+              onChange={(team, cards) => setHelpers({ ...helpers, [team]: cards })}
+            />
+          </section>
           <CategoryPicker value={ids} onChange={setIds}>
             <button
               disabled={
-                !ready || ids.length !== 6 || names.some((n) => !n.trim())
+                !ready || ids.length !== 6 || names.some((n) => !n.trim()) || !validHelpers(helpers.red) || !validHelpers(helpers.blue)
               }
               onClick={() => void begin()}
             >
@@ -244,6 +259,8 @@ export function OfflineApp() {
                   >
                     مضاعفة قبل السؤال
                   </button>
+                  <HelperTrays game={s} calling={false} can={() => true} onUse={(team, card) => send({ type: "USE_JOKER", team, card })} />
+                  <HelperNotices game={s} calling={false} callSeconds={0} />
                   <button
                     className="primary"
                     onClick={() => send({ type: "REVEAL_QUESTION" })}
@@ -253,16 +270,29 @@ export function OfflineApp() {
                 </>
               ) : (
                 <>
-                  <div className="question-title-row"><h2>{s.current?.question}</h2></div>
+                  <div className="question-title-row"><h2 className={s.current?.open?.kind === "dots" ? "dotless" : ""}>{s.current?.question}</h2></div>
+                  <OpenArt open={s.current?.open} revealed={s.phase === "RESOLUTION" || reveal} />
                   {s.deadline !== null && (
                     <p role="timer">
-                      الوقت: {Math.ceil(remaining / 1000)} ثانية
+                      الوقت: {Math.ceil(answerLeft / 1000)} ثانية
                     </p>
+                  )}
+                  <HelperNotices game={s} calling={calling} callSeconds={callSeconds} />
+                  {["MAIN", "STEAL_ANSWER"].includes(s.phase) && s.current?.open && s.answerTeam && (
+                    <>
+                      {reveal ? (
+                        <p><b>الإجابة:</b> {s.current.answer}</p>
+                      ) : (
+                        <button onClick={() => setReveal(true)}>أظهر الإجابة</button>
+                      )}
+                      <OpenJudge name={s.teams[s.answerTeam].name} onJudge={(correct) => send({ type: "JUDGE", correct })} />
+                    </>
                   )}
                   {["MAIN", "STEAL_ANSWER", "SUDDEN_ANSWER"].includes(
                     s.phase,
                   ) &&
-                    s.answerTeam && (
+                    s.answerTeam &&
+                    !s.current?.open && (
                       <>
                         <p>
                           إجابة فريق {s.teams[s.answerTeam].name}؛ يختارها
@@ -296,66 +326,8 @@ export function OfflineApp() {
                       />
                     </>
                   )}
-                  {s.phase === "MAIN" && !s.current?.guess && s.twoAnswers && (
-                    <p role="status">جاوب بجوابين: عندكم محاولتين على هذا السؤال.</p>
-                  )}
                   {s.phase === "MAIN" && !s.current?.guess && (
-                    <div className="toolbar">
-                      <button
-                        disabled={
-                          !s.teams[s.turn].inventory.includes("TWO_ANSWERS") || s.hidden.length > 0
-                        }
-                        onClick={() =>
-                          send({
-                            type: "USE_JOKER",
-                            team: s.turn,
-                            card: "TWO_ANSWERS",
-                          })
-                        }
-                      >
-                        جاوب بجوابين
-                      </button>
-                      <button
-                        disabled={
-                          !s.teams[s.turn].inventory.includes("FIFTY_FIFTY")
-                        }
-                        onClick={() =>
-                          send({
-                            type: "USE_JOKER",
-                            team: s.turn,
-                            card: "FIFTY_FIFTY",
-                          })
-                        }
-                      >
-                        شيل خيارين
-                      </button>
-                      <button
-                        disabled={!s.teams[s.turn].inventory.includes("SWAP")}
-                        onClick={() =>
-                          send({
-                            type: "USE_JOKER",
-                            team: s.turn,
-                            card: "SWAP",
-                          })
-                        }
-                      >
-                        تثبيت المخ
-                      </button>
-                      <button
-                        disabled={
-                          !s.teams[other(s.turn)].inventory.includes("FREEZE")
-                        }
-                        onClick={() =>
-                          send({
-                            type: "USE_JOKER",
-                            team: other(s.turn),
-                            card: "FREEZE",
-                          })
-                        }
-                      >
-                        عين حارة للمنافس
-                      </button>
-                    </div>
+                    <HelperTrays game={s} calling={calling} can={() => true} onUse={(team, card) => send({ type: "USE_JOKER", team, card })} />
                   )}
                   {s.phase === "STEAL_BUZZ" && (
                     <button

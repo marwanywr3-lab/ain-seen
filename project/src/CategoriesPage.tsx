@@ -28,7 +28,7 @@ export function CategoriesPage({ onPlay }: { onPlay: (mode: PlayMode, ids: strin
             <button type="button" className="primary" onClick={() => onPlay("online", ids)}>أونلاين</button>
             <button type="button" className="primary" onClick={() => onPlay("offline", ids)}>أوفلاين</button>
             <button type="button" className="primary" disabled={!soloReady} onClick={() => onPlay("solo", ids)}>تحدي فردي</button>
-            {!soloReady && <p>التحدي الفردي يقبل الفئات العادية فقط، بدون لستات.</p>}
+            {!soloReady && <p>التحدي الفردي يقبل الفئات العادية فقط، بدون لستات ولا فئات التحدي.</p>}
           </div>
         )}
       </CategoryPicker>

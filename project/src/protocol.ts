@@ -1,6 +1,6 @@
 import { selection } from "./catalog.ts";
 import { guessTopics } from "./guess-words.ts";
-import { GUESS_SECONDS, type GameState, type Question, type TeamId, type GameAction } from "./engine.ts";
+import { GUESS_SECONDS, helperCards, validHelpers, type JokerCard, type GameState, type Question, type TeamId, type GameAction } from "./engine.ts";
 export type Role = "host" | "red" | "blue" | "viewer";
 export type Mode = "single" | "phones";
 export type PublicQuestion = Omit<Question, "answer" | "hint"> &
@@ -30,6 +30,7 @@ export interface ParticipantView {
 export interface RoomView {
   createdAt?: number;
   turnSeconds?: number;
+  helpers?: Record<TeamId, JokerCard[]>;
   categoryIds: string[];
   hostTeam: TeamId | null;
   participants: ParticipantView[];
@@ -45,6 +46,7 @@ export interface RoomView {
 }
 export type RoomCommand =
   | { type: "SET_TURN_SECONDS"; seconds: number }
+  | { type: "SET_HELPERS"; team: TeamId; cards: JokerCard[] }
   | { type: "START" }
   | { type: "SET_CATEGORIES"; categoryIds: string[] }
   | { type: "SET_HOST_TEAM"; team: TeamId | null }
@@ -62,6 +64,8 @@ export function allowed(
     [
       "START",
       "SET_TURN_SECONDS",
+      "SET_HELPERS",
+      "JUDGE",
       "SET_CATEGORIES",
       "SET_HOST_TEAM",
       "ASSIGN_CAPTAIN",
@@ -135,6 +139,10 @@ export function validCommand(v: unknown): v is RoomCommand {
       }
     case "REVEAL_QUESTION":
       return a.seconds === undefined || (GUESS_SECONDS as readonly unknown[]).includes(a.seconds);
+    case "JUDGE":
+      return typeof a.correct === "boolean";
+    case "SET_HELPERS":
+      return team && validHelpers(a.cards);
     case "GUESS_ROUND":
       return a.topic === null || (Number.isInteger(a.topic) && Number(a.topic) >= 0 && Number(a.topic) < guessTopics.length);
     case "GUESS_RESULT":
@@ -165,7 +173,7 @@ export function validCommand(v: unknown): v is RoomCommand {
         Number(a.index) <= 3
       );
     case "USE_JOKER":
-      return team && ["FREEZE", "SWAP", "FIFTY_FIFTY", "TWO_ANSWERS"].includes(String(a.card));
+      return team && (helperCards as string[]).includes(String(a.card));
     default:
       return false;
   }

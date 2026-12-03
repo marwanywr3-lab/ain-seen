@@ -15,14 +15,27 @@ export interface CategoryList {
   image: string;
   members: string[];
 }
-/** «تحدي التخمين»: a game of its own, played in the same rooms; its cells draw words, not bank questions. */
+/** «تحدي التخمين»: one of the six places of a match, and also a game of its own; it draws words, not bank questions. */
 export interface GuessChallenge {
   id: string;
   name: string;
   image: string;
   guess: true;
 }
-export type Choice = Category | CategoryList | GuessChallenge;
+/** A category whose cells have no options: the host judges what is said. */
+export interface OpenCategory {
+  id: "dots" | "zoom" | "letters-ar" | "letters-en";
+  name: string;
+  image: string;
+  open: true;
+}
+export type Choice = Category | CategoryList | GuessChallenge | OpenCategory;
+export const openCategories: readonly OpenCategory[] = [
+  { id: "dots", name: "بدون نقاط", image: "./redesign/lists/dots.png", open: true },
+  { id: "zoom", name: "زووم إن", image: "./redesign/lists/zoom.png", open: true },
+  { id: "letters-ar", name: "حروف عربي", image: "./redesign/lists/letters-ar.png", open: true },
+  { id: "letters-en", name: "حروف إنجليزي", image: "./redesign/lists/letters-en.png", open: true },
+];
 export const guessChallenge: GuessChallenge = {
   id: "guess", name: "تحدي التخمين", image: "./redesign/lists/guess.png", guess: true,
 };
@@ -55,22 +68,23 @@ export const SOLO_QUESTION_COUNT = 18;
 export const defaultCategories = categories.slice(0, 6).map((c) => c.id);
 export const isList = (choice: Choice): choice is CategoryList => "members" in choice;
 export const isGuess = (choice: Choice): choice is GuessChallenge => "guess" in choice;
+export const isOpenCategory = (choice: Choice): choice is OpenCategory => "open" in choice;
 export const choiceFor = (id: string): Choice | undefined =>
   categories.find((c) => c.id === id) ??
   lists.find((l) => l.id === id) ??
-  (id === guessChallenge.id ? guessChallenge : undefined);
+  (id === guessChallenge.id ? guessChallenge : openCategories.find((c) => c.id === id));
 export const choiceImage = (choice: Choice): string =>
   "image" in choice ? choice.image : `./redesign/categories/${choice.id}.webp`;
 export const choiceNamed = (name: string): Choice | undefined =>
   categories.find((c) => c.name === name) ??
   lists.find((l) => l.name === name) ??
-  (name === guessChallenge.name ? guessChallenge : undefined);
+  (name === guessChallenge.name ? guessChallenge : openCategories.find((c) => c.name === name));
 export const isChoice = (id: unknown): boolean =>
-  typeof id === "string" && id !== guessChallenge.id && choiceFor(id) !== undefined;
+  typeof id === "string" && choiceFor(id) !== undefined;
 /** Whether a question belongs to a category, or to any category of a list. */
 export const questionInChoice = (q: { categoryId: string }, choice: Choice): boolean =>
   isList(choice) ? choice.members.includes(q.categoryId) : q.categoryId === choice.id;
-/** A guessing game is selected by its id alone, never as one of a match's six places. */
+/** The separate guessing game is selected by its id alone. */
 export const isGuessGame = (ids: readonly unknown[]): boolean =>
   ids.length === 1 && ids[0] === guessChallenge.id;
 export function selection(input: unknown): string[] {
