@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { categories, isChoice, lists } from "./catalog";
+import { categories, guessChallenge, isChoice, lists } from "./catalog";
 import { useAccountLibrary } from "./account";
 import { CategorySections } from "./CategoryGroups";
 type FavoriteGroup = { id: string; name: string; categories: string[] };
@@ -47,7 +47,7 @@ export function CategoryPicker({
     <section id="categories" className="category-picker panel" aria-label="اختيار الفئات">
       <div className="toolbar">
         <div>
-          <h2>اختاروا ساحة التحدي</h2>
+          <h2>الفئات</h2>
           <p>٦ فئات أو لستات · من أصل {categories.length.toLocaleString("ar-SA")} فئة · ٣٦ سؤالًا · ٢٠٠ / ٤٠٠ / ٦٠٠</p>
         </div>
         <b role="status">{value.length.toLocaleString("ar-SA")} / ٦</b>
@@ -95,6 +95,27 @@ export function CategoryPicker({
         {account.userId && <small>{account.error || (!navigator.onLine ? "محفوظة على الجهاز وستزامن عند الاتصال." : account.syncing ? "جارٍ مزامنة المفضلة…" : "مجموعاتك مرتبطة بحسابك.")}</small>}
         </div>
       </details>
+      <h3 className="group-heading"><span aria-hidden="true">🕵️</span>تحدي التخمين<small>كل فريق يخمّن كلمته: أندية، سيارات، أثاث، أكل، لاعبين</small></h3>
+      <div className="category-choices list-choices">
+        {[guessChallenge].map((choice) => {
+          const checked = value.includes(choice.id);
+          return (
+            <button
+              type="button"
+              key={choice.id}
+              className={`category-choice ${checked ? "chosen" : ""}`}
+              aria-pressed={checked}
+              disabled={disabled || (!checked && value.length === 6)}
+              onClick={() => onChange(checked ? value.filter((id) => id !== choice.id) : [...value, choice.id])}
+              title="٦ جولات تخمين: جولتان لكل مستوى ٢٠٠ و٤٠٠ و٦٠٠"
+            >
+              <img src={choice.image} alt="" loading="lazy" width="100" height="100" />
+              <span>{choice.name}</span>
+              <b aria-hidden="true">{checked ? "✓" : "+"}</b>
+            </button>
+          );
+        })}
+      </div>
       <h3 className="group-heading"><span aria-hidden="true">📋</span>لستات<small>أسئلة من عدة فئات تُخلط معًا دون ذكر الفئة</small></h3>
       <div className="category-choices list-choices">
         {lists.map((list) => {

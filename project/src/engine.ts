@@ -3,12 +3,16 @@ import {
   POINTS,
   choiceFor,
   defaultCategories,
+  isGuess,
   questionInChoice,
   selection,
   type Choice,
 } from "./catalog.ts";
+import { guessTopics } from "./guess-words.ts";
 export type TeamId = "red" | "blue";
-export type JokerCard = "FREEZE" | "SWAP" | "FIFTY_FIFTY";
+export type JokerCard = "FREEZE" | "SWAP" | "FIFTY_FIFTY" | "TWO_ANSWERS";
+/** Offered lengths of a guessing round, in seconds; 0 plays without a timer. */
+export const GUESS_SECONDS = [0, 60, 120, 180] as const;
 export type Phase =
   | "BOARD"
   | "PREPARE"
@@ -32,6 +36,9 @@ export interface Question {
   sourcePoints?: number;
   sourceIndex?: number;
   hintSource?: string;
+  /** Guessing rounds only: the word each team has to guess. */
+  guess?: Record<TeamId, string>;
+  wordIds?: number[];
 }
 export interface Team {
   id: TeamId;
@@ -91,11 +98,15 @@ export interface GameState {
   result: string;
   seed: number;
   answerTeam: TeamId | null;
+  /** «جاوب بجوابين» is waiting: the next wrong answer does not end the turn. */
+  twoAnswers?: boolean;
+  guessSeconds?: number;
 }
 export type GameAction =
   | { type: "SELECT_CELL"; cellId: string; team: TeamId }
   | { type: "TRIGGER_DOUBLE_DOWN"; team: TeamId }
-  | { type: "REVEAL_QUESTION" }
+  | { type: "REVEAL_QUESTION"; seconds?: number }
+  | { type: "GUESS_RESULT"; winner: TeamId | null }
   | { type: "USE_JOKER"; team: TeamId; card: JokerCard }
   | { type: "SUBMIT_ANSWER"; team: TeamId; index: number }
   | { type: "EXPIRE_TIMER"; timerId: number }
@@ -106,7 +117,7 @@ export type GameAction =
   | { type: "END_MATCH" };
 export const other = (team: TeamId): TeamId =>
   team === "red" ? "blue" : "red";
-const cards: JokerCard[] = ["FREEZE", "SWAP", "FIFTY_FIFTY"];
+const cards: JokerCard[] = ["FREEZE", "SWAP", "FIFTY_FIFTY", "TWO_ANSWERS"];
 export function parseQuestions(input: unknown): Question[] {
   if (!Array.isArray(input) || !input.length)
     throw Error("ملف الأسئلة يجب أن يحتوي مصفوفة غير فارغة");
@@ -168,6 +179,72 @@ export function freshest(pool: Question[], ages: ReadonlyMap<string, number>): Q
   const oldest = Math.min(...pool.map((q) => ages.get(q.question)!));
   return pool.filter((q) => ages.get(q.question) === oldest);
 }
+/**
+ * The six cells of «تحدي التخمين»: both teams get a word of the same topic and level.
+ * Words never shown to this device come first; when none are left, the oldest ones return.
+ */
+function guessCells(
+  choice: Choice,
+  asked: readonly number[],
+  next: (size: number) => number,
+): Cell[] {
+  const seenAt = new Map(asked.map((id, at) => [id, at]));
+  const used = new Set<number>();
+  const cells: Cell[] = [];
+  for (const [level, points] of POINTS.entries())
+    for (let slot = 0; slot < 2; slot++) {
+      const topics = guessTopics.map((topic, t) => {
+        const words = topic.levels[level]!.map((word, i) => ({
+          id: 900000 + t * 1000 + level * 100 + i,
+          word,
+        })).filter((w) => !used.has(w.id));
+        return {
+          name: topic.name,
+          words,
+          unseen: words.filter((w) => !seenAt.has(w.id)),
+        };
+      });
+      const open = topics.filter((t) => t.unseen.length >= 2);
+      const from = open.length ? open : topics.filter((t) => t.words.length >= 2);
+      const topic = from[next(from.length)]!;
+      const take = () => {
+        const left = topic.words.filter((w) => !used.has(w.id));
+        const unseen = left.filter((w) => !seenAt.has(w.id));
+        const oldest = Math.min(...left.map((w) => seenAt.get(w.id) ?? -1));
+        const pool = unseen.length
+          ? unseen
+          : left.filter((w) => seenAt.get(w.id) === oldest);
+        const word = pool[next(pool.length)]!;
+        used.add(word.id);
+        return word;
+      };
+      const red = take();
+      const blue = take();
+      const question: Question = {
+        id: 800000 + level * 2 + slot,
+        category: choice.name,
+        categoryId: choice.id,
+        points,
+        difficulty: ["سهل", "متوسط", "صعب"][level]!,
+        question: `${choice.name} · ${topic.name}`,
+        options: [],
+        answer: `${red.word} (الأحمر) · ${blue.word} (الأزرق)`,
+        hint: "",
+        guess: { red: red.word, blue: blue.word },
+        wordIds: [red.id, blue.id],
+      };
+      cells.push({
+        id: `${choice.id}:${points}:${slot}`,
+        category: choice.name,
+        categoryId: choice.id,
+        points,
+        status: "available",
+        question,
+        fallback: question,
+      });
+    }
+  return cells;
+}
 /** A question shown on a list cell carries the list name, so the member category is not revealed. */
 const shownAs = (q: Question, choice: Choice): Question => ({
   ...q,
@@ -205,7 +282,16 @@ export function createGame(
   const used = new Set<number>([sudden.id]);
   // Some questions belong to two categories; one match asks each of them once.
   const taken = new Set<string>([sudden.question]);
-  for (const category of categories)
+  for (const category of categories) {
+    if (isGuess(category)) {
+      cells.push(
+        ...guessCells(category, asked, (size) => {
+          cursor = random(cursor);
+          return (cursor >>> 8) % size;
+        }),
+      );
+      continue;
+    }
     for (const points of POINTS)
       for (let slot = 0; slot < 2; slot++) {
         const open = questions.filter(
@@ -241,6 +327,7 @@ export function createGame(
           fallback: shownAs(fallback, category),
         });
       }
+  }
   cursor = random(cursor);
   const team = (id: TeamId, name: string): Team => ({
     id,
@@ -346,7 +433,8 @@ export function transition(
       s.double = false;
       s.hidden = [];
       s.result = "";
-      s.answerTeam = s.turn;
+      s.twoAnswers = false;
+      s.answerTeam = cell.question.guess ? null : s.turn;
       stop("PREPARE");
       break;
     }
@@ -354,7 +442,8 @@ export function transition(
       if (
         s.phase !== "PREPARE" ||
         action.team !== s.turn ||
-        s.teams[action.team].doubleUsed
+        s.teams[action.team].doubleUsed ||
+        s.current?.guess
       )
         return state;
       s.double = true;
@@ -362,12 +451,38 @@ export function transition(
       break;
     case "REVEAL_QUESTION":
       if (s.phase !== "PREPARE") return state;
-      timed("MAIN", (s.turnSeconds ?? 20) * 1000);
+      if (s.current?.guess) {
+        s.guessSeconds = action.seconds ?? 120;
+        if (s.guessSeconds) timed("MAIN", s.guessSeconds * 1000);
+        else stop("MAIN");
+      } else timed("MAIN", (s.turnSeconds ?? 20) * 1000);
+      break;
+    case "GUESS_RESULT":
+      if (
+        !s.current?.guess ||
+        !(s.phase === "MAIN")
+      )
+        return state;
+      if (action.winner) score(action.winner, s.current.points, "تخمين صحيح");
+      resolve(
+        action.winner
+          ? `خمّن ${s.teams[action.winner].name} كلمته`
+          : "لم يخمّن أحد",
+      );
       break;
     case "USE_JOKER": {
       if (
         s.phase !== "MAIN" ||
+        s.current?.guess ||
         !s.teams[action.team].inventory.includes(action.card)
+      )
+        return state;
+      // Two answers over two remaining options would be a sure win, so the two cards exclude each other.
+      if (
+        (action.card === "TWO_ANSWERS" && s.hidden.length) ||
+        (action.card === "FIFTY_FIFTY" &&
+          (s.hidden.length ||
+            (s.currentHelpers ?? []).some((h) => h.card === "TWO_ANSWERS")))
       )
         return state;
       if (action.card === "FREEZE") {
@@ -380,6 +495,8 @@ export function transition(
           const cell = s.cells.find((c) => c.id === s.activeId)!;
           s.current = cell.fallback;
           s.hidden = [];
+        } else if (action.card === "TWO_ANSWERS") {
+          s.twoAnswers = true;
         } else {
           let pool = s
             .current!.options.map((_, i) => i)
@@ -400,6 +517,7 @@ export function transition(
       if (
         !["MAIN", "STEAL_ANSWER", "SUDDEN_ANSWER"].includes(s.phase) ||
         action.team !== s.answerTeam ||
+        s.current?.guess ||
         !Number.isInteger(action.index) ||
         action.index < 0 ||
         action.index > 3 ||
@@ -417,6 +535,10 @@ export function transition(
         if (correct) {
           score(s.turn, s.current!.points * (s.double ? 2 : 1), "إجابة صحيحة");
           resolve("إجابة صحيحة");
+        } else if (s.twoAnswers) {
+          // The first of two answers missed: strike it out and let the same turn go on.
+          s.twoAnswers = false;
+          s.hidden = [...s.hidden, action.index];
         } else mainFailed();
       } else {
         if (correct) score(action.team, s.current!.points, "خطف صحيح");
@@ -442,7 +564,8 @@ export function transition(
         action.timerId !== s.timerId
       )
         return state;
-      if (s.phase === "MAIN") {
+      if (s.phase === "MAIN" && s.current?.guess) resolve("انتهى وقت التخمين");
+      else if (s.phase === "MAIN") {
         (s.currentAttempts ??= []).push({ team:s.turn, option:null, correct:null, phase:s.phase });
         mainFailed();
       }

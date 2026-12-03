@@ -1,9 +1,12 @@
 import { selection } from "./catalog.ts";
-import type { GameState, Question, TeamId, GameAction } from "./engine.ts";
+import { GUESS_SECONDS, type GameState, type Question, type TeamId, type GameAction } from "./engine.ts";
 export type Role = "host" | "red" | "blue" | "viewer";
 export type Mode = "single" | "phones";
 export type PublicQuestion = Omit<Question, "answer" | "hint"> &
-  Partial<Pick<Question, "answer" | "hint">>;
+  Partial<Pick<Question, "answer" | "hint">> & {
+    /** Guessing rounds: the only word a player's device gets is the opponent's. */
+    opponentWord?: string;
+  };
 export type PublicGame = Omit<
   GameState,
   "cells" | "current" | "sudden" | "seed" | "history" | "currentAttempts" | "currentHelpers"
@@ -65,6 +68,7 @@ export function allowed(
       "REVEAL_QUESTION",
       "RESOLVE_ROUND",
       "CORRECT_SCORE",
+      "GUESS_RESULT",
       "END_MATCH",
     ].includes(command.type)
   )
@@ -89,8 +93,13 @@ export function project(
     game.phase === "FINISHED";
   let question: PublicQuestion | null = null;
   if (current && (game.phase !== "PREPARE" || (role === "host" && !hostTeam))) {
-    const { answer, hint, ...safe } = current;
-    question = reveal ? { ...safe, answer, hint } : safe;
+    const { answer, hint, guess, wordIds, ...safe } = current;
+    question = reveal
+      ? { ...safe, answer, hint, ...(guess ? { guess, wordIds } : {}) }
+      : safe;
+    const seat = role === "red" || role === "blue" ? role : role === "host" ? hostTeam : null;
+    if (guess && seat && !reveal)
+      question = { ...safe, opponentWord: guess[seat === "red" ? "blue" : "red"] };
   }
   return {
     ...rest,
@@ -122,8 +131,11 @@ export function validCommand(v: unknown): v is RoomCommand {
       } catch {
         return false;
       }
-    case "START":
     case "REVEAL_QUESTION":
+      return a.seconds === undefined || (GUESS_SECONDS as readonly unknown[]).includes(a.seconds);
+    case "GUESS_RESULT":
+      return a.winner === "red" || a.winner === "blue" || a.winner === null;
+    case "START":
     case "RESOLVE_ROUND":
     case "END_MATCH":
       return true;
@@ -149,7 +161,7 @@ export function validCommand(v: unknown): v is RoomCommand {
         Number(a.index) <= 3
       );
     case "USE_JOKER":
-      return team && ["FREEZE", "SWAP", "FIFTY_FIFTY"].includes(String(a.card));
+      return team && ["FREEZE", "SWAP", "FIFTY_FIFTY", "TWO_ANSWERS"].includes(String(a.card));
     default:
       return false;
   }

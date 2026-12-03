@@ -15,7 +15,17 @@ export interface CategoryList {
   image: string;
   members: string[];
 }
-export type Choice = Category | CategoryList;
+/** «تحدي التخمين»: takes one of the six places; its cells draw words, not bank questions. */
+export interface GuessChallenge {
+  id: string;
+  name: string;
+  image: string;
+  guess: true;
+}
+export type Choice = Category | CategoryList | GuessChallenge;
+export const guessChallenge: GuessChallenge = {
+  id: "guess", name: "تحدي التخمين", image: "./redesign/lists/guess.png", guess: true,
+};
 export const categories: readonly Category[] = metadata;
 export const lists: readonly CategoryList[] = [
   {
@@ -44,8 +54,17 @@ export const SOLO_DURATION_SECONDS = 180;
 export const SOLO_QUESTION_COUNT = 18;
 export const defaultCategories = categories.slice(0, 6).map((c) => c.id);
 export const isList = (choice: Choice): choice is CategoryList => "members" in choice;
+export const isGuess = (choice: Choice): choice is GuessChallenge => "guess" in choice;
 export const choiceFor = (id: string): Choice | undefined =>
-  categories.find((c) => c.id === id) ?? lists.find((l) => l.id === id);
+  categories.find((c) => c.id === id) ??
+  lists.find((l) => l.id === id) ??
+  (id === guessChallenge.id ? guessChallenge : undefined);
+export const choiceImage = (choice: Choice): string =>
+  "image" in choice ? choice.image : `./redesign/categories/${choice.id}.webp`;
+export const choiceNamed = (name: string): Choice | undefined =>
+  categories.find((c) => c.name === name) ??
+  lists.find((l) => l.name === name) ??
+  (name === guessChallenge.name ? guessChallenge : undefined);
 export const isChoice = (id: unknown): boolean =>
   typeof id === "string" && choiceFor(id) !== undefined;
 /** Whether a question belongs to a category, or to any category of a list. */
