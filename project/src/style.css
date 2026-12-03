@@ -1587,3 +1587,4 @@ body:has(.new-categories) .resume-match { top:12px; bottom:auto; }
 .redesign-home:has(> #online-setup) > .how-to-play { grid-row:5; }
 .redesign-home:has(> #online-setup) > .about-game { grid-row:6; }
 .guess-topics { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; }
+.score.red small, .score.blue small { color:#fff; }
