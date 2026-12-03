@@ -2,6 +2,7 @@ import { GameBoard } from "./GameBoard";
 import { GuessEyes, GuessJudge } from "./GuessRound";
 import { useEffect, useState } from "react";
 import { CategoryPicker } from "./CategoryPicker";
+import { clearHandedCategories, handedCategories } from "./picked";
 import { categoryFor } from "./catalog";
 import { createGame, parseQuestions, type GameAction, other } from "./engine";
 import { askedQuestions, noteAsked } from "./asked";
@@ -28,7 +29,9 @@ export function OfflineApp() {
     "الفريق الأحمر",
     "الفريق الأزرق",
   ]);
-  const [ids, setIds] = useState<string[]>([]);
+  const [ids, setIds] = useState<string[]>(handedCategories);
+  const [handed] = useState(() => handedCategories().length === 6);
+  useEffect(clearHandedCategories, []);
   const [colors, setColors] = useState<[string, string]>(["#bd3540", "#205cb5"]);
   const [seconds, setSeconds] = useState(20);
   const [error, setError] = useState("");
@@ -127,6 +130,7 @@ export function OfflineApp() {
           : "لأول استخدام: افتح اللعبة بالإنترنت وانتظر اكتمال تجهيز الملفات قبل قطع الاتصال."}
       </p>
       {error && <p role="alert">{error}</p>}
+      {handed && <p role="status">{s ? "عندك مباراة جارية. أنهها عشان تبدأ بالفئات المختارة." : "فئاتك المختارة جاهزة. جهّز الفريقين واضغط ابدأ تحت الفئات."}</p>}
       {!s ? (
         <>
           <section className="panel">

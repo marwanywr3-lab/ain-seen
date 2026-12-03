@@ -5,6 +5,8 @@ import { ScoreCorrection } from "./ScoreCorrection";
 import { AccountControls } from "./AccountControls";
 import { MyGames, useArchiveGame } from "./GameArchive";
 import { OfflineApp } from "./OfflineApp";
+import { CategoriesPage } from "./CategoriesPage";
+import { handCategories, type PlayMode } from "./picked";
 import { CategoryPicker } from "./CategoryPicker";
 import { NewCategories } from "./NewCategories";
 import { ResumeMatch, noteRoom } from "./ResumeMatch";
@@ -265,6 +267,16 @@ export default function RemoteApp() {
 
     return () => window.removeEventListener("hashchange", listen);
   }, []);
+  // The online setup sits under the hero, so arriving there brings it into view.
+  useEffect(() => {
+    if (route === "#online") document.getElementById("online-setup")?.scrollIntoView();
+    else if (route === "#categories" || route === "#offline" || route === "#solo") window.scrollTo(0, 0);
+  }, [route]);
+  const playWith = (play: PlayMode, ids: string[]) => {
+    if (play === "online") setCategoryIds(ids);
+    else handCategories(ids);
+    location.hash = play;
+  };
   const params = new URLSearchParams(route.slice(1));
   const code = params.get("room") || "";
   const invitedCode = readJoinCode(route);
@@ -320,6 +332,7 @@ export default function RemoteApp() {
         </a>
         <nav>
           <AccountControls />
+          <a href="#categories">الفئات</a>
           <a href="#how-to-play">طريقة اللعب</a>
           <a href="#about">عن اللعبة</a>
           <a className="suggest-nav-link" href="#suggest">اقترح سؤالًا</a>
@@ -328,6 +341,8 @@ export default function RemoteApp() {
       </header>
       {route === "#my-games" ? (
         <MyGames />
+      ) : route === "#categories" ? (
+        <CategoriesPage onPlay={playWith} />
       ) : route === "#suggest" ? (
         <QuestionSuggestion base={base} />
       ) : route === "#solo" ? (
@@ -395,7 +410,7 @@ export default function RemoteApp() {
             </div>
           </section>
           {route === "#online" && (<>
-          <section className="panel">
+          <section className="panel" id="online-setup">
             <h2>جهّز القيم</h2>
             <label>
               الفريق الأحمر

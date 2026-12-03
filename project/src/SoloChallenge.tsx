@@ -4,6 +4,7 @@ import { askedAges, freshest, parseQuestions, type Question } from "./engine";
 import { askedQuestions, noteAsked } from "./asked";
 import { api } from "./client";
 import { CategorySections } from "./CategoryGroups";
+import { clearHandedCategories, handedCategories } from "./picked";
 
 type Stage = "loading" | "selecting" | "playing" | "finished";
 function shuffle<T>(items: T[]): T[] {
@@ -46,7 +47,8 @@ export function SoloChallenge({base}:{base:string}) {
   const [bank, setBank] = useState<Question[] | null>(null);
   const [loadError, setLoadError] = useState("");
   const [stage, setStage] = useState<Stage>("loading");
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectedIds, setSelectedIds] = useState<string[]>(handedCategories);
+  useEffect(clearHandedCategories, []);
   const [deck, setDeck] = useState<Question[]>([]);
   const [index, setIndex] = useState(0);
   const [chosen, setChosen] = useState<string | null>(null);
