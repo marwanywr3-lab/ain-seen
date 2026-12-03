@@ -1332,9 +1332,11 @@ button.primary:hover:enabled, .hero-action:hover { background:linear-gradient(13
 .panel { background:#fff; border:1px solid #e6e8ef; border-radius:22px; box-shadow:0 10px 30px #0b25450d; }
 main { max-width:1500px; }
 .redesign-home { max-width:none; display:grid; grid-template-columns:minmax(0,1fr); gap:32px; padding:0 0 60px; }
-.redesign-home > .hero { grid-column:1; grid-row:1; min-height:465px; margin:0; padding:45px max(6vw,28px); background:#2f80ed url('../redesign/brand/bulbul-banner.webp') center 22% / cover no-repeat; border:0; border-radius:0 0 48% 8% / 0 0 12% 5%; display:flex; justify-content:flex-start; align-items:center; overflow:hidden; }
+.redesign-home > .hero { grid-column:1; grid-row:1; min-height:465px; margin:0; padding:45px max(6vw,28px); background:#2f80ed url('../redesign/brand/bulbul-banner.webp') center 58% / cover no-repeat; border:0; border-radius:0 0 48% 8% / 0 0 12% 5%; display:flex; justify-content:flex-start; align-items:center; overflow:hidden; }
 .hero-content { max-width:560px; width:44%; text-align:right; margin-inline-start:0; }
 .hero-content h1 { margin:0 0 12px; line-height:1; }
+.hero-logo { display:block; width:min(100%,280px); height:auto; margin:0 0 10px; }
+@media (max-width:550px) { .hero-logo { width:150px; margin-bottom:6px; } }
 .hero-content .hero-wordmark { width:min(100%,420px); max-height:150px; object-fit:contain; object-position:right center; }
 .hero-content p { font-size:clamp(20px,2.1vw,31px); font-weight:800; line-height:1.7; margin:14px 0 22px; color:#0b2545; }
 .hero-action { display:inline-block; text-decoration:none; font-size:22px; font-weight:800; padding:13px 48px; }
@@ -1398,8 +1400,8 @@ main { max-width:1500px; }
 .question .tray { background:#fffaf1; color:#0b2545; border-color:#e1e5ec; }
 .error { border-radius:12px; padding:12px; background:#ecf5ff; }
 footer { background:#0b2545; color:#fff; padding-top:28px; padding-bottom:28px; }
-@media (max-width:800px) { .redesign-home > .hero { min-height:390px; background-position:38% 22%; } .hero-content { width:57%; } .hero-content p { font-size:20px; } }
-@media (max-width:550px) { header nav { gap:8px; font-size:12px; } header nav button { padding:8px; } .redesign-home > .hero { min-height:350px; padding:24px 18px; background-position:35% center; } .hero-content { width:70%; padding:15px; background:#ffffffdd; border-radius:18px; } .hero-content .hero-wordmark { display:block; width:100%; } .hero-content p { font-size:17px; } .hero-action { font-size:17px; padding:10px 22px; } .redesign-home > .category-picker { padding:16px; } .category-choices { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; } }
+@media (max-width:800px) { .redesign-home > .hero { min-height:390px; background-position:38% center; } .hero-content { width:57%; } .hero-content p { font-size:20px; } }
+@media (max-width:550px) { header nav { gap:8px; font-size:12px; } header nav button { padding:8px; } .redesign-home > .hero { min-height:350px; padding:24px 18px; background-position:35% bottom; } .hero-content { width:70%; padding:15px; background:#ffffffdd; border-radius:18px; } .hero-content .hero-wordmark { display:block; width:100%; } .hero-content p { font-size:17px; } .hero-action { font-size:17px; padding:10px 22px; } .redesign-home > .category-picker { padding:16px; } .category-choices { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; } }
 
 /* Quiet interface; celebration is the only animated scene. */
 *, *::before, *::after { animation:none !important; transition:none !important; scroll-behavior:auto !important; }

@@ -378,7 +378,7 @@ export default function RemoteApp() {
           <NewCategories />
           <section className="hero">
             <div className="hero-content">
-              <h1 className="visually-hidden">بلبل</h1>
+              <h1 className="visually-hidden">بلبل</h1><img className="hero-logo" src="./redesign/brand/bulbul-logo.png" alt="بلبل" />
               <p>لعبة أسئلة ثقافية واجتماعية ممتعة<br /> للعب مع الأصدقاء والعائلة</p>
               <div className="hero-actions">
                 <a className="hero-action" href="#categories">ابدأ التحدي</a>
