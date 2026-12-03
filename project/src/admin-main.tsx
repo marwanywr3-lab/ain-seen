@@ -12,10 +12,10 @@ function Portal() {
   return (
     <>
       <header>
-        <a href="https://ain-seen.marwanbarbood.com/">
+        <a href="https://bulbul.marwanbarbood.com/">
           <img src={wordmark} alt="بلبل" />
         </a>
-        <a href="https://ain-seen.marwanbarbood.com/">الرجوع للعبة</a>
+        <a href="https://bulbul.marwanbarbood.com/">الرجوع للعبة</a>
       </header>
       <QuestionDashboard base={base} />
     </>
