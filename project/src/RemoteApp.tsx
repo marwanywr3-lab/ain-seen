@@ -26,7 +26,7 @@ import { Admin } from "./admin";
 import { create as createQR } from "qrcode";
 import { roomJoinUrl, readJoinCode } from "./room-links";
 import { askedQuestions, noteAsked } from "./asked";
-const wordmark = "./redesign/brand/wordmark-nav.svg";
+const wordmark = "./redesign/brand/bulbul-head.png";
 const ReducedMotion = createContext(false);
 function initialReducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -107,7 +107,7 @@ function Animation({
       style={
         !ready ? { visibility: "hidden", pointerEvents: "none" } : undefined
       }
-      aria-label="بداية عين سين"
+      aria-label="بداية بلبل"
     >
       {failed ? (
         <span aria-hidden="true" />
@@ -115,10 +115,10 @@ function Animation({
         <img
           src={
             kind === "intro"
-              ? "./redesign/brand/symbol.svg"
-              : "./redesign/brand/wordmark-nav.svg"
+              ? "./redesign/brand/bulbul-head.png"
+              : "./redesign/brand/bulbul-head.png"
           }
-          alt="عين سين"
+          alt="بلبل"
           loading="eager"
           onLoad={() => setReady(true)}
           onError={() => {
@@ -314,7 +314,7 @@ export default function RemoteApp() {
     <ReducedMotion.Provider value={reducedMotion}>
       <header>
         <a className="header-brand" href="#">
-          <img src={wordmark} alt="عين سين" />
+          <img src={wordmark} alt="بلبل" />
         </a>
         <nav>
           <AccountControls />
@@ -378,7 +378,7 @@ export default function RemoteApp() {
           <NewCategories />
           <section className="hero">
             <div className="hero-content">
-              <h1><picture><source media="(max-width: 550px)" srcSet="./redesign/brand/wordmark-nav.svg" /><img className="hero-wordmark" src="./redesign/brand/wordmark-hero.svg" alt="عين سين" /></picture></h1>
+              <h1 className="visually-hidden">بلبل</h1>
               <p>لعبة أسئلة ثقافية واجتماعية ممتعة<br /> للعب مع الأصدقاء والعائلة</p>
               <div className="hero-actions">
                 <a className="hero-action" href="#categories">ابدأ التحدي</a>
@@ -494,7 +494,7 @@ export default function RemoteApp() {
           <section className="about-game panel" id="about"><h2>عن لعبة عين سين 🎮</h2><p><b>عين سين</b> لعبة مسابقات وتحديات جماعية، تجمع بين المتعة والحماس والمنافسة في أجواء مليئة بالتحدي والضحك!</p><p>اختبر معلوماتك، وتحدَّ أصدقاءك وعائلتك في مجموعة متنوعة من الفئات والأسئلة، واجمع النقاط لتثبت أن فريقك هو الأفضل!</p><p>صُممت عين سين لتكون تجربة ترفيهية سهلة وممتعة، تناسب الجلسات العائلية وجمعات الأصدقاء.</p><h3>👨‍💻 عن المطور</h3><p>تم تطوير وتصميم لعبة <b>عين سين</b> بواسطة <b>مروان باربود (Marwan Barbood)</b>.</p><p>الهدف من اللعبة هو تقديم تجربة عربية ممتعة تجمع الأصدقاء والعائلة بروح المنافسة والتحدي.</p><h3>🚀 جاهز للتحدي؟</h3><p>اجمع فريقك، واختر فئاتك المفضلة، وابدأ المنافسة الآن!</p><p><b>جرّب عين سين اليوم، واكتشف من هو صاحب المعلومات الأقوى بينكم! 🏆</b></p><p><b>تطوير وتصميم: مروان باربود</b><br /><i>صُنعت بشغف، لتُلعب بمتعة. ❤️</i></p></section>
         </main>
       )}
-      <footer>عين سين · القرار للقائد، والمتعة للجميع. · <a href="./privacy.html">سياسة الخصوصية</a></footer>
+      <footer>بلبل · القرار للقائد، والمتعة للجميع. · <a href="./privacy.html">سياسة الخصوصية</a></footer>
       <ResumeMatch route={route} />
       {intro && !reducedMotion && (
         <Animation kind="intro" onEnd={() => setIntro(false)} />

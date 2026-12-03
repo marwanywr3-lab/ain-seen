@@ -6,14 +6,14 @@ import "@fontsource/cairo/arabic-400.css";
 import "@fontsource/cairo/arabic-600.css";
 import "@fontsource/cairo/arabic-800.css";
 import "./style.css";
-const wordmark = "./assets/wordmark-nav.svg";
+const wordmark = "./redesign/brand/bulbul-head.png";
 function Portal() {
   const { base } = useServiceUrl();
   return (
     <>
       <header>
         <a href="https://ain-seen.marwanbarbood.com/">
-          <img src={wordmark} alt="عين سين" />
+          <img src={wordmark} alt="بلبل" />
         </a>
         <a href="https://ain-seen.marwanbarbood.com/">الرجوع للعبة</a>
       </header>

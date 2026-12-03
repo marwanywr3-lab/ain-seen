@@ -1332,7 +1332,7 @@ button.primary:hover:enabled, .hero-action:hover { background:linear-gradient(13
 .panel { background:#fff; border:1px solid #e6e8ef; border-radius:22px; box-shadow:0 10px 30px #0b25450d; }
 main { max-width:1500px; }
 .redesign-home { max-width:none; display:grid; grid-template-columns:minmax(0,1fr); gap:32px; padding:0 0 60px; }
-.redesign-home > .hero { grid-column:1; grid-row:1; min-height:465px; margin:0; padding:45px max(6vw,28px); background:#2f80ed url('../redesign/brand/riyadh-banner.webp') center 58% / cover no-repeat; border:0; border-radius:0 0 48% 8% / 0 0 12% 5%; display:flex; justify-content:flex-start; align-items:center; overflow:hidden; }
+.redesign-home > .hero { grid-column:1; grid-row:1; min-height:465px; margin:0; padding:45px max(6vw,28px); background:#2f80ed url('../redesign/brand/bulbul-banner.webp') center 58% / cover no-repeat; border:0; border-radius:0 0 48% 8% / 0 0 12% 5%; display:flex; justify-content:flex-start; align-items:center; overflow:hidden; }
 .hero-content { max-width:560px; width:44%; text-align:right; margin-inline-start:0; }
 .hero-content h1 { margin:0 0 12px; line-height:1; }
 .hero-content .hero-wordmark { width:min(100%,420px); max-height:150px; object-fit:contain; object-position:right center; }
@@ -1405,7 +1405,10 @@ footer { background:#0b2545; color:#fff; padding-top:28px; padding-bottom:28px; 
 *, *::before, *::after { animation:none !important; transition:none !important; scroll-behavior:auto !important; }
 button:hover:enabled { transform:none; }
 .header-brand { display:flex; align-items:center; gap:8px; }
+.header-brand img { width:auto; height:52px; max-height:58px; object-fit:contain; }
 header .header-symbol { width:42px; height:42px; object-fit:contain; }
+.visually-hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+img { -webkit-user-drag:none; user-select:none; -webkit-touch-callout:none; }
 .offline-action { display:inline-block; margin:8px; padding:12px 26px; border:2px solid #0b2545; border-radius:16px; background:#fff; color:#0b2545; font-size:20px; font-weight:800; text-decoration:none; }
 .redesign-home > .about-game { grid-column:1; grid-row:5; width:min(1000px,94%); min-width:0; margin:auto; line-height:1.9; overflow-wrap:anywhere; }
 .finish-celebration { position:relative; isolation:isolate; overflow:hidden; max-width:900px; margin:30px auto; padding:45px 20px; text-align:center; border-radius:24px; background:#f2f8ff; border:1px solid #d6e3f2; }
