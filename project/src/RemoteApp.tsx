@@ -271,6 +271,7 @@ export default function RemoteApp() {
   // The online setup sits under the hero, so arriving there brings it into view.
   useEffect(() => {
     if (route === "#online") document.getElementById("online-setup")?.scrollIntoView();
+    else if (route === "#guess-card") document.getElementById("guess-card")?.scrollIntoView({ block: "center" });
     else if (["#categories", "#offline", "#solo", "#guess", "#guess-offline"].includes(route)) window.scrollTo(0, 0);
   }, [route]);
   const playWith = (play: PlayMode, ids: string[]) => {
@@ -414,7 +415,7 @@ export default function RemoteApp() {
               <div className="hero-actions">
                 <a className="hero-action" href="#online">العب أونلاين</a>
                 <a className="offline-action" href="#offline">العب أوفلاين</a>
-                <a className="solo-action" href="#guess">تحدي التخمين</a>
+                <a className="solo-action" href="#guess-card">تحدي التخمين</a>
                 <a className="solo-action" href="#solo">تحدي فردي (٣ دقائق)</a>
               </div>
               <div className="hero-ecosystem">
@@ -424,6 +425,15 @@ export default function RemoteApp() {
               </div>
             </div>
           </section>
+          {route !== "#online" && (
+            <section className="guess-promo" id="guess-card" aria-labelledby="guess-promo-title">
+              <a className="guess-promo-card" href="#guess">
+                <h2 id="guess-promo-title">{guessChallenge.name}</h2>
+                <img src={guessChallenge.image} alt="" width="400" height="400" />
+                <span className="guess-promo-button">العب</span>
+              </a>
+            </section>
+          )}
           {route === "#online" && (<>
           <section className="panel" id="online-setup">
             <h2>جهّز القيم</h2>
@@ -681,9 +691,9 @@ function Room({
       {!s && !host && (
         <section className="panel">
           <h2>{guessRoom ? "تحدي التخمين · ٦ جولات" : "فئات المباراة · ٣٦ سؤالًا"}</h2>
-          <p hidden={guessRoom}>
+          {!guessRoom && <p>
             مدة الدور: {(r.turnSeconds ?? 20).toLocaleString("ar-SA")} ثانية
-          </p>
+          </p>}
           <div className="selected-categories">
             {r.categoryIds.map((id) => {
               const c = choiceFor(id)!;

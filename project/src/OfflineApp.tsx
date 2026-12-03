@@ -120,10 +120,10 @@ export function OfflineApp({ guessOnly = false }: { guessOnly?: boolean }) {
         <h1>{guessOnly ? "تحدي التخمين · أوفلاين" : "أوفلاين · شاشة واحدة"}</h1>
         <a href={guessOnly ? "#guess" : "#"}>{guessOnly ? "رجوع" : "الرئيسية"}</a>
       </div>
-      <p hidden={guessOnly}>
+      {!guessOnly && <p>
         مقدم وفريقان على الجهاز نفسه، دون غرف أو جوالات. يمكن للمقدم المشاركة مع
         أي فريق؛ الإجابة الصحيحة مخفية حتى انتهاء السؤال.
-      </p>
+      </p>}
       <p role="status">
         {cached
           ? "تم تجهيز ملفات اللعب دون إنترنت على هذا الجهاز."
@@ -160,7 +160,7 @@ export function OfflineApp({ guessOnly = false }: { guessOnly?: boolean }) {
               <span className="team-color-preview" style={{ backgroundColor: colors[i] }} aria-hidden="true" />
               </div>
             ))}
-            <label hidden={guessOnly}>
+            {!guessOnly && <label>
               مدة الدور: {seconds} ثانية
               <input
                 aria-label="مدة الدور أوفلاين"
@@ -170,7 +170,7 @@ export function OfflineApp({ guessOnly = false }: { guessOnly?: boolean }) {
                 value={seconds}
                 onChange={(e) => setSeconds(Number(e.target.value))}
               />
-            </label>
+            </label>}
             <p>
               {ready
                 ? "بنك الأسئلة المتزامن جاهز على هذا الجهاز."
