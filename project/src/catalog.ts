@@ -15,7 +15,7 @@ export interface CategoryList {
   image: string;
   members: string[];
 }
-/** «تحدي التخمين»: takes one of the six places; its cells draw words, not bank questions. */
+/** «تحدي التخمين»: a game of its own, played in the same rooms; its cells draw words, not bank questions. */
 export interface GuessChallenge {
   id: string;
   name: string;
@@ -66,11 +66,15 @@ export const choiceNamed = (name: string): Choice | undefined =>
   lists.find((l) => l.name === name) ??
   (name === guessChallenge.name ? guessChallenge : undefined);
 export const isChoice = (id: unknown): boolean =>
-  typeof id === "string" && choiceFor(id) !== undefined;
+  typeof id === "string" && id !== guessChallenge.id && choiceFor(id) !== undefined;
 /** Whether a question belongs to a category, or to any category of a list. */
 export const questionInChoice = (q: { categoryId: string }, choice: Choice): boolean =>
   isList(choice) ? choice.members.includes(q.categoryId) : q.categoryId === choice.id;
+/** A guessing game is selected by its id alone, never as one of a match's six places. */
+export const isGuessGame = (ids: readonly unknown[]): boolean =>
+  ids.length === 1 && ids[0] === guessChallenge.id;
 export function selection(input: unknown): string[] {
+  if (Array.isArray(input) && isGuessGame(input)) return [guessChallenge.id];
   if (
     !Array.isArray(input) ||
     input.length !== 6 ||

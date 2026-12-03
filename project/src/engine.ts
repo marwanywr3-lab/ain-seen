@@ -596,6 +596,10 @@ export function transition(
       if (s.cells.some((c) => c.status === "available")) {
         s.turn = other(s.turn);
         stop("BOARD");
+      } else if (s.cells.every((c) => c.question.guess) && s.teams.red.score === s.teams.blue.score) {
+        // A guessing game has no bank question to break a tie with: it ends level.
+        s.winner = null;
+        stop("FINISHED");
       } else if (s.teams.red.score === s.teams.blue.score) {
         s.current = s.sudden;
         stop("SUDDEN_BUZZ");
