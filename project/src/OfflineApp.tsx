@@ -21,16 +21,16 @@ const teamColors = [
   { name: "كحلي", value: "#273b68" },
 ];
 
-export function OfflineApp({ guessOnly = false }: { guessOnly?: boolean }) {
+export function OfflineApp() {
   const { base, ready: serviceReady } = useServiceUrl();
-  const { state: s, start, reset, dispatch, remaining } = useAinSeenEngine(guessOnly ? "bulbul-guess-match-v1" : undefined);
+  const { state: s, start, reset, dispatch, remaining } = useAinSeenEngine();
   useArchiveGame(s, s?.archiveId, "offline", s?.startedAt);
   const [names, setNames] = useState<[string, string]>([
     "الفريق الأحمر",
     "الفريق الأزرق",
   ]);
-  const [ids, setIds] = useState<string[]>(() => (guessOnly ? ["guess"] : handedCategories()));
-  const [handed] = useState(() => !guessOnly && handedCategories().length === 6);
+  const [ids, setIds] = useState<string[]>(handedCategories);
+  const [handed] = useState(() => handedCategories().length === 6);
   useEffect(clearHandedCategories, []);
   const [colors, setColors] = useState<[string, string]>(["#bd3540", "#205cb5"]);
   const [seconds, setSeconds] = useState(20);
@@ -117,13 +117,13 @@ export function OfflineApp({ guessOnly = false }: { guessOnly?: boolean }) {
   return (
     <main>
       <div className="toolbar">
-        <h1>{guessOnly ? "تحدي التخمين · أوفلاين" : "أوفلاين · شاشة واحدة"}</h1>
-        <a href={guessOnly ? "#guess" : "#"}>{guessOnly ? "رجوع" : "الرئيسية"}</a>
+        <h1>أوفلاين · شاشة واحدة</h1>
+        <a href="#">الرئيسية</a>
       </div>
-      {!guessOnly && <p>
+      <p>
         مقدم وفريقان على الجهاز نفسه، دون غرف أو جوالات. يمكن للمقدم المشاركة مع
         أي فريق؛ الإجابة الصحيحة مخفية حتى انتهاء السؤال.
-      </p>}
+      </p>
       <p role="status">
         {cached
           ? "تم تجهيز ملفات اللعب دون إنترنت على هذا الجهاز."
@@ -160,7 +160,7 @@ export function OfflineApp({ guessOnly = false }: { guessOnly?: boolean }) {
               <span className="team-color-preview" style={{ backgroundColor: colors[i] }} aria-hidden="true" />
               </div>
             ))}
-            {!guessOnly && <label>
+            <label>
               مدة الدور: {seconds} ثانية
               <input
                 aria-label="مدة الدور أوفلاين"
@@ -170,18 +170,14 @@ export function OfflineApp({ guessOnly = false }: { guessOnly?: boolean }) {
                 value={seconds}
                 onChange={(e) => setSeconds(Number(e.target.value))}
               />
-            </label>}
+            </label>
             <p>
               {ready
                 ? "بنك الأسئلة المتزامن جاهز على هذا الجهاز."
                 : "جارٍ تجهيز الأسئلة…"}
             </p>
           </section>
-          {guessOnly ? (
-            <button className="primary" disabled={!ready || names.some((n) => !n.trim())} onClick={() => void begin()}>
-              ابدأ تحدي التخمين
-            </button>
-          ) : <CategoryPicker value={ids} onChange={setIds}>
+          <CategoryPicker value={ids} onChange={setIds}>
             <button
               disabled={
                 !ready || ids.length !== 6 || names.some((n) => !n.trim())
@@ -190,7 +186,7 @@ export function OfflineApp({ guessOnly = false }: { guessOnly?: boolean }) {
             >
               ابدأ مباراة أوفلاين · ٣٦ سؤالًا
             </button>
-          </CategoryPicker>}
+          </CategoryPicker>
         </>
       ) : (
         <>

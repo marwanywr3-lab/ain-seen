@@ -1,4 +1,5 @@
 import { selection } from "./catalog.ts";
+import { guessTopics } from "./guess-words.ts";
 import { GUESS_SECONDS, type GameState, type Question, type TeamId, type GameAction } from "./engine.ts";
 export type Role = "host" | "red" | "blue" | "viewer";
 export type Mode = "single" | "phones";
@@ -9,7 +10,7 @@ export type PublicQuestion = Omit<Question, "answer" | "hint"> &
   };
 export type PublicGame = Omit<
   GameState,
-  "cells" | "current" | "sudden" | "seed" | "history" | "currentAttempts" | "currentHelpers"
+  "cells" | "current" | "sudden" | "seed" | "history" | "currentAttempts" | "currentHelpers" | "guessAsked"
 > & {
   history?: GameState["history"];
   cells: {
@@ -68,6 +69,7 @@ export function allowed(
       "REVEAL_QUESTION",
       "RESOLVE_ROUND",
       "CORRECT_SCORE",
+      "GUESS_ROUND",
       "GUESS_RESULT",
       "END_MATCH",
     ].includes(command.type)
@@ -86,7 +88,7 @@ export function project(
   hostTeam: TeamId | null = null,
 ): PublicGame | null {
   if (!game) return null;
-  const { cells, current, sudden: _sudden, seed: _seed, history, currentAttempts: _attempts, currentHelpers: _helpers, ...rest } = game;
+  const { cells, current, sudden: _sudden, seed: _seed, history, currentAttempts: _attempts, currentHelpers: _helpers, guessAsked: _words, ...rest } = game;
   const reveal =
     (role === "host" && !hostTeam) ||
     game.phase === "RESOLUTION" ||
@@ -133,6 +135,8 @@ export function validCommand(v: unknown): v is RoomCommand {
       }
     case "REVEAL_QUESTION":
       return a.seconds === undefined || (GUESS_SECONDS as readonly unknown[]).includes(a.seconds);
+    case "GUESS_ROUND":
+      return a.topic === null || (Number.isInteger(a.topic) && Number(a.topic) >= 0 && Number(a.topic) < guessTopics.length);
     case "GUESS_RESULT":
       return a.winner === "red" || a.winner === "blue" || a.winner === null;
     case "START":

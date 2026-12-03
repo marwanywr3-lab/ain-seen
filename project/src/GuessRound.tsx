@@ -1,7 +1,26 @@
 import { useState } from "react";
 import { GUESS_SECONDS, type TeamId } from "./engine";
+import { guessTopics } from "./guess-words";
 
 const timerNames: Record<number, string> = { 0: "بدون مؤقت", 60: "دقيقة", 120: "دقيقتان", 180: "٣ دقائق" };
+
+export function GuessTopicPick({ disabled = false, onPick }: { disabled?: boolean; onPick: (topic: number | null) => void }) {
+  return (
+    <div className="guess-start">
+      <h2>اختاروا الموضوع</h2>
+      <button className="primary" disabled={disabled} onClick={() => onPick(null)}>
+        🎲 عشوائي
+      </button>
+      <div className="guess-topics">
+        {guessTopics.map((topic, i) => (
+          <button key={topic.name} disabled={disabled} onClick={() => onPick(i)}>
+            {topic.name}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export function GuessStart({ disabled = false, onStart }: { disabled?: boolean; onStart: (seconds: number) => void }) {
   const [seconds, setSeconds] = useState(120);
@@ -40,7 +59,7 @@ export function GuessEyes({
     return (
       <div className="guess-eyes">
         <h2>الكل يفتح عيونه 👀</h2>
-        <p>كل فريق يسأل أسئلة جوابها «نعم» أو «لا» لين يخمّن كلمته. اللي يخمّن أول ياخذ النقاط.</p>
+        <p>كل فريق يسأل أسئلة جوابها «نعم» أو «لا» لين يخمّن كلمته. اللي يخمّن أول ياخذ الجولة.</p>
         <GuessStart disabled={disabled} onStart={onStart} />
         <button onClick={() => setStep(0)}>أعيدوا عرض الكلمات</button>
       </div>
