@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { categories, isChoice, lists } from "./catalog";
+import { categories, guessChallenge, isChoice, lists, openCategories } from "./catalog";
 import { useAccountLibrary } from "./account";
 import { CategorySections } from "./CategoryGroups";
 type FavoriteGroup = { id: string; name: string; categories: string[] };
@@ -95,6 +95,28 @@ export function CategoryPicker({
         {account.userId && <small>{account.error || (!navigator.onLine ? "محفوظة على الجهاز وستزامن عند الاتصال." : account.syncing ? "جارٍ مزامنة المفضلة…" : "مجموعاتك مرتبطة بحسابك.")}</small>}
         </div>
       </details>
+      <h3 className="group-heading"><span aria-hidden="true">🎯</span>فئات التحدي<small>تخمين وصور وحروف، يحكم فيها المقدم</small></h3>
+      <div className="category-choices list-choices">
+        {[guessChallenge, ...openCategories].map((special) => {
+          const checked = value.includes(special.id);
+          return (
+            <button
+              type="button"
+              key={special.id}
+              className={`category-choice list-choice ${checked ? "chosen" : ""}`}
+              aria-pressed={checked}
+              disabled={disabled || (!checked && value.length === 6)}
+              onClick={() =>
+                onChange(checked ? value.filter((id) => id !== special.id) : [...value, special.id])
+              }
+            >
+              <img src={special.image} alt="" loading="lazy" width="100" height="100" />
+              <span>{special.name}</span>
+              <b aria-hidden="true">{checked ? "✓" : "+"}</b>
+            </button>
+          );
+        })}
+      </div>
       <h3 className="group-heading"><span aria-hidden="true">📋</span>لستات<small>أسئلة من عدة فئات تُخلط معًا دون ذكر الفئة</small></h3>
       <div className="category-choices list-choices">
         {lists.map((list) => {

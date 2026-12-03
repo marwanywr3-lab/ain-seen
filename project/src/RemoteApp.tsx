@@ -26,7 +26,8 @@ import {
 } from "react";
 import { api, useServiceUrl, useRoom } from "./client";
 import type { Mode, Role, RoomCommand, RoomView } from "./protocol";
-import { other, type JokerCard, type TeamId } from "./engine";
+import { cardHelp, cardNames, defaultHelpers, helperCards, HELPERS_PER_TEAM, other, type JokerCard, type TeamId } from "./engine";
+import { HelperNotices, HelperPicker, HelperTrays, OpenArt, OpenJudge } from "./MatchExtras";
 import { Admin } from "./admin";
 import { create as createQR } from "qrcode";
 import { roomJoinUrl, readJoinCode } from "./room-links";
@@ -73,12 +74,6 @@ function TurnDuration({
     </label>
   );
 }
-const cardNames: Record<JokerCard, string> = {
-  FREEZE: "عين حارة",
-  SWAP: "تثبيت المخ",
-  FIFTY_FIFTY: "شيل خيارين",
-  TWO_ANSWERS: "جاوب بجوابين",
-};
 function Animation({
   kind,
   name,
@@ -537,12 +532,11 @@ export default function RemoteApp() {
           </>)}
           <section className="helpers-info panel" id="helpers" aria-labelledby="helpers-title">
             <h2 id="helpers-title">وسائل المساعدة</h2>
-            <p>لكل فريق أربع وسائل، وكل وسيلة تُستخدم مرة واحدة في المباراة.</p>
+            <p>كل فريق يختار ثلاث وسائل من ثمان قبل المباراة، وكل وسيلة تُستخدم مرة واحدة.</p>
             <ul>
-              <li><b>{cardNames.FREEZE}:</b> تستخدمها على فريق المنافس وقت دوره، فيقل وقته المتبقي إلى النصف.</li>
-              <li><b>{cardNames.SWAP}:</b> تستبدل السؤال الحالي بسؤال بديل من نفس الخانة.</li>
-              <li><b>{cardNames.FIFTY_FIFTY}:</b> تخفي خيارين من الخيارات الخاطئة.</li>
-              <li><b>{cardNames.TWO_ANSWERS}:</b> إذا شكيت بين خيارين، لك محاولتين على نفس السؤال. ما تجتمع مع «شيل خيارين».</li>
+              {helperCards.map((card) => (
+                <li key={card}><b>{cardNames[card]}:</b> {cardHelp[card]}</li>
+              ))}
             </ul>
           </section>
           <section className="how-to-play panel" id="how-to-play"><h2>طريقة اللعب</h2><p>اختاروا ٦ فئات، وجهّزوا فريقين ومقدمًا، وتنافسوا على ٣٦ سؤالًا بقيم ٢٠٠ و٤٠٠ و٦٠٠. استخدموا وسائل المساعدة واحذروا الخطف!</p><a href="#offline">العب على شاشة واحدة دون إنترنت</a></section>
@@ -582,6 +576,7 @@ function Room({
   } | null>(null);
   const [categoryDraft, setCategoryDraft] = useState<string[] | null>(null);
   const [hideHost, setHideHost] = useState(false);
+  const [helperDraft, setHelperDraft] = useState<Partial<Record<TeamId, JokerCard[]>>>({});
   const s = r?.game;
   useArchiveGame(s ?? null, r ? `room_${r.code}_${r.createdAt ?? 0}` : undefined, "online", r?.createdAt);
   useEffect(() => {
@@ -622,6 +617,12 @@ function Room({
   };
   const visibleHost = host && !hideHost;
   const chosen = categoryDraft ?? r.categoryIds;
+  // A team that has fewer than three picked stays a local draft until it is full again.
+  const roomHelpers = { ...(r.helpers ?? { red: [...defaultHelpers], blue: [...defaultHelpers] }), ...helperDraft };
+  const calling = s?.friendRemain != null && s.deadline !== null && remaining > s.friendRemain;
+  const callSeconds = calling ? Math.ceil((remaining - s!.friendRemain!) / 1000) : 0;
+  const answerLeft = calling ? s!.friendRemain! : remaining;
+  const openQuestion = s?.current?.open;
   const guessCell = s?.cells.find((c) => c.id === s.activeId)?.category === guessChallenge.name;
   const teamNames = { red: r.names[0], blue: r.names[1] };
   const guessRoom = isGuessGame(r.categoryIds);
@@ -708,6 +709,24 @@ function Room({
           </div>
         </section>
       )}
+      {!s && host && !guessRoom && (
+        <section className="panel">
+          <h2>وسائل المساعدة</h2>
+          <HelperPicker
+            names={teamNames}
+            value={roomHelpers}
+            disabled={!connected}
+            onChange={(team, cards) => {
+              const draft = { ...helperDraft };
+              if (cards.length === HELPERS_PER_TEAM) {
+                delete draft[team];
+                command({ type: "SET_HELPERS", team, cards });
+              } else draft[team] = cards;
+              setHelperDraft(draft);
+            }}
+          />
+        </section>
+      )}
       {!s && host && (
         <section className="panel host-player">
           <h2>مشاركة المقدم</h2>
@@ -768,6 +787,7 @@ function Room({
                 disabled={
                   !connected ||
                   categoriesDirty ||
+                  Object.keys(helperDraft).length > 0 ||
                   (!guessRoom && chosen.length !== 6) ||
                   (r.mode === "phones" && (!r.presence.red || !r.presence.blue))
                 }
@@ -902,6 +922,8 @@ function Room({
                 <div className="prepare">
                   <h1>جاهزين للتحدي؟</h1>
                   <p>قرار عين التحدي قبل ما ينكشف السؤال.</p>
+                  <HelperTrays game={s} calling={false} can={can} onUse={(team, card) => command({ type: "USE_JOKER", team, card })} />
+                  <HelperNotices game={s} calling={false} callSeconds={0} />
                   <button
                     disabled={!can(s.turn) || s.teams[s.turn].doubleUsed}
                     onClick={() =>
@@ -929,18 +951,19 @@ function Room({
                 </div>
               ) : (
                 <>
-                  <div className="question-title-row"><h2>{s.current?.question}</h2></div>
+                  <div className="question-title-row"><h2 className={openQuestion?.kind === "dots" ? "dotless" : ""}>{s.current?.question}</h2></div>
+                  <OpenArt open={openQuestion} revealed={s.phase === "RESOLUTION"} />
                   {s.deadline !== null && (
                     <div
                       className={`timer ${remaining < 5000 ? "urgent" : ""}`}
                     >
                       <strong>
-                        {Math.ceil(remaining / 1000).toLocaleString("ar-SA")}
+                        {Math.ceil(answerLeft / 1000).toLocaleString("ar-SA")}
                       </strong>
                       <div className="track">
                         <i
                           style={{
-                            width: `${Math.min(100, (remaining / (s.phase === "MAIN" ? ((guessCell ? s.guessSeconds : s.turnSeconds) || 20) * 1000 : s.phase === "SUDDEN_ANSWER" ? 5000 : 7000)) * 100)}%`,
+                            width: `${Math.min(100, (answerLeft / (s.phase === "MAIN" ? ((guessCell ? s.guessSeconds : s.turnSeconds) || 20) * 1000 : s.phase === "SUDDEN_ANSWER" ? 5000 : 7000)) * 100)}%`,
                           }}
                         />
                       </div>
@@ -977,8 +1000,17 @@ function Room({
                       )}
                     </>
                   )}
-                  {s.phase === "MAIN" && s.twoAnswers && (
-                    <p role="status">جاوب بجوابين: محاولتين على هذا السؤال.</p>
+                  <HelperNotices game={s} calling={calling} callSeconds={callSeconds} />
+                  {openQuestion && ["MAIN", "STEAL_ANSWER"].includes(s.phase) && s.answerTeam && (
+                    visibleHost ? (
+                      <OpenJudge
+                        name={s.teams[s.answerTeam].name}
+                        disabled={!connected || r.paused}
+                        onJudge={(correct) => command({ type: "JUDGE", correct })}
+                      />
+                    ) : (
+                      <p>قولوا الجواب بصوت عالي، والمقدم يحدد.</p>
+                    )
                   )}
                   <div className="options">
                     {s.current?.options.map((option, index) => (
@@ -1006,6 +1038,7 @@ function Room({
                     ))}
                   </div>
                   {s.answerTeam &&
+                    !openQuestion &&
                     can(s.answerTeam) &&
                     ["MAIN", "STEAL_ANSWER", "SUDDEN_ANSWER"].includes(
                       s.phase,
@@ -1085,34 +1118,7 @@ function Room({
                     </div>
                   )}
                   {s.phase === "MAIN" && !guessCell && (
-                    <div className="trays">
-                      {(["red", "blue"] as const).map((team) => (
-                        <div className={`tray ${team}`} key={team}>
-                          <b>{s.teams[team].name}</b>
-                          {(["FREEZE", "SWAP", "FIFTY_FIFTY", "TWO_ANSWERS"] as const).map(
-                            (card) => (
-                              <button
-                                key={card}
-                                disabled={
-                                  !can(team) ||
-                                  !s.teams[team].inventory.includes(card) ||
-                                  (card === "FREEZE"
-                                    ? team === s.turn
-                                    : team !== s.turn)
-                                }
-                                onClick={() =>
-                                  command({ type: "USE_JOKER", team, card })
-                                }
-                              >
-                                {cardNames[card]}
-                                {!s.teams[team].inventory.includes(card) &&
-                                  " ✓"}
-                              </button>
-                            ),
-                          )}
-                        </div>
-                      ))}
-                    </div>
+                    <HelperTrays game={s} calling={calling} can={can} onUse={(team, card) => command({ type: "USE_JOKER", team, card })} />
                   )}
                   {visibleHost &&
                     !guessCell &&
