@@ -1,5 +1,5 @@
 import { GameBoard } from "./GameBoard";
-import { GuessEyes, GuessJudge, GuessStart } from "./GuessRound";
+import { GuessEyes, GuessJudge, GuessStart, GuessTopicPick } from "./GuessRound";
 import { FinishScreen } from "./FinishScreen";
 import { ScoreCorrection } from "./ScoreCorrection";
 import { AccountControls } from "./AccountControls";
@@ -7,6 +7,7 @@ import { MyGames, useArchiveGame } from "./GameArchive";
 import { OfflineApp } from "./OfflineApp";
 import { CategoriesPage } from "./CategoriesPage";
 import { GuessGame } from "./GuessGame";
+import { GuessOffline } from "./GuessOffline";
 import { handCategories, type PlayMode } from "./picked";
 import { CategoryPicker } from "./CategoryPicker";
 import { NewCategories } from "./NewCategories";
@@ -350,9 +351,9 @@ export default function RemoteApp() {
       ) : route === "#solo" ? (
         <SoloChallenge base={base} />
       ) : route === "#offline" ? (
-        <OfflineApp key="quiz" />
+        <OfflineApp />
       ) : route === "#guess-offline" ? (
-        <OfflineApp key="guess" guessOnly />
+        <GuessOffline names={names} />
       ) : route === "#guess" ? (
         <GuessGame
           names={names}
@@ -690,7 +691,7 @@ function Room({
       )}
       {!s && !host && (
         <section className="panel">
-          <h2>{guessRoom ? "تحدي التخمين · ٦ جولات" : "فئات المباراة · ٣٦ سؤالًا"}</h2>
+          <h2>{guessRoom ? guessChallenge.name : "فئات المباراة · ٣٦ سؤالًا"}</h2>
           {!guessRoom && <p>
             مدة الدور: {(r.turnSeconds ?? 20).toLocaleString("ar-SA")} ثانية
           </p>}
@@ -801,11 +802,13 @@ function Room({
           </div>
           <div className="toolbar">
             <span>
-              {s.cells.filter((c) => c.status === "exhausted").length} / {s.cells.length.toLocaleString("ar-SA")}
+              {s.guessGame
+                ? `الجولة ${(s.phase === "BOARD" ? s.round + 1 : s.round).toLocaleString("ar-SA")}`
+                : `${s.cells.filter((c) => c.status === "exhausted").length} / ${s.cells.length.toLocaleString("ar-SA")}`}
             </span>
             <b>
               {s.phase === "BOARD"
-                ? `الدور على ${s.teams[s.turn].name}`
+                ? s.guessGame ? "اختيار الموضوع" : `الدور على ${s.teams[s.turn].name}`
                 : s.result || "عينك على السؤال"}
             </b>
             {visibleHost && (
@@ -820,7 +823,7 @@ function Room({
                 </button>
                 <button
                   onClick={() => {
-                    if (confirm("إنهاء المباراة دون إعلان فائز؟"))
+                    if (confirm(s.guessGame ? "إنهاء اللعبة وإعلان النتيجة؟" : "إنهاء المباراة دون إعلان فائز؟"))
                       command({ type: "END_MATCH" });
                   }}
                 >
@@ -832,7 +835,18 @@ function Room({
           {r.paused && (
             <p className="panel">استراحة قصيرة — المقدم يستأنف القيم.</p>
           )}
-          {s.phase === "BOARD" ? (
+          {s.phase === "BOARD" && s.guessGame ? (
+            <section className="question panel">
+              {visibleHost ? (
+                <GuessTopicPick
+                  disabled={!connected || r.paused}
+                  onPick={(topic) => command({ type: "GUESS_ROUND", topic })}
+                />
+              ) : (
+                <h2>المقدم يختار موضوع الجولة…</h2>
+              )}
+            </section>
+          ) : s.phase === "BOARD" ? (
             <GameBoard
               cells={s.cells}
               enabled={can(s.turn)}
@@ -844,7 +858,7 @@ function Room({
             <FinishScreen game={s} onReplay={() => { location.hash = ""; }} />
           ) : (
             <section className="question panel">
-              <div className="question-top">
+              {!s.guessGame && <div className="question-top">
                 <span className="pill">
                   {s.current?.category || "سؤال التحدي"}
                 </span>
@@ -855,7 +869,7 @@ function Room({
                       ? `${s.current.points} نقطة`
                       : "قبل الكشف"}
                 </span>
-              </div>
+              </div>}
               {s.phase === "PREPARE" && guessCell ? (
                 <div className="prepare">
                   <h1>تحدي التخمين</h1>
@@ -947,7 +961,7 @@ function Room({
                   )}
                   {guessCell && s.phase === "MAIN" && (
                     <>
-                      <p>اسألوا أسئلة جوابها «نعم» أو «لا». أول من يخمّن كلمته ياخذ النقاط.</p>
+                      <p>اسألوا أسئلة جوابها «نعم» أو «لا». أول من يخمّن كلمته ياخذ الجولة.</p>
                       {visibleHost && r.mode === "phones" && s.current?.guess && (
                         <details>
                           <summary>للمقدم فقط: الكلمتان</summary>
@@ -1051,7 +1065,7 @@ function Room({
                   {s.phase === "RESOLUTION" && (
                     <div className="resolution">
                       <h2>{s.result}</h2>
-                      <p><b>السؤال:</b> {s.current?.question}</p>
+                      {!s.current?.guess && <p><b>السؤال:</b> {s.current?.question}</p>}
                       {s.current?.guess ? (
                         <b>كلمة {teamNames.red}: {s.current.guess.red} · كلمة {teamNames.blue}: {s.current.guess.blue}</b>
                       ) : (
@@ -1065,7 +1079,7 @@ function Room({
                           disabled={!connected || r.paused}
                           onClick={() => command({ type: "RESOLVE_ROUND" })}
                         >
-                          التالي ←
+                          {s.guessGame ? "جولة جديدة ←" : "التالي ←"}
                         </button>
                       )}
                     </div>

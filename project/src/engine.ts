@@ -3,7 +3,8 @@ import {
   POINTS,
   choiceFor,
   defaultCategories,
-  isGuess,
+  guessChallenge,
+  isGuessGame,
   questionInChoice,
   selection,
   type Choice,
@@ -101,11 +102,16 @@ export interface GameState {
   /** «جاوب بجوابين» is waiting: the next wrong answer does not end the turn. */
   twoAnswers?: boolean;
   guessSeconds?: number;
+  /** «تحدي التخمين»: the score counts rounds won, and only the host ends the game. */
+  guessGame?: boolean;
+  /** Words already shown, oldest first. */
+  guessAsked?: number[];
 }
 export type GameAction =
   | { type: "SELECT_CELL"; cellId: string; team: TeamId }
   | { type: "TRIGGER_DOUBLE_DOWN"; team: TeamId }
   | { type: "REVEAL_QUESTION"; seconds?: number }
+  | { type: "GUESS_ROUND"; topic: number | null }
   | { type: "GUESS_RESULT"; winner: TeamId | null }
   | { type: "USE_JOKER"; team: TeamId; card: JokerCard }
   | { type: "SUBMIT_ANSWER"; team: TeamId; index: number }
@@ -180,70 +186,99 @@ export function freshest(pool: Question[], ages: ReadonlyMap<string, number>): Q
   return pool.filter((q) => ages.get(q.question) === oldest);
 }
 /**
- * The six cells of «تحدي التخمين»: both teams get a word of the same topic and level.
+ * One round of «تحدي التخمين»: both teams get a word of the same topic.
  * Words never shown to this device come first; when none are left, the oldest ones return.
  */
-function guessCells(
-  choice: Choice,
-  asked: readonly number[],
-  next: (size: number) => number,
-): Cell[] {
+function guessRound(s: GameState, chosen: number | null): Cell {
+  const next = (size: number) => {
+    s.seed = random(s.seed);
+    return (s.seed >>> 8) % size;
+  };
+  const asked = s.guessAsked ?? [];
   const seenAt = new Map(asked.map((id, at) => [id, at]));
-  const used = new Set<number>();
-  const cells: Cell[] = [];
-  for (const [level, points] of POINTS.entries())
-    for (let slot = 0; slot < 2; slot++) {
-      const topics = guessTopics.map((topic, t) => {
-        const words = topic.levels[level]!.map((word, i) => ({
-          id: 900000 + t * 1000 + level * 100 + i,
-          word,
-        })).filter((w) => !used.has(w.id));
-        return {
-          name: topic.name,
-          words,
-          unseen: words.filter((w) => !seenAt.has(w.id)),
-        };
-      });
-      const open = topics.filter((t) => t.unseen.length >= 2);
-      const from = open.length ? open : topics.filter((t) => t.words.length >= 2);
-      const topic = from[next(from.length)]!;
-      const take = () => {
-        const left = topic.words.filter((w) => !used.has(w.id));
-        const unseen = left.filter((w) => !seenAt.has(w.id));
-        const oldest = Math.min(...left.map((w) => seenAt.get(w.id) ?? -1));
-        const pool = unseen.length
-          ? unseen
-          : left.filter((w) => seenAt.get(w.id) === oldest);
-        const word = pool[next(pool.length)]!;
-        used.add(word.id);
-        return word;
-      };
-      const red = take();
-      const blue = take();
-      const question: Question = {
-        id: 800000 + level * 2 + slot,
-        category: choice.name,
-        categoryId: choice.id,
-        points,
-        difficulty: ["سهل", "متوسط", "صعب"][level]!,
-        question: `${choice.name} · ${topic.name}`,
-        options: [],
-        answer: `${red.word} (الأحمر) · ${blue.word} (الأزرق)`,
-        hint: "",
-        guess: { red: red.word, blue: blue.word },
-        wordIds: [red.id, blue.id],
-      };
-      cells.push({
-        id: `${choice.id}:${points}:${slot}`,
-        category: choice.name,
-        categoryId: choice.id,
-        points,
-        status: "available",
-        question,
-        fallback: question,
-      });
-    }
-  return cells;
+  const topics = guessTopics.map((topic, t) => ({
+    name: topic.name,
+    words: topic.levels.flatMap((words, level) =>
+      words.map((word, i) => ({ id: 900000 + t * 1000 + level * 100 + i, word })),
+    ),
+  }));
+  const open = topics.filter((t) => t.words.filter((w) => !seenAt.has(w.id)).length >= 2);
+  const from = open.length ? open : topics;
+  const topic = chosen === null ? from[next(from.length)]! : topics[chosen]!;
+  const taken: number[] = [];
+  const take = () => {
+    const left = topic.words.filter((w) => !taken.includes(w.id));
+    const oldest = Math.min(...left.map((w) => seenAt.get(w.id) ?? -1));
+    const pool = left.filter((w) => (seenAt.get(w.id) ?? -1) === oldest);
+    const word = pool[next(pool.length)]!;
+    taken.push(word.id);
+    return word;
+  };
+  const red = take();
+  const blue = take();
+  s.guessAsked = [...asked.filter((id) => !taken.includes(id)), ...taken].slice(-ASKED_LIMIT);
+  const question: Question = {
+    id: 800000 + s.cells.length,
+    category: guessChallenge.name,
+    categoryId: guessChallenge.id,
+    points: 200,
+    difficulty: "",
+    question: `الموضوع: ${topic.name}`,
+    options: [],
+    answer: `${red.word} (الأحمر) · ${blue.word} (الأزرق)`,
+    hint: "",
+    guess: { red: red.word, blue: blue.word },
+    wordIds: taken,
+  };
+  return {
+    id: `${guessChallenge.id}:${s.cells.length}`,
+    category: question.category,
+    categoryId: question.categoryId,
+    points: question.points,
+    status: "available",
+    question,
+    fallback: question,
+  };
+}
+const newTeam = (id: TeamId, name: string): Team => ({
+  id,
+  name: name.trim() || (id === "red" ? "الأحمر" : "الأزرق"),
+  score: 0,
+  inventory: [...cards],
+  doubleUsed: false,
+});
+/** A guessing game has no board, levels or bank questions: rounds are added one at a time. */
+export function createGuessGame(
+  names: [string, string],
+  seed: number,
+  asked: readonly number[] = [],
+): GameState {
+  const cursor = random(seed >>> 0);
+  return {
+    guessGame: true,
+    guessAsked: [...asked],
+    history: [],
+    currentAttempts: [],
+    currentHelpers: [],
+    phase: "BOARD",
+    teams: { red: newTeam("red", names[0]), blue: newTeam("blue", names[1]) },
+    turn: cursor % 2 ? "red" : "blue",
+    cells: [],
+    activeId: null,
+    current: null,
+    // Never asked: a guessing game has no tie-break question.
+    sudden: { id: 0, category: guessChallenge.name, categoryId: guessChallenge.id, points: 200, difficulty: "", question: "", options: [], answer: "", hint: "" },
+    deadline: null,
+    timerId: 0,
+    round: 0,
+    double: false,
+    hidden: [],
+    audit: [],
+    winner: null,
+    result: "",
+    seed: cursor,
+    answerTeam: null,
+  };
 }
 /** A question shown on a list cell carries the list name, so the member category is not revealed. */
 const shownAs = (q: Question, choice: Choice): Question => ({
@@ -262,6 +297,7 @@ export function createGame(
   if (!Number.isInteger(turnSeconds) || turnSeconds < 20 || turnSeconds > 120)
     throw Error("مدة الدور يجب أن تكون من ٢٠ إلى ١٢٠ ثانية");
   const selected = selection(categoryIds);
+  if (isGuessGame(selected)) return createGuessGame(names, seed, asked);
   const categories = selected.map((id) => choiceFor(id)!);
   let cursor = seed >>> 0;
   const pick = (pool: Question[]) => {
@@ -283,15 +319,6 @@ export function createGame(
   // Some questions belong to two categories; one match asks each of them once.
   const taken = new Set<string>([sudden.question]);
   for (const category of categories) {
-    if (isGuess(category)) {
-      cells.push(
-        ...guessCells(category, asked, (size) => {
-          cursor = random(cursor);
-          return (cursor >>> 8) % size;
-        }),
-      );
-      continue;
-    }
     for (const points of POINTS)
       for (let slot = 0; slot < 2; slot++) {
         const open = questions.filter(
@@ -329,20 +356,13 @@ export function createGame(
       }
   }
   cursor = random(cursor);
-  const team = (id: TeamId, name: string): Team => ({
-    id,
-    name: name.trim() || (id === "red" ? "الأحمر" : "الأزرق"),
-    score: 0,
-    inventory: [...cards],
-    doubleUsed: false,
-  });
   return {
     history: [],
     currentAttempts: [],
     currentHelpers: [],
     turnSeconds,
     phase: "BOARD",
-    teams: { red: team("red", names[0]), blue: team("blue", names[1]) },
+    teams: { red: newTeam("red", names[0]), blue: newTeam("blue", names[1]) },
     turn: cursor % 2 ? "red" : "blue",
     cells,
     activeId: null,
@@ -417,25 +437,36 @@ export function transition(
     (s.history ??= []).push({ round:s.round, question:structuredClone(s.current), team:s.turn, double:s.double, result:s.result, attempts:s.currentAttempts ?? [], helpers:s.currentHelpers ?? [], scores:{red:s.teams.red.score,blue:s.teams.blue.score} });
     s.currentAttempts=[]; s.currentHelpers=[];
   };
+  const open = (cell: Cell) => {
+    cell.status = "active";
+    s.activeId = cell.id;
+    s.current = cell.question;
+    s.currentAttempts = [];
+    s.currentHelpers = [];
+    s.round++;
+    s.double = false;
+    s.hidden = [];
+    s.result = "";
+    s.twoAnswers = false;
+    s.answerTeam = cell.question.guess ? null : s.turn;
+    stop("PREPARE");
+  };
   switch (action.type) {
+    case "GUESS_ROUND": {
+      if (!s.guessGame || s.phase !== "BOARD") return state;
+      if (action.topic !== null && !guessTopics[action.topic]) return state;
+      const cell = guessRound(s, action.topic);
+      s.cells.push(cell);
+      open(cell);
+      break;
+    }
     case "SELECT_CELL": {
       if (s.phase !== "BOARD" || action.team !== s.turn) return state;
       const cell = s.cells.find(
         (c) => c.id === action.cellId && c.status === "available",
       );
       if (!cell) return state;
-      cell.status = "active";
-      s.activeId = cell.id;
-      s.current = cell.question;
-      s.currentAttempts = [];
-      s.currentHelpers = [];
-      s.round++;
-      s.double = false;
-      s.hidden = [];
-      s.result = "";
-      s.twoAnswers = false;
-      s.answerTeam = cell.question.guess ? null : s.turn;
-      stop("PREPARE");
+      open(cell);
       break;
     }
     case "TRIGGER_DOUBLE_DOWN":
@@ -463,7 +494,7 @@ export function transition(
         !(s.phase === "MAIN")
       )
         return state;
-      if (action.winner) score(action.winner, s.current.points, "تخمين صحيح");
+      if (action.winner) score(action.winner, s.guessGame ? 1 : s.current.points, "تخمين صحيح");
       resolve(
         action.winner
           ? `خمّن ${s.teams[action.winner].name} كلمته`
@@ -593,13 +624,9 @@ export function transition(
       s.current = null;
       s.activeId = null;
       s.answerTeam = null;
-      if (s.cells.some((c) => c.status === "available")) {
+      if (s.guessGame || s.cells.some((c) => c.status === "available")) {
         s.turn = other(s.turn);
         stop("BOARD");
-      } else if (s.cells.every((c) => c.question.guess) && s.teams.red.score === s.teams.blue.score) {
-        // A guessing game has no bank question to break a tie with: it ends level.
-        s.winner = null;
-        stop("FINISHED");
       } else if (s.teams.red.score === s.teams.blue.score) {
         s.current = s.sudden;
         stop("SUDDEN_BUZZ");
@@ -616,6 +643,11 @@ export function transition(
       stop("FINISHED");
       s.result = "أنهى المقدم المباراة";
       s.winner = null;
+      if (s.guessGame) {
+        const { red, blue } = s.teams;
+        s.winner = red.score === blue.score ? null : red.score > blue.score ? "red" : "blue";
+        s.result = "انتهت اللعبة";
+      }
       break;
   }
   return s;
