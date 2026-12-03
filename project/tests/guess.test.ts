@@ -32,7 +32,7 @@ test("five topics of one hundred different words", () => {
 });
 
 test("the guessing game has no board and runs round after round until it is ended", () => {
-  assert.throws(() => selection(["guess", ...quizIds.slice(0, 5)]));
+  assert.equal(selection(["guess", ...quizIds.slice(0, 5)]).length, 6);
   assert.deepEqual(selection(["guess"]), ["guess"]);
   let s = start();
   assert.equal(s.cells.length, 0);
