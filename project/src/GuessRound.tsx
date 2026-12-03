@@ -49,15 +49,15 @@ export function GuessEyes({
     <div className="guess-eyes">
       {step % 2 === 0 ? (
         <>
-          <h2>🙈 فريق {names[hidden]}: غمّضوا عيونكم</h2>
-          <p>فريق {names[watching]} فقط يشوف الشاشة. اختاروا لاعب من كل فريق، أو العبوا كلكم.</p>
+          <h2>🙈 {names[hidden]}: غمّضوا عيونكم</h2>
+          <p>{names[watching]} فقط يشوف الشاشة. اختاروا لاعب من كل فريق، أو العبوا كلكم.</p>
           <button className="primary" onClick={() => setStep(step + 1)}>
             غمّضوا — اعرض الكلمة
           </button>
         </>
       ) : (
         <>
-          <p>يا فريق {names[watching]}، هذي كلمة فريق {names[hidden]} (لا تقولونها):</p>
+          <p>يا {names[watching]}، هذي كلمة {names[hidden]} (لا تقولونها):</p>
           <strong className="guess-word">{words[hidden]}</strong>
           <button className="primary" onClick={() => setStep(step + 1)}>
             أخفِ الكلمة
