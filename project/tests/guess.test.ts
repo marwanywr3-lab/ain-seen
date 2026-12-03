@@ -2,14 +2,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createGame, parseQuestions, transition } from "../src/engine.ts";
-import { categories } from "../src/catalog.ts";
+import { categories, selection } from "../src/catalog.ts";
 import { guessTopics } from "../src/guess-words.ts";
 import { project, validCommand } from "../src/protocol.ts";
 
 const bank = parseQuestions(
   JSON.parse(readFileSync(new URL("../src/questions.json", import.meta.url), "utf8")),
 );
-const ids = ["guess", ...categories.slice(0, 5).map((c) => c.id)];
+const ids = ["guess"];
+const quizIds = categories.slice(0, 6).map((c) => c.id);
 const start = (asked: number[] = [], seed = 5) =>
   createGame(bank, ["أ", "ب"], seed, ids, 20, asked);
 const open = (seed = 5) => {
@@ -27,9 +28,24 @@ test("five topics of one hundred different words", () => {
   }
 });
 
+test("the guessing game stands alone and ends level without a tie-break question", () => {
+  assert.throws(() => selection(["guess", ...quizIds.slice(0, 5)]));
+  assert.deepEqual(selection(["guess"]), ["guess"]);
+  let s = start();
+  assert.equal(s.cells.length, 6);
+  for (const cell of s.cells) {
+    s = transition(s, { type: "SELECT_CELL", team: s.turn, cellId: cell.id }, 0);
+    s = transition(s, { type: "REVEAL_QUESTION", seconds: 0 }, 0);
+    s = transition(s, { type: "GUESS_RESULT", winner: null }, 0);
+    s = transition(s, { type: "RESOLVE_ROUND" }, 0);
+  }
+  assert.equal(s.phase, "FINISHED");
+  assert.equal(s.winner, null);
+});
+
 test("guess cells draw twelve different words and avoid the ones already shown", () => {
   const words = (asked: number[]) =>
-    start(asked).cells.filter((c) => c.categoryId === "guess").flatMap((c) => c.question.wordIds!);
+    start(asked).cells.flatMap((c) => c.question.wordIds!);
   const first = words([]);
   assert.equal(new Set(first).size, 12);
   assert.ok(words(first).every((id) => !first.includes(id)));
@@ -60,8 +76,8 @@ test("a timed guessing round ends without points", () => {
 });
 
 test("two answers allows one miss and excludes removing two options", () => {
-  let s = start();
-  const cell = s.cells.find((c) => c.categoryId !== "guess")!;
+  let s = createGame(bank, ["أ", "ب"], 5, quizIds);
+  const cell = s.cells[0]!;
   s = transition(s, { type: "SELECT_CELL", team: s.turn, cellId: cell.id }, 0);
   s = transition(s, { type: "REVEAL_QUESTION" }, 0);
   const team = s.turn;
