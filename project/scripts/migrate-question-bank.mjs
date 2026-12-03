@@ -7,12 +7,19 @@ const config = process.env.WRANGLER_CONFIG || "wrangler.jsonc";
 const questions = JSON.parse(await readFile("src/questions.json", "utf8"));
 if (!Array.isArray(questions) || !questions.length) throw Error("Question bank is empty");
 const sql = (value) => "'" + String(value).replaceAll("'", "''") + "'";
+const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+// Each batch is idempotent (ON CONFLICT DO NOTHING), so a transient network failure can simply be retried.
 const run = (rows) => {
-  const result = spawnSync("npx", [
-    "wrangler", "d1", "execute", db, ...(remote ? ["--remote"] : ["--local"]),
-    "--config", config, "--command", rows,
-  ], { stdio: "inherit", env: process.env });
-  if (result.status !== 0) process.exit(result.status || 1);
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    const result = spawnSync("npx", [
+      "wrangler", "d1", "execute", db, ...(remote ? ["--remote"] : ["--local"]),
+      "--config", config, "--command", rows,
+    ], { stdio: "inherit", env: process.env });
+    if (result.status === 0) return;
+    if (attempt === 5) process.exit(result.status || 1);
+    console.log("Batch failed (attempt " + attempt + " of 5), retrying in " + attempt * 10 + "s");
+    sleep(attempt * 10000);
+  }
 };
 const BATCH = 40;
 for (let offset = 0; offset < questions.length; offset += BATCH) {
