@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { parseQuestions, createGame } from "../src/engine.ts";
-import { categories, selection } from "../src/catalog.ts";
+import { categories, lists, selection } from "../src/catalog.ts";
 const read = (path: string) =>
   JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 const data = read("../src/data.json");
@@ -41,6 +41,37 @@ test("selection rejects duplicates, five/seven categories and unknown category I
   ])
     assert.throws(() => selection(input));
 });
+test("lists group existing categories and take one of the six places", () => {
+  for (const list of lists) {
+    assert.ok(list.members.length >= 2);
+    assert.equal(new Set(list.members).size, list.members.length);
+    for (const id of list.members)
+      assert.ok(categories.some((c) => c.id === id));
+    assert.ok(!categories.some((c) => c.id === list.id));
+  }
+  assert.equal(lists.length, 5);
+  for (const list of lists)
+    assert.ok(existsSync(new URL("../public/" + list.image.replace("./", ""), import.meta.url)));
+  const ids = [lists[0]!.id, ...categories.slice(0, 5).map((c) => c.id)];
+  assert.deepEqual(selection(ids), ids);
+});
+
+test("a list match shows only the list name and draws from its member categories", () => {
+  const list = lists[0]!;
+  const ids = [list.id, ...categories.slice(0, 5).map((c) => c.id)];
+  const game = createGame(bank, ["أ", "ب"], 7, ids);
+  const cells = game.cells.filter((c) => c.categoryId === list.id);
+  assert.equal(cells.length, 6);
+  for (const cell of cells)
+    for (const q of [cell.question, cell.fallback]) {
+      assert.equal(cell.category, list.name);
+      assert.equal(q.category, list.name);
+      assert.equal(q.categoryId, list.id);
+      const source = bank.find((x) => x.id === q.id)!;
+      assert.ok(list.members.includes(source.categoryId));
+    }
+});
+
 test("all categories form a 36-cell match with two of every tier per category", () => {
   for (let offset = 0; offset < categories.length; offset++) {
     const ids = Array.from(
