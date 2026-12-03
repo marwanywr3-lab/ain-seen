@@ -10,7 +10,7 @@ import { ResumeMatch, noteRoom } from "./ResumeMatch";
 import { SoloChallenge } from "./SoloChallenge";
 import { QuestionDashboard } from "./QuestionDashboard";
 import { QuestionSuggestion } from "./QuestionSuggestion";
-import { categories, categoryFor } from "./catalog";
+import { choiceFor, categoryFor, isList } from "./catalog";
 import {
   createContext,
   useContext,
@@ -639,10 +639,14 @@ function Room({
           </p>
           <div className="selected-categories">
             {r.categoryIds.map((id) => {
-              const c = categories.find((c) => c.id === id)!;
+              const c = choiceFor(id)!;
               return (
                 <span key={id}>
-                  <img src={`./redesign/categories/${c.id}.webp`} alt="" width="50" height="50" />
+                  {isList(c) ? (
+                    <img src={c.image} alt="" width="50" height="50" />
+                  ) : (
+                    <img src={`./redesign/categories/${c.id}.webp`} alt="" width="50" height="50" />
+                  )}
                   {c.name}
                 </span>
               );

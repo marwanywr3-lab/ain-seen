@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { categories } from "./catalog";
+import { categories, isChoice, lists } from "./catalog";
 import { useAccountLibrary } from "./account";
 import { CategorySections } from "./CategoryGroups";
 type FavoriteGroup = { id: string; name: string; categories: string[] };
@@ -10,10 +10,10 @@ function readFavorites(): FavoriteGroup[] {
     if (stored !== null) {
       const parsed: unknown = JSON.parse(stored);
       if (!Array.isArray(parsed)) return [];
-      return parsed.filter((v): v is FavoriteGroup => typeof v?.id === "string" && typeof v?.name === "string" && Array.isArray(v?.categories) && v.categories.length === 6 && new Set(v.categories).size === 6 && v.categories.every((id: unknown) => typeof id === "string" && categories.some(c => c.id === id)));
+      return parsed.filter((v): v is FavoriteGroup => typeof v?.id === "string" && typeof v?.name === "string" && Array.isArray(v?.categories) && v.categories.length === 6 && new Set(v.categories).size === 6 && v.categories.every((id: unknown) => isChoice(id)));
     }
     const previous: unknown = JSON.parse(localStorage.getItem("ain-favorite-categories-v1") || "[]");
-    if (Array.isArray(previous) && previous.length === 6 && new Set(previous).size === 6 && previous.every(id => typeof id === "string" && categories.some(c => c.id === id))) return [{ id: "previous", name: "المفضلة السابقة", categories: previous }];
+    if (Array.isArray(previous) && previous.length === 6 && new Set(previous).size === 6 && previous.every(id => isChoice(id))) return [{ id: "previous", name: "المفضلة السابقة", categories: previous }];
   } catch { /* storage is optional */ }
   return [];
 }
@@ -30,7 +30,7 @@ export function CategoryPicker({
 }) {
   const account = useAccountLibrary();
   const [localFavorites, setLocalFavorites] = useState<FavoriteGroup[]>(readFavorites);
-  const favorites:FavoriteGroup[] = account.userId ? account.items.filter(x => x.kind === "favorite" && !x.payload.deleted && typeof x.payload.name === "string" && Array.isArray(x.payload.categories) && x.payload.categories.length === 6 && new Set(x.payload.categories).size === 6 && x.payload.categories.every(id => typeof id === "string" && categories.some(c => c.id === id))).map(x => ({id:x.id,name:x.payload.name as string,categories:x.payload.categories as string[]})) : localFavorites;
+  const favorites:FavoriteGroup[] = account.userId ? account.items.filter(x => x.kind === "favorite" && !x.payload.deleted && typeof x.payload.name === "string" && Array.isArray(x.payload.categories) && x.payload.categories.length === 6 && new Set(x.payload.categories).size === 6 && x.payload.categories.every(id => isChoice(id))).map(x => ({id:x.id,name:x.payload.name as string,categories:x.payload.categories as string[]})) : localFavorites;
   const [favoriteName, setFavoriteName] = useState("");
   const [selectedFavorite, setSelectedFavorite] = useState("");
   const [favoriteMessage, setFavoriteMessage] = useState("");
@@ -48,7 +48,7 @@ export function CategoryPicker({
       <div className="toolbar">
         <div>
           <h2>اختاروا ساحة التحدي</h2>
-          <p>٦ فئات من أصل {categories.length.toLocaleString("ar-SA")} · ٣٦ سؤالًا · ٢٠٠ / ٤٠٠ / ٦٠٠</p>
+          <p>٦ فئات أو لستات · من أصل {categories.length.toLocaleString("ar-SA")} فئة · ٣٦ سؤالًا · ٢٠٠ / ٤٠٠ / ٦٠٠</p>
         </div>
         <b role="status">{value.length.toLocaleString("ar-SA")} / ٦</b>
         <button
@@ -95,6 +95,33 @@ export function CategoryPicker({
         {account.userId && <small>{account.error || (!navigator.onLine ? "محفوظة على الجهاز وستزامن عند الاتصال." : account.syncing ? "جارٍ مزامنة المفضلة…" : "مجموعاتك مرتبطة بحسابك.")}</small>}
         </div>
       </details>
+      <h3 className="group-heading"><span aria-hidden="true">📋</span>لستات<small>أسئلة من عدة فئات تُخلط معًا دون ذكر الفئة</small></h3>
+      <div className="category-choices list-choices">
+        {lists.map((list) => {
+          const checked = value.includes(list.id);
+          return (
+            <button
+              type="button"
+              key={list.id}
+              className={`category-choice list-choice ${checked ? "chosen" : ""}`}
+              aria-pressed={checked}
+              disabled={disabled || (!checked && value.length === 6)}
+              onClick={() =>
+                onChange(
+                  checked
+                    ? value.filter((id) => id !== list.id)
+                    : [...value, list.id],
+                )
+              }
+              title="لستة: تُختار كفئة واحدة، وتأتي أسئلتها من عدة فئات دون ذكر الفئة"
+            >
+              <img src={list.image} alt="" loading="lazy" width="100" height="100" />
+              <span>{list.name}</span>
+              <b aria-hidden="true">{checked ? "✓" : "+"}</b>
+            </button>
+          );
+        })}
+      </div>
       <CategorySections
         selected={value}
         gridClass="category-choices"

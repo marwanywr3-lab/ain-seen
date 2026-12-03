@@ -8,21 +8,57 @@ export interface Category {
   icon: string;
   presentation: string;
 }
+/** A list groups existing categories; its questions are mixed and shown under the list name only. */
+export interface CategoryList {
+  id: string;
+  name: string;
+  image: string;
+  members: string[];
+}
+export type Choice = Category | CategoryList;
 export const categories: readonly Category[] = metadata;
+export const lists: readonly CategoryList[] = [
+  {
+    id: "list-football", name: "لستة كورة", image: "./redesign/lists/list-football.png",
+    members: ["c57", "c58", "c59", "c67", "c68", "c44"],
+  },
+  {
+    id: "list-movies", name: "لستة أفلام", image: "./redesign/lists/list-movies.png",
+    members: ["c50", "c51", "c52", "c53", "c54", "c55", "c56", "c60", "c63", "c64", "c65", "c89", "c90", "c91", "c92"],
+  },
+  {
+    id: "list-islamic", name: "لستة اسلاميات", image: "./redesign/lists/list-islamic.png",
+    members: ["c03", "c07", "c15", "c16", "c30"],
+  },
+  {
+    id: "list-gulf", name: "لستة الخليج", image: "./redesign/lists/list-gulf.png",
+    members: ["c73", "c74", "c09", "c31", "c29", "c75", "c84"],
+  },
+  {
+    id: "list-saudi", name: "لستة السعودية", image: "./redesign/lists/list-saudi.png",
+    members: ["c04", "c05", "c06", "c08", "c10", "c21", "c35", "c36", "c70", "c75", "c76", "c82", "c83"],
+  },
+];
 export const POINTS = [200, 400, 600] as const;
 export const SOLO_DURATION_SECONDS = 180;
 export const SOLO_QUESTION_COUNT = 18;
 export const defaultCategories = categories.slice(0, 6).map((c) => c.id);
+export const isList = (choice: Choice): choice is CategoryList => "members" in choice;
+export const choiceFor = (id: string): Choice | undefined =>
+  categories.find((c) => c.id === id) ?? lists.find((l) => l.id === id);
+export const isChoice = (id: unknown): boolean =>
+  typeof id === "string" && choiceFor(id) !== undefined;
+/** Whether a question belongs to a category, or to any category of a list. */
+export const questionInChoice = (q: { categoryId: string }, choice: Choice): boolean =>
+  isList(choice) ? choice.members.includes(q.categoryId) : q.categoryId === choice.id;
 export function selection(input: unknown): string[] {
   if (
     !Array.isArray(input) ||
     input.length !== 6 ||
     new Set(input).size !== 6 ||
-    input.some(
-      (id) => typeof id !== "string" || !categories.some((c) => c.id === id),
-    )
+    input.some((id) => !isChoice(id))
   )
-    throw Error(`اختر ٦ فئات مختلفة من أصل ${categories.length.toLocaleString("ar-SA")} فئة`);
+    throw Error(`اختر ٦ فئات أو لستات مختلفة من أصل ${categories.length.toLocaleString("ar-SA")} فئة`);
   return [...input] as string[];
 }
 export const categoryFor = (name: string) =>

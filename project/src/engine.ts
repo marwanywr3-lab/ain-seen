@@ -1,8 +1,11 @@
 import {
   categories as catalogCategories,
   POINTS,
+  choiceFor,
   defaultCategories,
+  questionInChoice,
   selection,
+  type Choice,
 } from "./catalog.ts";
 export type TeamId = "red" | "blue";
 export type JokerCard = "FREEZE" | "SWAP" | "FIFTY_FIFTY";
@@ -165,6 +168,12 @@ export function freshest(pool: Question[], ages: ReadonlyMap<string, number>): Q
   const oldest = Math.min(...pool.map((q) => ages.get(q.question)!));
   return pool.filter((q) => ages.get(q.question) === oldest);
 }
+/** A question shown on a list cell carries the list name, so the member category is not revealed. */
+const shownAs = (q: Question, choice: Choice): Question => ({
+  ...q,
+  category: choice.name,
+  categoryId: choice.id,
+});
 export function createGame(
   questions: Question[],
   names: [string, string],
@@ -176,9 +185,7 @@ export function createGame(
   if (!Number.isInteger(turnSeconds) || turnSeconds < 20 || turnSeconds > 120)
     throw Error("مدة الدور يجب أن تكون من ٢٠ إلى ١٢٠ ثانية");
   const selected = selection(categoryIds);
-  const categories = selected.map((id) =>
-    catalogCategories.find((c) => c.id === id)!,
-  );
+  const categories = selected.map((id) => choiceFor(id)!);
   let cursor = seed >>> 0;
   const pick = (pool: Question[]) => {
     cursor = random(cursor);
@@ -203,7 +210,7 @@ export function createGame(
       for (let slot = 0; slot < 2; slot++) {
         const open = questions.filter(
           (q) =>
-            q.categoryId === category.id &&
+            questionInChoice(q, category) &&
             q.points === points &&
             !used.has(q.id),
         );
@@ -230,8 +237,8 @@ export function createGame(
           categoryId: category.id,
           points,
           status: "available",
-          question,
-          fallback,
+          question: shownAs(question, category),
+          fallback: shownAs(fallback, category),
         });
       }
   cursor = random(cursor);

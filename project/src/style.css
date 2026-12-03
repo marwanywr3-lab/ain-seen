@@ -1092,6 +1092,7 @@ nav,
     );
   }
 }
+.list-choices { margin-bottom: 16px; }
 /* Thirty-category selection and the six-category war board. */
 .setup > .category-picker {
   grid-column: 1 / -1;
