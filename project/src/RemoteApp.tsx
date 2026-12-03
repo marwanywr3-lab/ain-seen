@@ -6,6 +6,7 @@ import { AccountControls } from "./AccountControls";
 import { MyGames, useArchiveGame } from "./GameArchive";
 import { OfflineApp } from "./OfflineApp";
 import { CategoriesPage } from "./CategoriesPage";
+import { GuessGame } from "./GuessGame";
 import { handCategories, type PlayMode } from "./picked";
 import { CategoryPicker } from "./CategoryPicker";
 import { NewCategories } from "./NewCategories";
@@ -13,7 +14,7 @@ import { ResumeMatch, noteRoom } from "./ResumeMatch";
 import { SoloChallenge } from "./SoloChallenge";
 import { QuestionDashboard } from "./QuestionDashboard";
 import { QuestionSuggestion } from "./QuestionSuggestion";
-import { choiceFor, choiceImage, categoryFor, guessChallenge } from "./catalog";
+import { choiceFor, choiceImage, categoryFor, guessChallenge, isGuessGame } from "./catalog";
 import {
   createContext,
   useContext,
@@ -270,7 +271,7 @@ export default function RemoteApp() {
   // The online setup sits under the hero, so arriving there brings it into view.
   useEffect(() => {
     if (route === "#online") document.getElementById("online-setup")?.scrollIntoView();
-    else if (route === "#categories" || route === "#offline" || route === "#solo") window.scrollTo(0, 0);
+    else if (["#categories", "#offline", "#solo", "#guess", "#guess-offline"].includes(route)) window.scrollTo(0, 0);
   }, [route]);
   const playWith = (play: PlayMode, ids: string[]) => {
     if (play === "online") setCategoryIds(ids);
@@ -306,13 +307,13 @@ export default function RemoteApp() {
       setCreating(false);
     }
   };
-  const create = async () => {
+  const create = async (ids: string[] = categoryIds) => {
     try {
       setCreating(true);
       const data = await api<{ code: string; keys: Record<string, string> }>(
         base,
         "/rooms",
-        { method: "POST", body: JSON.stringify({ names, mode, categoryIds, asked: askedQuestions() }) },
+        { method: "POST", body: JSON.stringify({ names, mode, categoryIds: ids, asked: askedQuestions() }) },
       );
 
       location.hash = `room=${data.code}&key=${data.keys.host}`;
@@ -348,7 +349,20 @@ export default function RemoteApp() {
       ) : route === "#solo" ? (
         <SoloChallenge base={base} />
       ) : route === "#offline" ? (
-        <OfflineApp />
+        <OfflineApp key="quiz" />
+      ) : route === "#guess-offline" ? (
+        <OfflineApp key="guess" guessOnly />
+      ) : route === "#guess" ? (
+        <GuessGame
+          names={names}
+          onNames={setNames}
+          mode={mode}
+          onMode={setMode}
+          disabled={!serviceReady}
+          creating={creating}
+          error={error}
+          onCreate={() => void create([guessChallenge.id])}
+        />
       ) : route === "#admin" ? (
         <QuestionDashboard base={base} />
       ) : invitedCode ? (
@@ -400,6 +414,7 @@ export default function RemoteApp() {
               <div className="hero-actions">
                 <a className="hero-action" href="#online">العب أونلاين</a>
                 <a className="offline-action" href="#offline">العب أوفلاين</a>
+                <a className="solo-action" href="#guess">تحدي التخمين</a>
                 <a className="solo-action" href="#solo">تحدي فردي (٣ دقائق)</a>
               </div>
               <div className="hero-ecosystem">
@@ -598,6 +613,7 @@ function Room({
   const chosen = categoryDraft ?? r.categoryIds;
   const guessCell = s?.cells.find((c) => c.id === s.activeId)?.category === guessChallenge.name;
   const teamNames = { red: r.names[0], blue: r.names[1] };
+  const guessRoom = isGuessGame(r.categoryIds);
   const categoriesDirty =
     JSON.stringify(chosen) !== JSON.stringify(r.categoryIds);
   return (
@@ -630,7 +646,7 @@ function Room({
           <RoomCode code={code} />
         </details>
       )}
-      {!s && host && (
+      {!s && host && !guessRoom && (
         <>
           <section className="panel">
             <h2>إعدادات المباراة</h2>
@@ -664,8 +680,8 @@ function Room({
       )}
       {!s && !host && (
         <section className="panel">
-          <h2>فئات المباراة · ٣٦ سؤالًا</h2>
-          <p>
+          <h2>{guessRoom ? "تحدي التخمين · ٦ جولات" : "فئات المباراة · ٣٦ سؤالًا"}</h2>
+          <p hidden={guessRoom}>
             مدة الدور: {(r.turnSeconds ?? 20).toLocaleString("ar-SA")} ثانية
           </p>
           <div className="selected-categories">
@@ -741,7 +757,7 @@ function Room({
                 disabled={
                   !connected ||
                   categoriesDirty ||
-                  chosen.length !== 6 ||
+                  (!guessRoom && chosen.length !== 6) ||
                   (r.mode === "phones" && (!r.presence.red || !r.presence.blue))
                 }
                 onClick={() => command({ type: "START" })}
@@ -775,7 +791,7 @@ function Room({
           </div>
           <div className="toolbar">
             <span>
-              {s.cells.filter((c) => c.status === "exhausted").length} / ٣٦
+              {s.cells.filter((c) => c.status === "exhausted").length} / {s.cells.length.toLocaleString("ar-SA")}
             </span>
             <b>
               {s.phase === "BOARD"

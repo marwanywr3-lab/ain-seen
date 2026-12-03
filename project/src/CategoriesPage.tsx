@@ -8,7 +8,7 @@ export function CategoriesPage({ onPlay }: { onPlay: (mode: PlayMode, ids: strin
   const [ids, setIds] = useState<string[]>([]);
   const [choosing, setChoosing] = useState(false);
   const ready = ids.length === 6;
-  // The solo challenge asks bank questions only, so it takes neither lists nor the guessing challenge.
+  // The solo challenge asks the questions of real categories only, so it takes no lists.
   const soloReady = ready && ids.every((id) => categories.some((c) => c.id === id));
   return (
     <main className="categories-page">
@@ -28,7 +28,7 @@ export function CategoriesPage({ onPlay }: { onPlay: (mode: PlayMode, ids: strin
             <button type="button" className="primary" onClick={() => onPlay("online", ids)}>أونلاين</button>
             <button type="button" className="primary" onClick={() => onPlay("offline", ids)}>أوفلاين</button>
             <button type="button" className="primary" disabled={!soloReady} onClick={() => onPlay("solo", ids)}>تحدي فردي</button>
-            {!soloReady && <p>التحدي الفردي يقبل الفئات العادية فقط، بدون لستات أو تحدي التخمين.</p>}
+            {!soloReady && <p>التحدي الفردي يقبل الفئات العادية فقط، بدون لستات.</p>}
           </div>
         )}
       </CategoryPicker>
