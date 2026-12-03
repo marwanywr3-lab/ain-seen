@@ -387,7 +387,7 @@ export default function RemoteApp() {
               </div>
               <div className="hero-ecosystem">
                 <a className="eco-card eco-class" href="https://ain-class.marwanbarbood.com">
-                  <img src={new URL("./class-logo-light.svg", import.meta.url).href} alt="عين class" />
+                  <span className="eco-brand" role="img" aria-label="بلبل class"><img src="./redesign/brand/bulbul-head.png" alt="" /><strong>class</strong></span>
                 </a>
               </div>
             </div>
