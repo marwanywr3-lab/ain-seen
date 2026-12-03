@@ -12,6 +12,8 @@ import {
   parseQuestions,
   transition,
   type GameState,
+  type JokerCard,
+  defaultHelpers,
   type Question,
 } from "../src/engine";
 import {
@@ -50,6 +52,7 @@ interface Member {
 }
 interface Saved {
   turnSeconds?: number;
+  helpers?: Record<"red" | "blue", JokerCard[]>;
   schemaVersion: 3;
   categoryIds: string[];
   hostTeam?: "red" | "blue" | null;
@@ -214,7 +217,8 @@ export default {
           mode: b.mode as Mode,
           names: b.names as [string, string],
           questions,
-          asked: asked.filter((id) => pooled.has(id)),
+          // Ids from 900000 up are the words and items that are not bank questions.
+          asked: asked.filter((id) => pooled.has(id) || id >= 900000),
           game: null,
           revision: 0,
           paused: false,
@@ -324,6 +328,7 @@ export class GameRoom extends DurableObject<Env> {
     const s = this.saved!;
     return {
       turnSeconds: s.turnSeconds ?? 20,
+      helpers: s.helpers ?? { red: [...defaultHelpers], blue: [...defaultHelpers] },
       participants: (s.members ?? []).map((m) => ({
         id: m.id,
         name: m.name,
@@ -511,6 +516,13 @@ export class GameRoom extends DurableObject<Env> {
     if (action.type === "SET_TURN_SECONDS") {
       if (s.game) return json({ error: "حدد مدة الدور قبل بدء المباراة" }, 409);
       s.turnSeconds = action.seconds;
+    } else if (action.type === "SET_HELPERS") {
+      if (s.game) return json({ error: "اختيار المساعدات قبل المباراة فقط" }, 409);
+      s.helpers = {
+        red: [...(s.helpers?.red ?? defaultHelpers)],
+        blue: [...(s.helpers?.blue ?? defaultHelpers)],
+        [action.team]: action.cards,
+      };
     } else if (action.type === "SET_CATEGORIES") {
       if (s.game)
         return json({ error: "اختيار الفئات متاح قبل المباراة فقط" }, 409);
@@ -562,6 +574,7 @@ export class GameRoom extends DurableObject<Env> {
         s.categoryIds,
         s.turnSeconds ?? 20,
         s.asked ?? [],
+        s.helpers ?? { red: defaultHelpers, blue: defaultHelpers },
       );
     } else if (action.type === "PAUSE") {
       if (s.game && s.game.phase !== "BOARD" && s.game.phase !== "RESOLUTION")
