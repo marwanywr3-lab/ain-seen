@@ -14,6 +14,8 @@ import {
   type GameState,
   type JokerCard,
   defaultHelpers,
+  fitHelpers,
+  helpersFor,
   DEFAULT_MIME_SECONDS,
   DEFAULT_TURN_SECONDS,
   type Question,
@@ -58,6 +60,7 @@ interface Saved {
   mimeSeconds?: number;
   hostless?: boolean;
   allowNegative?: boolean;
+  choices?: boolean;
   schemaVersion: 3;
   categoryIds: string[];
   hostTeam?: "red" | "blue" | null;
@@ -337,6 +340,7 @@ export class GameRoom extends DurableObject<Env> {
       turnSeconds: s.turnSeconds ?? DEFAULT_TURN_SECONDS,
       hostless: Boolean(s.hostless),
       allowNegative: Boolean(s.allowNegative),
+      choices: Boolean(s.choices),
       helpers: s.helpers ?? { red: [...defaultHelpers], blue: [...defaultHelpers] },
       mimeSeconds: s.mimeSeconds ?? DEFAULT_MIME_SECONDS,
       participants: (s.members ?? []).map((m) => ({
@@ -534,6 +538,12 @@ export class GameRoom extends DurableObject<Env> {
     } else if (action.type === "SET_ALLOW_NEGATIVE") {
       if (s.game) return json({ error: "حدد الخيار قبل بدء المباراة" }, 409);
       s.allowNegative = action.allow;
+    } else if (action.type === "SET_CHOICES") {
+      if (s.game) return json({ error: "حدد الخيار قبل بدء المباراة" }, 409);
+      s.choices = action.allow;
+      // Without choices their two helpers go, and each team gets default ones in their place.
+      if (s.helpers)
+        s.helpers = { red: fitHelpers(s.helpers.red, s.choices), blue: fitHelpers(s.helpers.blue, s.choices) };
     } else if (action.type === "KICK") {
       const members = s.members ?? [];
       const member = members.find((m) => m.id === action.memberId);
@@ -551,6 +561,8 @@ export class GameRoom extends DurableObject<Env> {
       s.mimeSeconds = action.seconds;
     } else if (action.type === "SET_HELPERS") {
       if (s.game) return json({ error: "اختيار المساعدات قبل المباراة فقط" }, 409);
+      if (action.cards.some((card) => !helpersFor(s.choices).includes(card)))
+        return json({ error: "هذي الوسيلة تحتاج تفعيل الخيارات" }, 409);
       s.helpers = {
         red: [...(s.helpers?.red ?? defaultHelpers)],
         blue: [...(s.helpers?.blue ?? defaultHelpers)],
@@ -611,6 +623,7 @@ export class GameRoom extends DurableObject<Env> {
         s.helpers ?? { red: defaultHelpers, blue: defaultHelpers },
         s.mimeSeconds ?? DEFAULT_MIME_SECONDS,
         s.allowNegative ?? false,
+        s.choices ?? false,
       );
     } else if (action.type === "PAUSE") {
       if (s.game && s.game.phase !== "BOARD" && s.game.phase !== "RESOLUTION")
