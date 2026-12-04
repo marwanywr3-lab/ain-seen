@@ -347,7 +347,7 @@ export default function RemoteApp() {
           <a href="#how-to-play">طريقة اللعب</a>
           <a href="#about">عن اللعبة</a>
           <a className="suggest-nav-link" href="#suggest">اقترح سؤالًا</a>
-          <span className="pill">مسابقة • تشاور • خطف</span>
+          <span className="pill">مسابقة • تشاور • تحدّي</span>
         </nav>
       </header>
       {route === "#my-games" ? (
