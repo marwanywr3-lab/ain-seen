@@ -26,13 +26,13 @@ export const searchKey = (text: string): string =>
 export const nameMatches = (name: string, query: string): boolean => searchKey(name).includes(searchKey(query));
 
 const gulfShared = ["c84", "c89"];
-export const countries: readonly { id: string; name: string; categories: string[] }[] = [
-  { id: "sa", name: "السعودية", categories: ["c75", "c82", "c83", "c76", "c21", "c36", "c35", "c70", "c04", "c05", "c06", "c08", "c10", "c57", "c58", "c59"] },
-  { id: "kw", name: "الكويت", categories: ["c09", ...gulfShared] },
-  { id: "om", name: "عُمان", categories: ["c29", ...gulfShared] },
-  { id: "ae", name: "الإمارات", categories: ["c74", ...gulfShared] },
-  { id: "bh", name: "البحرين", categories: ["c73", ...gulfShared] },
-  { id: "qa", name: "قطر", categories: ["c31", ...gulfShared] },
-  { id: "other", name: "دولة أخرى", categories: [] },
+export const countries: readonly { id: string; flag: string; name: string; categories: string[] }[] = [
+  { id: "sa", flag: "🇸🇦", name: "السعودية",categories: ["c75", "c82", "c83", "c76", "c21", "c36", "c35", "c70", "c04", "c05", "c06", "c08", "c10", "c57", "c58", "c59"] },
+  { id: "kw", flag: "🇰🇼", name: "الكويت", categories: ["c09", ...gulfShared] },
+  { id: "om", flag: "🇴🇲", name: "عُمان", categories: ["c29", ...gulfShared] },
+  { id: "ae", flag: "🇦🇪", name: "الإمارات", categories: ["c74", ...gulfShared] },
+  { id: "bh", flag: "🇧🇭", name: "البحرين", categories: ["c73", ...gulfShared] },
+  { id: "qa", flag: "🇶🇦", name: "قطر", categories: ["c31", ...gulfShared] },
+  { id: "other", flag: "🌍", name: "دولة أخرى", categories: [] },
 ];
 export const countryFor = (id: unknown) => countries.find((c) => c.id === id);

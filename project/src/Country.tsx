@@ -27,7 +27,7 @@ export function CountryPrompt() {
         <div className="country-options">
           {countries.map((c) => (
             <button type="button" key={c.id} onClick={() => choose(c.id)}>
-              {c.name}
+              {c.flag} {c.name}
             </button>
           ))}
         </div>

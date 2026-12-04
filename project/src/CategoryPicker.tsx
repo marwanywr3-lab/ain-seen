@@ -108,7 +108,7 @@ export function CategoryPicker({
           دولتك
           <select value={mine.country?.id ?? ""} onChange={(e) => mine.choose(e.target.value)}>
             <option value="" disabled>اختر دولتك</option>
-            {countries.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            {countries.map((c) => <option key={c.id} value={c.id}>{c.flag} {c.name}</option>)}
           </select>
         </label>
       )}
