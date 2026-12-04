@@ -6,7 +6,7 @@ import { clearHandedCategories, handedCategories } from "./picked";
 import { categoryFor, mimeChallenge } from "./catalog";
 import { MimeEyes, MimeSeconds, MimeStage } from "./MimeRound";
 import { createGame, DEFAULT_MIME_SECONDS, DEFAULT_TURN_SECONDS, defaultHelpers,parseQuestions, validHelpers, answeredByChoice, fitHelpers, type GameAction, type JokerCard, type TeamId, other } from "./engine";
-import { AwardControls, ChoiceAnswers, ChoicesOption, FloorOption, HelperNotices, HelperPicker, HelperTrays, OpenArt, RevealControls } from "./MatchExtras";
+import { AwardControls, ChoiceAnswers, ChoicesOption, FloorOption, HelperNotices, HelperPicker, HelperTrays, OpenArt, RevealControls, BackButton } from "./MatchExtras";
 import { validChoiceCount } from "./catalog";
 import { askedQuestions, noteAsked } from "./asked";
 import { useAinSeenEngine } from "./useAinSeenEngine";
@@ -301,6 +301,9 @@ export function OfflineApp() {
               ) : (
                 <>
                   {s.suddenDeath && <p className="pill">سؤال الفاصل</p>}
+                  {s.phase === "MAIN" && !s.suddenDeath && !s.current?.guess && !s.current?.mime && !s.currentAttempts?.length && (
+                    <BackButton onBack={() => send({ type: "SKIP_QUESTION" })} />
+                  )}
                   <div className="question-title-row"><h2 className={s.current?.open?.kind === "dots" ? "dotless" : s.current?.open?.kind === "plot" ? "story" : ""}>{s.current?.question}</h2></div>
                   <OpenArt open={s.current?.open} revealed={s.phase === "ANSWER" || s.phase === "RESOLUTION"} />
                   {s.phase === "MAIN" && s.current?.mime && (
@@ -318,7 +321,6 @@ export function OfflineApp() {
                   )}
                   <HelperNotices game={s} calling={calling} callSeconds={callSeconds} />
                   {tapping && (
-                    <>
                       <ChoiceAnswers
                         key={`${s.round}-${s.phase}-${s.current?.id}-${s.hidden?.length ?? 0}`}
                         game={s}
@@ -327,24 +329,12 @@ export function OfflineApp() {
                         onSteal={(team) => send({ type: "BUZZ_STEAL", team })}
                         onSudden={(team) => send({ type: "BUZZ_SUDDEN", team })}
                       />
-                      <RevealControls
-                        canReveal={false}
-                        canSkip={s.phase === "MAIN" && !s.suddenDeath && !s.currentAttempts?.length}
-                        onReveal={() => {}}
-                        onSkip={() => send({ type: "SKIP_QUESTION" })}
-                      />
-                    </>
                   )}
                   {s.phase === "MAIN" && !tapping && !s.current?.guess && !s.current?.mime && (
                     <>
                       {s.deadline === null && s.result && <p role="status">{s.result}</p>}
                       {!s.suddenDeath && !s.coffin && <p>الدور على {s.teams[s.turn].name}: جاوبوا بصوت عالي.</p>}
-                      <RevealControls
-                        canReveal
-                        canSkip={!s.suddenDeath}
-                        onReveal={() => send({ type: "REVEAL_ANSWER" })}
-                        onSkip={() => send({ type: "SKIP_QUESTION" })}
-                      />
+                      <RevealControls onReveal={() => send({ type: "REVEAL_ANSWER" })} />
                     </>
                   )}
                   {s.phase === "ANSWER" && (

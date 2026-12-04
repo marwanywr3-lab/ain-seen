@@ -30,7 +30,7 @@ import {
 import { api, useServiceUrl, useRoom } from "./client";
 import type { Mode, Role, RoomCommand, RoomView } from "./protocol";
 import { cardHelp, cardNames, DEFAULT_MIME_SECONDS, DEFAULT_TURN_SECONDS, mainSeconds, defaultHelpers,helperCards, HELPERS_PER_TEAM, answeredByChoice, choiceCards, fitHelpers, other, type JokerCard, type TeamId } from "./engine";
-import { AwardControls, ChoiceAnswers, ChoicesOption, FloorOption, HelperNotices, HelperPicker, HelperTrays, OpenArt, RevealControls } from "./MatchExtras";
+import { AwardControls, ChoiceAnswers, ChoicesOption, FloorOption, HelperNotices, HelperPicker, HelperTrays, OpenArt, RevealControls, BackButton } from "./MatchExtras";
 import { Admin } from "./admin";
 import { create as createQR } from "qrcode";
 import { roomJoinUrl, readJoinCode } from "./room-links";
@@ -1074,6 +1074,10 @@ function Room({
               ) : (
                 <>
                   {s.suddenDeath && <p className="pill">سؤال الفاصل</p>}
+                  {/* One struck choice with no second try left means a choice was already tapped. */}
+                  {runs && s.phase === "MAIN" && !s.suddenDeath && !guessCell && !mimeCell && !(tapping && s.hidden?.length === 1) && (
+                    <BackButton disabled={!connected || r.paused} onBack={() => command({ type: "SKIP_QUESTION" })} />
+                  )}
                   <div className="question-title-row"><h2 className={openQuestion?.kind === "dots" ? "dotless" : openQuestion?.kind === "plot" ? "story" : ""}>{s.current?.question}</h2></div>
                   <OpenArt open={openQuestion} revealed={s.phase === "ANSWER" || s.phase === "RESOLUTION"} />
                   {mimeCell && s.phase === "MAIN" && (
@@ -1144,7 +1148,6 @@ function Room({
                   )}
                   <HelperNotices game={s} calling={calling} callSeconds={callSeconds} />
                   {tapping && (
-                    <>
                       <ChoiceAnswers
                         key={`${s.round}-${s.phase}-${s.current?.id}-${s.hidden?.length ?? 0}`}
                         game={s}
@@ -1154,27 +1157,14 @@ function Room({
                         onSteal={(team) => command({ type: "BUZZ_STEAL", team })}
                         onSudden={(team) => command({ type: "BUZZ_SUDDEN", team })}
                       />
-                      {/* One struck choice with no second try left means a choice was already tapped. */}
-                      <RevealControls
-                        disabled={!connected || r.paused}
-                        canReveal={false}
-                        canSkip={runs && s.phase === "MAIN" && !s.suddenDeath && s.hidden?.length !== 1}
-                        onReveal={() => {}}
-                        onSkip={() => command({ type: "SKIP_QUESTION" })}
-                      />
-                    </>
                   )}
                   {s.phase === "MAIN" && !tapping && !guessCell && !mimeCell && (
                     <>
                       {s.deadline === null && s.result && <p role="status">{s.result}</p>}
                       <p>جاوبوا بصوت عالي.</p>
-                      <RevealControls
-                        disabled={!connected || r.paused}
-                        canReveal={runs}
-                        canSkip={runs && !s.suddenDeath}
-                        onReveal={() => command({ type: "REVEAL_ANSWER" })}
-                        onSkip={() => command({ type: "SKIP_QUESTION" })}
-                      />
+                      {runs && (
+                        <RevealControls disabled={!connected || r.paused} onReveal={() => command({ type: "REVEAL_ANSWER" })} />
+                      )}
                     </>
                   )}
                   {s.phase === "ANSWER" && (

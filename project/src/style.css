@@ -1648,6 +1648,9 @@ body:has(.new-categories) .resume-match { top:12px; bottom:auto; }
   body:has(.category-confirm) .resume-match { bottom:140px; }
 }
 /* Answering out loud */
+.back-row { display: flex; justify-content: flex-start; margin: 0 0 12px; }
+.back-row button.back-question { background: #2f80ed; color: #fff; border: 1px solid #2f80ed; border-radius: 12px; padding: 10px 28px; font-weight: 800; min-height: 44px; }
+.back-row button.back-question:disabled { opacity: .55; }
 .reveal-controls, .award-controls { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin:14px 0; }
 .award-controls h3 { flex-basis:100%; text-align:center; margin:0; }
 .award-controls button { min-width:140px; }
