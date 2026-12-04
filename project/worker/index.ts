@@ -15,6 +15,7 @@ import {
   type JokerCard,
   defaultHelpers,
   DEFAULT_MIME_SECONDS,
+  DEFAULT_TURN_SECONDS,
   type Question,
 } from "../src/engine";
 import {
@@ -55,6 +56,8 @@ interface Saved {
   turnSeconds?: number;
   helpers?: Record<"red" | "blue", JokerCard[]>;
   mimeSeconds?: number;
+  hostless?: boolean;
+  allowNegative?: boolean;
   schemaVersion: 3;
   categoryIds: string[];
   hostTeam?: "red" | "blue" | null;
@@ -219,6 +222,8 @@ export default {
           mode: b.mode as Mode,
           names: b.names as [string, string],
           questions,
+          // No host: the creator captains the red team and the first phone to join takes the blue one.
+          ...(b.hostless === true && b.mode === "phones" ? { hostless: true, hostTeam: "red" as const } : {}),
           // Ids from 900000 up are the words and items that are not bank questions.
           asked: asked.filter((id) => pooled.has(id) || id >= 900000),
           game: null,
@@ -329,7 +334,9 @@ export class GameRoom extends DurableObject<Env> {
   private view(role: Role): RoomView {
     const s = this.saved!;
     return {
-      turnSeconds: s.turnSeconds ?? 20,
+      turnSeconds: s.turnSeconds ?? DEFAULT_TURN_SECONDS,
+      hostless: Boolean(s.hostless),
+      allowNegative: Boolean(s.allowNegative),
       helpers: s.helpers ?? { red: [...defaultHelpers], blue: [...defaultHelpers] },
       mimeSeconds: s.mimeSeconds ?? DEFAULT_MIME_SECONDS,
       participants: (s.members ?? []).map((m) => ({
@@ -458,7 +465,8 @@ export class GameRoom extends DurableObject<Env> {
           return json({ error: "اكتب اسمًا من حرف إلى ٣٢ حرفًا" }, 400);
         const members = (this.saved.members ??= []);
         if (members.length >= 40) return json({ error: "الغرفة ممتلئة" }, 409);
-        if (this.saved.game)
+        // Without a host, a free captain seat can be filled again mid-match.
+        if (this.saved.game && !(this.saved.hostless && !members.some((x) => x.role === "blue")))
           return json({ error: "بدأت المباراة؛ يمكنك فتح شاشة العرض" }, 409);
         const m: Member = {
           id: crypto.randomUUID(),
@@ -466,6 +474,10 @@ export class GameRoom extends DurableObject<Env> {
           key: token(),
           role: "viewer",
         };
+        if (this.saved.hostless && !members.some((x) => x.role === "blue")) {
+          m.role = "blue";
+          this.saved.keys.blue = m.key;
+        }
         members.push(m);
         this.saved.revision++;
         this.recordEvent("JOIN_ROOM");
@@ -499,7 +511,7 @@ export class GameRoom extends DurableObject<Env> {
     const s = this.saved!;
     if (
       !validCommand(msg.action) ||
-      !allowed(role, s.mode, msg.action, s.hostTeam)
+      !allowed(role, s.mode, msg.action, s.hostTeam, s.hostless)
     )
       return json({ error: "الإجراء غير مسموح" }, 403);
     if (
@@ -519,6 +531,21 @@ export class GameRoom extends DurableObject<Env> {
     if (action.type === "SET_TURN_SECONDS") {
       if (s.game) return json({ error: "حدد مدة الدور قبل بدء المباراة" }, 409);
       s.turnSeconds = action.seconds;
+    } else if (action.type === "SET_ALLOW_NEGATIVE") {
+      if (s.game) return json({ error: "حدد الخيار قبل بدء المباراة" }, 409);
+      s.allowNegative = action.allow;
+    } else if (action.type === "KICK") {
+      const members = s.members ?? [];
+      const member = members.find((m) => m.id === action.memberId);
+      if (!member) return json({ error: "المشارك غير موجود" }, 404);
+      s.members = members.filter((m) => m !== member);
+      // The seat's key stops working, so a removed captain cannot come back with it.
+      if (member.role !== "viewer") s.keys[member.role] = token();
+      for (const ws of this.ctx.getWebSockets())
+        if ((ws.deserializeAttachment() as { memberId?: string } | null)?.memberId === member.id) {
+          ws.serializeAttachment({ joined: Date.now() });
+          ws.close(1000, "removed");
+        }
     } else if (action.type === "SET_MIME_SECONDS") {
       if (s.game) return json({ error: "حدد المؤقت قبل بدء المباراة" }, 409);
       s.mimeSeconds = action.seconds;
@@ -536,6 +563,7 @@ export class GameRoom extends DurableObject<Env> {
       createGame(s.questions, s.names, 1, categoryIds);
       s.categoryIds = categoryIds;
     } else if (action.type === "SET_HOST_TEAM") {
+      if (s.hostless) return json({ error: "هذه الجلسة بدون مقدم" }, 409);
       if (s.game)
         return json({ error: "حدد مشاركة المقدم قبل بداية المباراة" }, 409);
       s.hostTeam = action.team;
@@ -578,10 +606,11 @@ export class GameRoom extends DurableObject<Env> {
         s.names,
         crypto.getRandomValues(new Uint32Array(1))[0]!,
         s.categoryIds,
-        s.turnSeconds ?? 20,
+        s.turnSeconds ?? DEFAULT_TURN_SECONDS,
         s.asked ?? [],
         s.helpers ?? { red: defaultHelpers, blue: defaultHelpers },
         s.mimeSeconds ?? DEFAULT_MIME_SECONDS,
+        s.allowNegative ?? false,
       );
     } else if (action.type === "PAUSE") {
       if (s.game && s.game.phase !== "BOARD" && s.game.phase !== "RESOLUTION")
