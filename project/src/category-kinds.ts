@@ -1,0 +1,38 @@
+/** Categories about one particular country, region, title, game, club or brand. The rest are primary. */
+export const subcategoryIds: ReadonlySet<string> = new Set([
+  // Countries and regions
+  "c04", "c05", "c06", "c08", "c10", "c09", "c29", "c31", "c73", "c74", "c75", "c77", "c78", "c79", "c80", "c81",
+  // One country's things
+  "c21", "c35", "c36", "c70", "c71", "c76", "c82", "c83", "c84",
+  // Films, series, anime and channels
+  "c42", "c47", "c48", "c49", "c50", "c51", "c52", "c53", "c54", "c55", "c60", "c63", "c64", "c65", "c66",
+  // Games, clubs, tournaments and brands
+  "c39", "c40", "c41", "c44", "c45", "c46", "c57", "c58", "c59", "c61", "c62", "c93",
+]);
+export type CategoryKind = "all" | "primary" | "sub";
+export const ofKind = (id: string, kind: CategoryKind): boolean =>
+  kind === "all" || subcategoryIds.has(id) === (kind === "sub");
+
+/** Arabic spelling variants and letter case do not matter when searching by name. */
+export const searchKey = (text: string): string =>
+  text
+    .toLowerCase()
+    .replace(/[ً-ْـ]/g, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ة/g, "ه")
+    .replace(/ى/g, "ي")
+    .replace(/\s+/g, " ")
+    .trim();
+export const nameMatches = (name: string, query: string): boolean => searchKey(name).includes(searchKey(query));
+
+const gulfShared = ["c84", "c89"];
+export const countries: readonly { id: string; name: string; categories: string[] }[] = [
+  { id: "sa", name: "السعودية", categories: ["c75", "c82", "c83", "c76", "c21", "c36", "c35", "c70", "c04", "c05", "c06", "c08", "c10", "c57", "c58", "c59"] },
+  { id: "kw", name: "الكويت", categories: ["c09", ...gulfShared] },
+  { id: "om", name: "عُمان", categories: ["c29", ...gulfShared] },
+  { id: "ae", name: "الإمارات", categories: ["c74", ...gulfShared] },
+  { id: "bh", name: "البحرين", categories: ["c73", ...gulfShared] },
+  { id: "qa", name: "قطر", categories: ["c31", ...gulfShared] },
+  { id: "other", name: "دولة أخرى", categories: [] },
+];
+export const countryFor = (id: unknown) => countries.find((c) => c.id === id);

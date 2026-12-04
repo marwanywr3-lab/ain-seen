@@ -13,11 +13,12 @@ import { MimeEyes, MimeSeconds, MimeStage, MimeTypePick } from "./MimeRound";
 import { handCategories, type PlayMode } from "./picked";
 import { CategoryPicker } from "./CategoryPicker";
 import { NewCategories } from "./NewCategories";
+import { CountryPrompt } from "./Country";
 import { ResumeMatch, noteRoom } from "./ResumeMatch";
 import { SoloChallenge } from "./SoloChallenge";
 import { QuestionDashboard } from "./QuestionDashboard";
 import { QuestionSuggestion } from "./QuestionSuggestion";
-import { choiceFor, choiceImage, categoryFor, guessChallenge, mimeChallenge, isGuessGame, isMimeGame } from "./catalog";
+import { choiceFor, choiceImage, guessChallenge, mimeChallenge, isGuessGame, isMimeGame, validChoiceCount } from "./catalog";
 import {
   createContext,
   useContext,
@@ -28,8 +29,8 @@ import {
 } from "react";
 import { api, useServiceUrl, useRoom } from "./client";
 import type { Mode, Role, RoomCommand, RoomView } from "./protocol";
-import { cardHelp, cardNames, DEFAULT_MIME_SECONDS, mainSeconds, defaultHelpers,helperCards, HELPERS_PER_TEAM, other, type JokerCard, type TeamId } from "./engine";
-import { HelperNotices, HelperPicker, HelperTrays, OpenArt, OpenJudge } from "./MatchExtras";
+import { cardHelp, cardNames, DEFAULT_MIME_SECONDS, DEFAULT_TURN_SECONDS, mainSeconds, defaultHelpers,helperCards, HELPERS_PER_TEAM, other, type JokerCard, type TeamId } from "./engine";
+import { AwardControls, FloorOption, HelperNotices, HelperPicker, HelperTrays, OpenArt, RevealControls } from "./MatchExtras";
 import { Admin } from "./admin";
 import { create as createQR } from "qrcode";
 import { roomJoinUrl, readJoinCode } from "./room-links";
@@ -215,9 +216,9 @@ function LobbyMembers({
                   : "مشارك"}
             </small>
           </div>
-          {host && room.mode === "phones" && (
+          {host && (
             <div>
-              {(["red", "blue"] as const).map((team) => (
+              {room.mode === "phones" && !room.hostless && (["red", "blue"] as const).map((team) => (
                 <button
                   key={team}
                   className={team}
@@ -229,6 +230,15 @@ function LobbyMembers({
                   {team === "red" ? "قائد الأحمر" : "قائد الأزرق"}
                 </button>
               ))}
+              <button
+                className="kick"
+                aria-label={`إخراج ${p.name}`}
+                onClick={() => {
+                  if (confirm(`إخراج ${p.name} من الغرفة؟`)) send({ type: "KICK", memberId: p.id });
+                }}
+              >
+                إخراج
+              </button>
             </div>
           )}
         </div>
@@ -256,6 +266,7 @@ export default function RemoteApp() {
   ]);
   const [categoryIds, setCategoryIds] = useState<string[]>([]);
   const [mode, setMode] = useState<Mode>("phones");
+  const [hostless, setHostless] = useState(false);
   const [join, setJoin] = useState(() => readJoinCode(location.hash));
   const [joinName, setJoinName] = useState("");
   const [error, setError] = useState("");
@@ -306,13 +317,13 @@ export default function RemoteApp() {
       setCreating(false);
     }
   };
-  const create = async (ids: string[] = categoryIds) => {
+  const create = async (ids: string[] = categoryIds, noHost = hostless) => {
     try {
       setCreating(true);
       const data = await api<{ code: string; keys: Record<string, string> }>(
         base,
         "/rooms",
-        { method: "POST", body: JSON.stringify({ names, mode, categoryIds: ids, asked: askedQuestions() }) },
+        { method: "POST", body: JSON.stringify({ names, mode: noHost ? "phones" : mode, hostless: noHost, categoryIds: ids, asked: askedQuestions() }) },
       );
 
       location.hash = `room=${data.code}&key=${data.keys.host}`;
@@ -363,7 +374,7 @@ export default function RemoteApp() {
           disabled={!serviceReady}
           creating={creating}
           error={error}
-          onCreate={() => void create([route === "#mime" ? mimeChallenge.id : guessChallenge.id])}
+          onCreate={() => void create([route === "#mime" ? mimeChallenge.id : guessChallenge.id], false)}
         />
       ) : route === "#admin" ? (
         <QuestionDashboard base={base} />
@@ -462,17 +473,22 @@ export default function RemoteApp() {
             <label>
               طريقة اللعب
               <select
-                value={mode}
-                onChange={(e) => setMode(e.target.value as Mode)}
+                value={hostless ? "duo" : mode}
+                onChange={(e) => {
+                  setHostless(e.target.value === "duo");
+                  if (e.target.value !== "duo") setMode(e.target.value as Mode);
+                }}
               >
+                <option value="duo">جوال لكل فريق · بدون مقدم</option>
                 <option value="phones">جوال لكل قائد + مقدم</option>
                 <option value="single">شاشة واحدة مع مقدم</option>
               </select>
             </label>
-            <p>اختر ٦ فئات من القائمة أدناه ثم أنشئ الجلسة.</p>
+            {hostless && <p>أنت قائد الفريق الأحمر، وأول جوال يدخل بالرمز يصير قائد الأزرق.</p>}
+            <p>اختر من ٦ إلى ١٦ فئة من القائمة أدناه ثم أنشئ الجلسة.</p>
             <button
               className="primary"
-              disabled={creating || !serviceReady || categoryIds.length !== 6}
+              disabled={creating || !serviceReady || !validChoiceCount(categoryIds.length)}
               onClick={() => void create()}
             >
               {creating ? "نجهز الغرفة…" : "أنشئ جلسة ←"}
@@ -533,7 +549,7 @@ export default function RemoteApp() {
           >
             <button
               className="primary"
-              disabled={creating || !serviceReady || categoryIds.length !== 6}
+              disabled={creating || !serviceReady || !validChoiceCount(categoryIds.length)}
               onClick={() => void create()}
             >
               {creating ? "نجهز الغرفة…" : "أنشئ الجلسة بالفئات المختارة ←"}
@@ -549,12 +565,13 @@ export default function RemoteApp() {
               ))}
             </ul>
           </section>
-          <section className="how-to-play panel" id="how-to-play"><h2>طريقة اللعب</h2><p>اختاروا ٦ فئات، وجهّزوا فريقين ومقدمًا، وتنافسوا على ٣٦ سؤالًا بقيم ٢٠٠ و٤٠٠ و٦٠٠. استخدموا وسائل المساعدة واحذروا الخطف!</p><a href="#offline">العب على شاشة واحدة دون إنترنت</a></section>
+          <section className="how-to-play panel" id="how-to-play"><h2>طريقة اللعب</h2><p>اختاروا من ٦ إلى ١٦ فئة، لكل فئة ستة أسئلة بقيم ٢٠٠ و٤٠٠ و٦٠٠. جاوبوا بصوت عالي، وبعد كشف الإجابة يتحدد الفريق اللي ياخذ النقاط أو بدون نقاط. تقدرون تلعبون بمقدم أو بجوالين بدون مقدم.</p><a href="#offline">العب على شاشة واحدة دون إنترنت</a></section>
           <section className="about-game panel" id="about"><h2>عن لعبة بلبل 🎮</h2><p><b>بلبل</b> لعبة مسابقات وتحديات جماعية، تجمع بين المتعة والحماس والمنافسة في أجواء مليئة بالتحدي والضحك!</p><p>اختبر معلوماتك، وتحدَّ أصدقاءك وعائلتك في مجموعة متنوعة من الفئات والأسئلة، واجمع النقاط لتثبت أن فريقك هو الأفضل!</p><p>صُممت بلبل لتكون تجربة ترفيهية سهلة وممتعة، تناسب الجلسات العائلية وجمعات الأصدقاء.</p><h3>👨‍💻 عن المطور</h3><p>تم تطوير وتصميم لعبة <b>بلبل</b> بواسطة <b>مروان باربود (Marwan Barbood)</b>.</p><p>الهدف من اللعبة هو تقديم تجربة عربية ممتعة تجمع الأصدقاء والعائلة بروح المنافسة والتحدي.</p><h3>🚀 جاهز للتحدي؟</h3><p>اجمع فريقك، واختر فئاتك المفضلة، وابدأ المنافسة الآن!</p><p><b>جرّب بلبل اليوم، واكتشف من هو صاحب المعلومات الأقوى بينكم! 🏆</b></p><p><b>تطوير وتصميم: مروان باربود</b><br /><i>صُنعت بشغف، لتُلعب بمتعة. ❤️</i></p></section>
         </main>
       )}
       <footer>بلبل · القرار للقائد، والمتعة للجميع. · <a href="./privacy.html">سياسة الخصوصية</a></footer>
       <ResumeMatch route={route} />
+      <CountryPrompt />
       {intro && !reducedMotion && (
         <Animation kind="intro" onEnd={() => setIntro(false)} />
       )}
@@ -578,7 +595,6 @@ function Room({
     send,
     remaining,
   } = useRoom(base, code, sessionKey);
-  const [selected, setSelected] = useState<number | null>(null);
   const [animation, setAnimation] = useState<string | null>(null);
   const [previous, setPrevious] = useState<{
     phase: string;
@@ -595,7 +611,6 @@ function Room({
   const host = r?.role === "host";
   useEffect(() => {
     if (!s) return;
-    setSelected(null);
     if (reducedMotion) {
       setAnimation(null);
       setPrevious({ phase: s.phase, round: s.round });
@@ -604,7 +619,6 @@ function Room({
     setAnimation(null);
     setPrevious({ phase: s.phase, round: s.round });
   }, [s?.phase, s?.round, reducedMotion]);
-  useEffect(() => setSelected(null), [s?.current?.id]);
   useEffect(() => {
     if (s?.current) (s.current.wordIds ?? [s.current.id]).forEach(noteAsked);
   }, [s?.current?.id, s?.current?.wordIds]);
@@ -626,6 +640,10 @@ function Room({
     if (connected) void send(a);
   };
   const visibleHost = host && !hideHost;
+  const captain = r.role === "red" || r.role === "blue";
+  // Without a host, either captain runs the match: reveal, award, skip and next.
+  const runs = r.hostless ? host || captain : visibleHost;
+  const mayAsk = visibleHost || (r.mode === "phones" && (captain || Boolean(r.hostless && host)));
   const chosen = categoryDraft ?? r.categoryIds;
   // A team that has fewer than three picked stays a local draft until it is full again.
   const roomHelpers = { ...(r.helpers ?? { red: [...defaultHelpers], blue: [...defaultHelpers] }), ...helperDraft };
@@ -650,7 +668,9 @@ function Room({
           {connected ? "متصل" : "إعادة اتصال"} · غرفة {code}
         </span>
         <b>
-          {host
+          {host && r.hostless
+            ? `قائد ${r.names[0]} · صاحب الغرفة`
+            : host
             ? "المقدم"
             : r.role === "viewer"
               ? "مشاهدة فقط"
@@ -678,14 +698,18 @@ function Room({
           <section className="panel">
             <h2>إعدادات المباراة</h2>
             <TurnDuration
-              value={r.turnSeconds ?? 20}
+              value={r.turnSeconds ?? DEFAULT_TURN_SECONDS}
               disabled={!connected}
               onChange={(seconds) => {
-                if (seconds !== (r.turnSeconds ?? 20))
+                if (seconds !== (r.turnSeconds ?? DEFAULT_TURN_SECONDS))
                   command({ type: "SET_TURN_SECONDS", seconds });
               }}
             />
-            <p>مدة الخطف والفاصل تبقى كما هي.</p>
+            <FloorOption
+              allowNegative={Boolean(r.allowNegative)}
+              disabled={!connected}
+              onChange={(allow) => command({ type: "SET_ALLOW_NEGATIVE", allow })}
+            />
           </section>
           <CategoryPicker
             value={chosen}
@@ -694,7 +718,7 @@ function Room({
           />
           <div className="toolbar">
             <button
-              disabled={!connected || chosen.length !== 6 || !categoriesDirty}
+              disabled={!connected || !validChoiceCount(chosen.length) || !categoriesDirty}
               onClick={() => {
                 command({ type: "SET_CATEGORIES", categoryIds: chosen });
               }}
@@ -707,9 +731,9 @@ function Room({
       )}
       {!s && !host && (
         <section className="panel">
-          <h2>{guessRoom ? roomName : "فئات المباراة · ٣٦ سؤالًا"}</h2>
+          <h2>{guessRoom ? roomName : `فئات المباراة · ${(r.categoryIds.length * 6).toLocaleString("ar-SA")} سؤالًا`}</h2>
           {!guessRoom && <p>
-            مدة الدور: {(r.turnSeconds ?? 20).toLocaleString("ar-SA")} ثانية
+            مدة الدور: {(r.turnSeconds ?? DEFAULT_TURN_SECONDS).toLocaleString("ar-SA")} ثانية
           </p>}
           <div className="selected-categories">
             {r.categoryIds.map((id) => {
@@ -747,7 +771,7 @@ function Room({
           />
         </section>
       )}
-      {!s && host && (
+      {!s && host && !r.hostless && (
         <section className="panel host-player">
           <h2>مشاركة المقدم</h2>
           <label htmlFor="host-team">هل تشارك كلاعب؟</label>
@@ -772,7 +796,7 @@ function Room({
           </p>
         </section>
       )}
-      {r.hostTeam && (
+      {r.hostTeam && !r.hostless && (
         <p className={`pill ${r.hostTeam}`}>
           المقدم مشارك وقائد {r.names[r.hostTeam === "red" ? 0 : 1]}
         </p>
@@ -799,22 +823,25 @@ function Room({
           {host && (
             <>
               <p>
-                المقدم حاضر دائمًا. في وضع الجوالات يلزم اتصال القائدين قبل
-                البداية.
+                {r.hostless
+                  ? "تبدأ المباراة أول ما يدخل جوال الفريق الثاني بالرمز."
+                  : "المقدم حاضر دائمًا. في وضع الجوالات يلزم اتصال القائدين قبل البداية."}
               </p>
-              <button
-                className="primary"
-                disabled={
-                  !connected ||
-                  categoriesDirty ||
-                  Object.keys(helperDraft).length > 0 ||
-                  (!guessRoom && chosen.length !== 6) ||
-                  (r.mode === "phones" && (!r.presence.red || !r.presence.blue))
-                }
-                onClick={() => command({ type: "START" })}
-              >
-                ابدأ المباراة
-              </button>
+              <div className="start-bar">
+                <button
+                  className="primary"
+                  disabled={
+                    !connected ||
+                    categoriesDirty ||
+                    Object.keys(helperDraft).length > 0 ||
+                    (!guessRoom && !validChoiceCount(chosen.length)) ||
+                    (r.mode === "phones" && (!r.presence.red || !r.presence.blue))
+                  }
+                  onClick={() => command({ type: "START" })}
+                >
+                  ابدأ المباراة
+                </button>
+              </div>
             </>
           )}
         </section>
@@ -1020,9 +1047,9 @@ function Room({
                         ? "عين التحدي مستهلكة"
                         : "فعّل عين التحدي × ٢"}
                   </button>
-                  {visibleHost && (
+                  {mayAsk && (
                     <>
-                      <p>انتظر قرار القائد ثم اكشف السؤال.</p>
+                      <p>قرروا الوسائل قبل ما تكشفون السؤال.</p>
                       <button
                         className="primary"
                         disabled={!connected || r.paused}
@@ -1035,8 +1062,9 @@ function Room({
                 </div>
               ) : (
                 <>
+                  {s.suddenDeath && <p className="pill">سؤال الفاصل</p>}
                   <div className="question-title-row"><h2 className={openQuestion?.kind === "dots" ? "dotless" : openQuestion?.kind === "plot" ? "story" : ""}>{s.current?.question}</h2></div>
-                  <OpenArt open={openQuestion} revealed={s.phase === "RESOLUTION"} />
+                  <OpenArt open={openQuestion} revealed={s.phase === "ANSWER" || s.phase === "RESOLUTION"} />
                   {mimeCell && s.phase === "MAIN" && (
                     <>
                       {s.current?.mimeWord && r.mode === "phones" && (
@@ -1070,16 +1098,12 @@ function Room({
                       <div className="track">
                         <i
                           style={{
-                            width: `${Math.min(100, (answerLeft / (s.phase === "MAIN" ? (guessCell ? s.guessSeconds || 20 : mainSeconds(s, s.current)) * 1000 :s.phase === "SUDDEN_ANSWER" ? 5000 : 7000)) * 100)}%`,
+                            width: `${Math.min(100, (answerLeft / ((guessCell ? s.guessSeconds || 20 : mainSeconds(s, s.current)) * 1000)) * 100)}%`,
                           }}
                         />
                       </div>
                       <small>
-                        {s.phase === "STEAL_BUZZ"
-                          ? "انتظار بزر الخطف"
-                          : s.answerTeam
-                            ? `إجابة ${s.teams[s.answerTeam].name}`
-                            : ""}
+                        {s.answerTeam ? `دور ${s.teams[s.answerTeam].name}` : ""}
                       </small>
                     </div>
                   )}
@@ -1108,99 +1132,33 @@ function Room({
                     </>
                   )}
                   <HelperNotices game={s} calling={calling} callSeconds={callSeconds} />
-                  {openQuestion && ["MAIN", "STEAL_ANSWER"].includes(s.phase) && s.answerTeam && (
-                    visibleHost ? (
-                      <OpenJudge
-                        name={s.teams[s.answerTeam].name}
+                  {s.phase === "MAIN" && !guessCell && !mimeCell && (
+                    <>
+                      {s.deadline === null && s.result && <p role="status">{s.result}</p>}
+                      <p>جاوبوا بصوت عالي.</p>
+                      <RevealControls
                         disabled={!connected || r.paused}
-                        onJudge={(correct) => command({ type: "JUDGE", correct })}
+                        canReveal={runs}
+                        canSkip={runs && !s.suddenDeath}
+                        onReveal={() => command({ type: "REVEAL_ANSWER" })}
+                        onSkip={() => command({ type: "SKIP_QUESTION" })}
                       />
-                    ) : (
-                      <p>قولوا الجواب بصوت عالي، والمقدم يحدد.</p>
-                    )
+                    </>
                   )}
-                  <div className="options">
-                    {s.current?.options.map((option, index) => (
-                      <button
-                        key={index}
-                        style={{
-                          visibility: s.hidden.includes(index)
-                            ? "hidden"
-                            : "visible",
-                        }}
-                        className={`${selected === index ? "selected" : ""} ${["RESOLUTION", "FINISHED"].includes(s.phase) && option === s.current?.answer ? "correct" : ""} ${["RESOLUTION", "FINISHED"].includes(s.phase) && selected === index && option !== s.current?.answer ? "incorrect" : ""}`}
-                        disabled={
-                          !s.answerTeam ||
-                          !can(s.answerTeam) ||
-                          !["MAIN", "STEAL_ANSWER", "SUDDEN_ANSWER"].includes(
-                            s.phase,
-                          ) ||
-                          s.hidden.includes(index)
-                        }
-                        onClick={() => setSelected(index)}
-                      >
-                        <span>{["أ", "ب", "ج", "د"][index]}</span>
-                        {option}
-                      </button>
-                    ))}
-                  </div>
-                  {s.answerTeam &&
-                    !openQuestion &&
-                    can(s.answerTeam) &&
-                    ["MAIN", "STEAL_ANSWER", "SUDDEN_ANSWER"].includes(
-                      s.phase,
-                    ) && (
-                      <button
-                        className="primary answer-submit"
-                        disabled={selected === null}
-                        onClick={() => {
-                          if (selected !== null)
-                            command({
-                              type: "SUBMIT_ANSWER",
-                              team: s.answerTeam!,
-                              index: selected,
-                            });
-                        }}
-                      >
-                        اعتماد الإجابة
-                      </button>
-                    )}
-                  {visibleHost &&
-                    s.current?.hint &&
-                    s.phase !== "RESOLUTION" && (
-                      <details>
-                        <summary>تلميح للمقدم</summary>
-                        {s.current.hint}
-                      </details>
-                    )}
-                  {s.phase === "STEAL_BUZZ" && (
-                    <div className="steal">
-                      <h2>فرصة الخطف!</h2>
-                      <button
-                        className={`buzzer ${other(s.turn)}`}
-                        disabled={!can(other(s.turn))}
-                        onClick={() =>
-                          command({ type: "BUZZ_STEAL", team: other(s.turn) })
-                        }
-                      >
-                        بزر {s.teams[other(s.turn)].name}
-                      </button>
-                    </div>
-                  )}
-                  {s.phase === "SUDDEN_BUZZ" && (
-                    <div className="steal">
-                      <h2>مخمخ وفاصل</h2>
-                      {(["red", "blue"] as const).map((team) => (
-                        <button
-                          key={team}
-                          className={`buzzer ${team}`}
-                          disabled={!can(team)}
-                          onClick={() => command({ type: "BUZZ_SUDDEN", team })}
-                        >
-                          {s.teams[team].name}
-                        </button>
-                      ))}
-                    </div>
+                  {s.phase === "ANSWER" && (
+                    <>
+                      <p className="shown-answer"><b>الإجابة:</b> {s.current?.answer}</p>
+                      {runs ? (
+                        <AwardControls
+                          names={teamNames}
+                          only={s.coffin ? other(s.turn) : null}
+                          disabled={!connected || r.paused}
+                          onAward={(winner) => command({ type: "AWARD", winner })}
+                        />
+                      ) : (
+                        <p>المقدم يحدد من ياخذ النقاط…</p>
+                      )}
+                    </>
                   )}
                   {s.phase === "RESOLUTION" && (
                     <div className="resolution">
@@ -1211,9 +1169,8 @@ function Room({
                       ) : (
                         <b>{s.current?.mime ? "الكلمة" : "الإجابة"}: {s.current?.answer}</b>
                       )}
-                      <p>{s.current?.hint}</p>
                       {visibleHost && <ScoreCorrection key={s.current?.id} teams={s.teams} onCorrect={(team, score) => command({ type: "CORRECT_SCORE", team, score })} />}
-                      {visibleHost && (
+                      {runs && (
                         <button
                           className="primary"
                           disabled={!connected || r.paused}
@@ -1224,14 +1181,14 @@ function Room({
                       )}
                     </div>
                   )}
-                  {s.phase === "MAIN" && !guessCell && !mimeCell && (
+                  {s.phase === "MAIN" && !s.suddenDeath && !guessCell && !mimeCell && (
                     <HelperTrays game={s} calling={calling} can={can} onUse={(team, card) => command({ type: "USE_JOKER", team, card })} />
                   )}
                   {visibleHost &&
                     !guessCell &&
                     !mimeCell &&
                     s.current?.answer &&
-                    s.phase !== "RESOLUTION" && (
+                    s.phase === "MAIN" && (
                       <details>
                         <summary>للمقدم فقط: الإجابة الصحيحة</summary>
                         {s.current.answer}
@@ -1243,6 +1200,10 @@ function Room({
           )}
           {visibleHost && (
             <>
+              <details className="audit">
+                <summary>المشاركون</summary>
+                <LobbyMembers room={r} host={connected} send={command} />
+              </details>
               <details className="audit">
                 <summary>سجل النقاط</summary>
                 {s.audit.map((a, i) => (

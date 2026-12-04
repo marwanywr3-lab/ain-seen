@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { categories, type Category } from "./catalog";
 import { upcomingCategories } from "./upcoming";
+import { nameMatches, ofKind, type CategoryKind } from "./category-kinds";
 
 // The order here is the order players see. A category missing from every group appears under «أخرى».
 const layout = [
@@ -52,16 +53,25 @@ function storedGrouped(): boolean {
   }
 }
 
+/** Whether a card passes the search box and the primary / subcategory filter. */
+export type CardFilter = (id: string, name: string) => boolean;
+
 /** The category cards, either under their groups or as one list, as the player prefers. */
-export function CategorySections({ selected, gridClass, wrapperClass, renderCard, renderSoon }: {
+export function CategorySections({ selected, gridClass, wrapperClass, renderCard, renderSoon, before, first }: {
   selected: string[];
   gridClass: string;
   wrapperClass?: string;
   renderCard: (category: Category) => ReactNode;
   renderSoon: (category: Upcoming) => ReactNode;
+  /** Sections shown above the categories, filtered the same way. */
+  before?: (shows: CardFilter) => ReactNode;
+  /** Categories repeated at the top under their own heading. */
+  first?: { name: string; icon: string; ids: readonly string[] };
 }) {
   const [grouped, setGrouped] = useState(storedGrouped);
   const [active, setActive] = useState("all");
+  const [query, setQuery] = useState("");
+  const [kind, setKind] = useState<CategoryKind>("all");
   const show = (next: boolean) => {
     setGrouped(next);
     try {
@@ -70,17 +80,50 @@ export function CategorySections({ selected, gridClass, wrapperClass, renderCard
       /* Optional storage. */
     }
   };
+  const searching = query.trim() !== "";
+  const shows: CardFilter = (id, name) => ofKind(id, kind) && (!searching || nameMatches(name, query));
+  const pass = <T extends { id: string; name: string }>(items: T[]) => items.filter((c) => shows(c.id, c.name));
+  const visible = categoryGroups
+    // A search looks everywhere, whichever classification is open.
+    .filter((group) => searching || active === "all" || group.id === active)
+    .map((group) => ({ ...group, items: pass(group.items), soon: pass(group.soon) }))
+    .filter((group) => group.items.length + group.soon.length > 0);
+  const flat = pass([...categories]);
+  const flatSoon = pass([...upcomingCategories]);
+  const mine = first ? pass(first.ids.flatMap((id) => categories.filter((c) => c.id === id))) : [];
   return (
     <>
+      <div className="category-filters">
+        <input
+          type="search"
+          className="category-search"
+          value={query}
+          placeholder="🔍 ابحث عن فئة بالاسم"
+          aria-label="ابحث عن فئة بالاسم"
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <div className="view-switch" role="group" aria-label="نوع الفئات">
+          {([["all", "الكل"], ["primary", "أساسية"], ["sub", "فرعية"]] as const).map(([id, label]) => (
+            <button type="button" key={id} aria-pressed={kind === id} onClick={() => setKind(id)}>{label}</button>
+          ))}
+        </div>
+      </div>
+      {first && mine.length > 0 && !searching && (
+        <div className="category-group country-group">
+          <h3 className="group-heading"><span aria-hidden="true">{first.icon}</span>{first.name}</h3>
+          <div className={gridClass}>{mine.map(renderCard)}</div>
+        </div>
+      )}
+      {before?.(shows)}
       <div className="view-switch" role="group" aria-label="طريقة عرض الفئات">
         <button type="button" aria-pressed={grouped} onClick={() => show(true)}>بالتصنيفات</button>
         <button type="button" aria-pressed={!grouped} onClick={() => show(false)}>بدون تصنيف</button>
       </div>
-      {grouped && <GroupTabs active={active} onChange={setActive} selected={selected} />}
+      {grouped && !searching && <GroupTabs active={active} onChange={setActive} selected={selected} />}
       <div className={wrapperClass}>
         {grouped ? (
           <>
-            {categoryGroups.filter((group) => active === "all" || group.id === active).map((group) => (
+            {visible.map((group) => (
               <div className="category-group" key={group.id}>
                 <GroupHeading group={group} selected={selected} />
                 <div className={gridClass}>
@@ -92,10 +135,11 @@ export function CategorySections({ selected, gridClass, wrapperClass, renderCard
           </>
         ) : (
           <div className={`${gridClass} flat-categories`}>
-            {categories.map(renderCard)}
-            {upcomingCategories.map(renderSoon)}
+            {flat.map(renderCard)}
+            {flatSoon.map(renderSoon)}
           </div>
         )}
+        {(grouped ? visible.length : flat.length + flatSoon.length) === 0 && <p role="status">ما فيه فئة بهذا الاسم.</p>}
       </div>
     </>
   );

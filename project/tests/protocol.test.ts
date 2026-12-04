@@ -28,19 +28,15 @@ test("only host can configure valid turn durations", () => {
     assert.equal(validCommand({ type: "SET_TURN_SECONDS", seconds }), false);
 });
 test("captains cannot act for rivals or control host transitions", () => {
-  assert.equal(
-    allowed("red", "phones", { type: "SUBMIT_ANSWER", team: "blue", index: 0 }),
-    false,
-  );
-  assert.equal(allowed("red", "phones", { type: "REVEAL_QUESTION" }), false);
-  assert.equal(
-    allowed("host", "phones", { type: "SUBMIT_ANSWER", team: "red", index: 0 }),
-    false,
-  );
-  assert.equal(
-    allowed("host", "single", { type: "BUZZ_SUDDEN", team: "blue" }),
-    true,
-  );
+  assert.equal(allowed("red", "phones", { type: "TRIGGER_DOUBLE_DOWN", team: "blue" }), false);
+  // Either captain or the host may bring the question up; the rest stays with the host.
+  for (const role of ["red", "blue", "host"] as const)
+    assert.equal(allowed(role, "phones", { type: "REVEAL_QUESTION" }), true);
+  for (const type of ["REVEAL_ANSWER", "SKIP_QUESTION", "RESOLVE_ROUND"] as const) {
+    assert.equal(allowed("red", "phones", { type }), false);
+    assert.equal(allowed("host", "phones", { type }), true);
+  }
+  assert.equal(allowed("blue", "phones", { type: "AWARD", winner: "blue" }), false);
   assert.equal(allowed("viewer", "single", { type: "START" }), false);
 });
 test("projection never leaks bank, fallback, seed or unrevealed answers", () => {
@@ -60,46 +56,42 @@ test("projection never leaks bank, fallback, seed or unrevealed answers", () => 
   p = project(s, "red")!;
   assert.equal("answer" in p.current!, false);
   assert.equal("hint" in p.current!, false);
+  assert.deepEqual(p.current!.options, []);
+  p = project(transition(s, { type: "REVEAL_ANSWER" }, 1), "red")!;
+  assert.equal(p.current!.answer, s.current!.answer);
+  assert.equal("hint" in p.current!, false);
+});
+test("without a host either captain runs the match, but only the owner removes people", () => {
+  for (const type of ["REVEAL_ANSWER", "SKIP_QUESTION", "RESOLVE_ROUND"] as const)
+    assert.equal(allowed("blue", "phones", { type }, "red", true), true);
+  assert.equal(allowed("blue", "phones", { type: "AWARD", winner: null }, "red", true), true);
+  const kick = { type: "KICK", memberId: "x" } as const;
+  assert.equal(validCommand(kick), true);
+  assert.equal(allowed("host", "phones", kick, "red", true), true);
+  for (const role of ["red", "blue", "viewer"] as const)
+    assert.equal(allowed(role, "phones", kick, "red", true), false);
+  assert.equal(validCommand({ type: "KICK" }), false);
 });
 test("round history is only revealed after the game ends", () => {
   let s=createGame(q,["a","b"],1);
   s=transition(s,{type:"SELECT_CELL",team:s.turn,cellId:s.cells[0]!.id},0);
   s=transition(s,{type:"REVEAL_QUESTION"},0);
-  s=transition(s,{type:"SUBMIT_ANSWER",team:s.turn,index:s.current!.options.indexOf(s.current!.answer)},10);
+  s=transition(s,{type:"REVEAL_ANSWER"},5);
+  s=transition(s,{type:"AWARD",winner:s.turn},10);
   s=transition(s,{type:"RESOLVE_ROUND"},11);
   assert.equal("history" in project(s,"viewer")!, false);
   s=transition(s,{type:"END_MATCH"},12);
   assert.equal(project(s,"viewer")!.history?.length, 1);
 });
-test("wire validation rejects timer injection and invalid team/index/card", () => {
+test("wire validation rejects timer injection and invalid team/winner/card", () => {
   assert.equal(validCommand({ type: "EXPIRE_TIMER", timerId: 1 }), false);
-  assert.equal(
-    validCommand({ type: "SUBMIT_ANSWER", team: "host", index: 0 }),
-    false,
-  );
-  assert.equal(
-    validCommand({ type: "SUBMIT_ANSWER", team: "red", index: 9 }),
-    false,
-  );
-  assert.equal(
-    validCommand({ type: "USE_JOKER", team: "red", card: "FAKE" }),
-    false,
-  );
+  assert.equal(validCommand({ type: "SUBMIT_ANSWER", team: "red", index: 0 }), false);
+  assert.equal(validCommand({ type: "AWARD", winner: "host" }), false);
+  assert.equal(validCommand({ type: "USE_JOKER", team: "red", card: "FAKE" }), false);
 });
 test("host player controls own team only and never sees unrevealed answers", () => {
-  assert.equal(
-    allowed("host", "phones", { type: "BUZZ_STEAL", team: "red" }, "red"),
-    true,
-  );
-  assert.equal(
-    allowed(
-      "host",
-      "phones",
-      { type: "SUBMIT_ANSWER", team: "blue", index: 0 },
-      "red",
-    ),
-    false,
-  );
+  assert.equal(allowed("host", "phones", { type: "TRIGGER_DOUBLE_DOWN", team: "red" }, "red"), true);
+  assert.equal(allowed("host", "phones", { type: "TRIGGER_DOUBLE_DOWN", team: "blue" }, "red"), false);
   assert.equal(
     allowed("host", "phones", { type: "REVEAL_QUESTION" }, "red"),
     true,

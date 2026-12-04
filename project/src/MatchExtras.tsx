@@ -80,20 +80,16 @@ function HelperRow({
 
 /** Whether a helper can be pressed now; the engine applies the same rules. */
 export function helperReady(
-  s: Pick<GameState, "phase" | "turn" | "hidden" | "twoAnswers" | "double" | "teams"> & {
-    current: { open?: Question["open"] } | null;
-  },
+  s: Pick<GameState, "phase" | "turn" | "double" | "deadline" | "coffin" | "suddenDeath" | "teams">,
   team: TeamId,
   card: JokerCard,
   calling: boolean,
 ): boolean {
-  if (!s.teams[team].inventory.includes(card)) return false;
+  if (s.suddenDeath || !s.teams[team].inventory.includes(card)) return false;
   if (card === "FREEZE" ? team === s.turn : team !== s.turn) return false;
   if (card === "STEAL_POINTS") return s.phase === "PREPARE";
-  if (card === "REST") return s.phase === "PREPARE" || s.phase === "MAIN";
-  if (s.phase !== "MAIN") return false;
-  if (card === "FIFTY_FIFTY") return !s.current?.open && !s.hidden.length && !s.twoAnswers;
-  if (card === "TWO_ANSWERS") return !s.current?.open && !s.hidden.length;
+  if (card === "REST" && s.phase === "PREPARE") return true;
+  if (s.phase !== "MAIN" || s.deadline === null || s.coffin) return false;
   if (card === "COFFIN") return !s.double;
   if (card === "FREEZE") return !calling;
   return true;
@@ -139,7 +135,7 @@ export function HelperNotices({
   calling,
   callSeconds,
 }: {
-  game: Pick<GameState, "phase" | "turn" | "twoAnswers" | "stealPoints" | "coffin" | "hush" | "teams">;
+  game: Pick<GameState, "phase" | "turn" | "stealPoints" | "coffin" | "hush" | "teams">;
   calling: boolean;
   callSeconds: number;
 }) {
@@ -155,9 +151,6 @@ export function HelperNotices({
       )}
       {game.coffin && (
         <p role="status">⚰️ التابوت: السؤال على {name(other(game.turn))}. إذا غلطوا تنقص منهم نقاط السؤال.</p>
-      )}
-      {game.phase === "MAIN" && game.twoAnswers && (
-        <p role="status">عصفورين بحجر: محاولتين على هذا السؤال.</p>
       )}
       {calling && (
         <p role="status" className="friend-call">
@@ -192,21 +185,73 @@ export function OpenArt({ open, revealed }: { open: Question["open"]; revealed: 
   return null;
 }
 
-/** The host decides whether the spoken answer was right. */
-export function OpenJudge({
-  name,
+/** While the question is up: show its answer to everyone, or skip it. */
+export function RevealControls({
   disabled = false,
-  onJudge,
+  canReveal,
+  canSkip,
+  onReveal,
+  onSkip,
 }: {
-  name: string;
   disabled?: boolean;
-  onJudge: (correct: boolean) => void;
+  canReveal: boolean;
+  canSkip: boolean;
+  onReveal: () => void;
+  onSkip: () => void;
+}) {
+  if (!canReveal && !canSkip) return null;
+  return (
+    <div className="reveal-controls">
+      {canReveal && (
+        <button className="primary" disabled={disabled} onClick={onReveal}>👀 أظهر الإجابة</button>
+      )}
+      {canSkip && <button disabled={disabled} onClick={onSkip}>⏭️ تخطي السؤال</button>}
+    </div>
+  );
+}
+
+/** The answer is on screen: say which team got it, or give no points. */
+export function AwardControls({
+  names,
+  only,
+  disabled = false,
+  onAward,
+}: {
+  names: Record<TeamId, string>;
+  /** After «التابوت» only this team can take the points. */
+  only?: TeamId | null;
+  disabled?: boolean;
+  onAward: (winner: TeamId | null) => void;
 }) {
   return (
-    <div className="toolbar open-judge">
-      <b>جواب {name}:</b>
-      <button className="primary" disabled={disabled} onClick={() => onJudge(true)}>✅ صح</button>
-      <button disabled={disabled} onClick={() => onJudge(false)}>❌ خطأ</button>
+    <div className="award-controls" role="group" aria-label="من جاوب صح؟">
+      <h3>من جاوب صح؟</h3>
+      {(["red", "blue"] as const)
+        .filter((team) => !only || team === only)
+        .map((team) => (
+          <button key={team} className={`award ${team}`} disabled={disabled} onClick={() => onAward(team)}>
+            {names[team]}
+          </button>
+        ))}
+      <button className="award none" disabled={disabled} onClick={() => onAward(null)}>بدون نقاط</button>
     </div>
+  );
+}
+
+/** On by default: scores stop at zero. */
+export function FloorOption({
+  allowNegative,
+  disabled = false,
+  onChange,
+}: {
+  allowNegative: boolean;
+  disabled?: boolean;
+  onChange: (allowNegative: boolean) => void;
+}) {
+  return (
+    <label className="floor-option">
+      <input type="checkbox" checked={!allowNegative} disabled={disabled} onChange={(e) => onChange(!e.target.checked)} />
+      <span>النقاط ما تنزل تحت الصفر</span>
+    </label>
   );
 }
