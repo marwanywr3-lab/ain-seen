@@ -1,8 +1,10 @@
+import { useState } from "react";
 import {
+  answeredByChoice,
+  helpersFor,
   cardHelp,
   cardNames,
   defaultHelpers,
-  helperCards,
   HELPERS_PER_TEAM,
   other,
   type GameState,
@@ -16,8 +18,10 @@ export function HelperPicker({
   names,
   value,
   disabled = false,
+  choices = false,
   onChange,
 }: {
+  choices?: boolean;
   names: Record<TeamId, string>;
   value: Record<TeamId, readonly JokerCard[]>;
   disabled?: boolean;
@@ -33,6 +37,7 @@ export function HelperPicker({
           name={names[team]}
           value={value[team] ?? defaultHelpers}
           disabled={disabled}
+          cards={helpersFor(choices)}
           onChange={(cards) => onChange(team, cards)}
         />
       ))}
@@ -45,8 +50,10 @@ function HelperRow({
   name,
   value,
   disabled,
+  cards,
   onChange,
 }: {
+  cards: readonly JokerCard[];
   team: TeamId;
   name: string;
   value: readonly JokerCard[];
@@ -58,7 +65,7 @@ function HelperRow({
       <legend>
         {name} · {value.length.toLocaleString("ar-SA")} / {HELPERS_PER_TEAM.toLocaleString("ar-SA")}
       </legend>
-      {helperCards.map((card) => {
+      {cards.map((card) => {
         const checked = value.includes(card);
         return (
           <button
@@ -80,7 +87,9 @@ function HelperRow({
 
 /** Whether a helper can be pressed now; the engine applies the same rules. */
 export function helperReady(
-  s: Pick<GameState, "phase" | "turn" | "double" | "deadline" | "coffin" | "suddenDeath" | "teams">,
+  s: Pick<GameState, "phase" | "turn" | "double" | "deadline" | "coffin" | "suddenDeath" | "teams" | "choices" | "hidden" | "twoAnswers"> & {
+    current: { options?: string[] } | null;
+  },
   team: TeamId,
   card: JokerCard,
   calling: boolean,
@@ -90,6 +99,8 @@ export function helperReady(
   if (card === "STEAL_POINTS") return s.phase === "PREPARE";
   if (card === "REST" && s.phase === "PREPARE") return true;
   if (s.phase !== "MAIN" || s.deadline === null || s.coffin) return false;
+  if (card === "FIFTY_FIFTY") return answeredByChoice(s, s.current) && !s.hidden?.length && !s.twoAnswers;
+  if (card === "TWO_ANSWERS") return answeredByChoice(s, s.current) && !s.hidden?.length;
   if (card === "COFFIN") return !s.double;
   if (card === "FREEZE") return !calling;
   return true;
@@ -135,7 +146,7 @@ export function HelperNotices({
   calling,
   callSeconds,
 }: {
-  game: Pick<GameState, "phase" | "turn" | "stealPoints" | "coffin" | "hush" | "teams">;
+  game: Pick<GameState, "phase" | "turn" | "stealPoints" | "coffin" | "hush" | "teams" | "twoAnswers">;
   calling: boolean;
   callSeconds: number;
 }) {
@@ -151,6 +162,9 @@ export function HelperNotices({
       )}
       {game.coffin && (
         <p role="status">⚰️ التابوت: السؤال على {name(other(game.turn))}. إذا غلطوا تنقص منهم نقاط السؤال.</p>
+      )}
+      {game.phase === "MAIN" && game.twoAnswers && (
+        <p role="status">عصفورين بحجر: محاولتين على هذا السؤال.</p>
       )}
       {calling && (
         <p role="status" className="friend-call">
@@ -253,5 +267,99 @@ export function FloorOption({
       <input type="checkbox" checked={!allowNegative} disabled={disabled} onChange={(e) => onChange(!e.target.checked)} />
       <span>النقاط ما تنزل تحت الصفر</span>
     </label>
+  );
+}
+
+/** Off by default: four choices to tap, scored by the game, with stealing. */
+export function ChoicesOption({
+  choices,
+  disabled = false,
+  onChange,
+}: {
+  choices: boolean;
+  disabled?: boolean;
+  onChange: (choices: boolean) => void;
+}) {
+  return (
+    <label className="floor-option">
+      <input type="checkbox" checked={choices} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <span>خيارات للإجابة (مع الخطف و«عصفورين بحجر»)</span>
+    </label>
+  );
+}
+
+/** The four choices of a question, with the steal and tie-break buzzers. */
+export function ChoiceAnswers({
+  game,
+  confirm = false,
+  can,
+  onSubmit,
+  onSteal,
+  onSudden,
+}: {
+  game: Pick<GameState, "phase" | "turn" | "teams" | "answerTeam" | "hidden"> & {
+    current: { options: string[]; answer?: string } | null;
+  };
+  /** Pick first, then press to send: for phones, where a stray tap is easy. */
+  confirm?: boolean;
+  can: (team: TeamId) => boolean;
+  onSubmit: (team: TeamId, index: number) => void;
+  onSteal: (team: TeamId) => void;
+  onSudden: (team: TeamId) => void;
+}) {
+  const [selected, setSelected] = useState<number | null>(null);
+  const team = game.answerTeam;
+  const answering = ["MAIN", "STEAL_ANSWER", "SUDDEN_ANSWER"].includes(game.phase) && team !== null;
+  const done = game.phase === "RESOLUTION";
+  return (
+    <>
+      {answering && <p>إجابة {game.teams[team!].name}: اختاروا واحد من الخيارات.</p>}
+      <div className="options">
+        {game.current?.options.map((option, index) => {
+          const struck = Boolean(game.hidden?.includes(index));
+          return (
+            <button
+              type="button"
+              key={index}
+              style={{ visibility: struck ? "hidden" : "visible" }}
+              className={`${selected === index && !done ? "selected" : ""} ${done && option === game.current?.answer ? "correct" : ""}`}
+              disabled={!answering || !can(team!) || struck}
+              onClick={() => (confirm ? setSelected(index) : onSubmit(team!, index))}
+            >
+              <span>{["أ", "ب", "ج", "د"][index]}</span>
+              {option}
+            </button>
+          );
+        })}
+      </div>
+      {confirm && answering && can(team!) && (
+        <button
+          type="button"
+          className="primary answer-submit"
+          disabled={selected === null || Boolean(game.hidden?.includes(selected))}
+          onClick={() => selected !== null && onSubmit(team!, selected)}
+        >
+          اعتماد الإجابة
+        </button>
+      )}
+      {game.phase === "STEAL_BUZZ" && (
+        <div className="steal">
+          <h2>فرصة الخطف!</h2>
+          <button type="button" className={`buzzer ${other(game.turn)}`} disabled={!can(other(game.turn))} onClick={() => onSteal(other(game.turn))}>
+            بزر {game.teams[other(game.turn)].name}
+          </button>
+        </div>
+      )}
+      {game.phase === "SUDDEN_BUZZ" && (
+        <div className="steal">
+          <h2>مخمخ وفاصل</h2>
+          {(["red", "blue"] as const).map((t) => (
+            <button type="button" key={t} className={`buzzer ${t}`} disabled={!can(t)} onClick={() => onSudden(t)}>
+              {game.teams[t].name}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
   );
 }

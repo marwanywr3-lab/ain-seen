@@ -47,6 +47,8 @@ export interface RoomView {
   /** Two phones and no host: each is a team captain. */
   hostless?: boolean;
   allowNegative?: boolean;
+  /** The optional four choices. */
+  choices?: boolean;
   paused: boolean;
   serverTime: number;
   presence: Record<Role, number>;
@@ -56,6 +58,7 @@ export type RoomCommand =
   | { type: "SET_HELPERS"; team: TeamId; cards: JokerCard[] }
   | { type: "SET_MIME_SECONDS"; seconds: number }
   | { type: "SET_ALLOW_NEGATIVE"; allow: boolean }
+  | { type: "SET_CHOICES"; allow: boolean }
   | { type: "KICK"; memberId: string }
   | { type: "START" }
   | { type: "SET_CATEGORIES"; categoryIds: string[] }
@@ -84,6 +87,7 @@ export function allowed(
       "SET_HELPERS",
       "SET_MIME_SECONDS",
       "SET_ALLOW_NEGATIVE",
+      "SET_CHOICES",
       "KICK",
       "JUDGE",
       "SET_CATEGORIES",
@@ -127,9 +131,9 @@ export function project(
   // The actor of a mime turn reads the word before the time starts.
   const acting = Boolean(current?.mime) && seat === game.turn;
   if (current && (game.phase !== "PREPARE" || acting || (role === "host" && !hostTeam))) {
-    const { answer, hint, guess, wordIds, options: _choices, ...rest } = current;
-    // Questions are answered out loud, so the choices never leave the server.
-    const safe = { ...rest, options: [] as string[] };
+    const { answer, hint, guess, wordIds, options, ...rest } = current;
+    // The choices leave the server only when the match is played with them.
+    const safe = { ...rest, options: game.choices ? options : ([] as string[]) };
     question = reveal
       ? { ...safe, answer, ...(guess || safe.mime ? { guess, wordIds } : {}) }
       : safe;
@@ -167,6 +171,7 @@ export function validCommand(v: unknown): v is RoomCommand {
       } catch {
         return false;
       }
+    case "SET_CHOICES":
     case "SET_ALLOW_NEGATIVE":
       return typeof a.allow === "boolean";
     case "KICK":
@@ -205,7 +210,11 @@ export function validCommand(v: unknown): v is RoomCommand {
     case "SELECT_CELL":
       return team && typeof a.cellId === "string" && a.cellId.length < 200;
     case "TRIGGER_DOUBLE_DOWN":
+    case "BUZZ_STEAL":
+    case "BUZZ_SUDDEN":
       return team;
+    case "SUBMIT_ANSWER":
+      return team && Number.isInteger(a.index) && Number(a.index) >= 0 && Number(a.index) <= 3;
     case "USE_JOKER":
       return team && (helperCards as string[]).includes(String(a.card));
     default:

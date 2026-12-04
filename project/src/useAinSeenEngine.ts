@@ -6,7 +6,8 @@ export function useAinSeenEngine(storageKey = "ain-offline-match-v1") {
       const saved = JSON.parse(localStorage.getItem(storageKey) || "null");
       if (!saved || saved.version !== 1 || !saved.game?.teams || !Array.isArray(saved.game?.cells)) return null;
       // A match saved under the earlier answering rules cannot be carried on from these screens.
-      if (!["BOARD", "PREPARE", "MAIN", "ANSWER", "RESOLUTION", "FINISHED"].includes(saved.game.phase)) return null;
+      const tapping = ["STEAL_BUZZ", "STEAL_ANSWER", "SUDDEN_BUZZ", "SUDDEN_ANSWER"];
+      if (![...["BOARD", "PREPARE", "MAIN", "ANSWER", "RESOLUTION", "FINISHED"], ...(saved.game.choices ? tapping : [])].includes(saved.game.phase)) return null;
       for (const id of ["red", "blue"] as TeamId[])
         saved.game.teams[id].inventory = saved.game.teams[id].inventory.filter((card: string) => (helperCards as string[]).includes(card));
       return { ...saved.game, archiveId:saved.game.archiveId || crypto.randomUUID(), deadline: saved.game.deadline === null ? null : performance.now() + Math.max(0, saved.remaining) };

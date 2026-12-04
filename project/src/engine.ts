@@ -24,6 +24,8 @@ export type TeamId = "red" | "blue";
 export type JokerCard =
   | "FREEZE"
   | "SWAP"
+  | "FIFTY_FIFTY"
+  | "TWO_ANSWERS"
   | "STEAL_POINTS"
   | "COFFIN"
   | "REST"
@@ -31,6 +33,8 @@ export type JokerCard =
 export const cardNames: Record<JokerCard, string> = {
   FREEZE: "عين حارة",
   SWAP: "تثبيت المخ",
+  FIFTY_FIFTY: "شيل خيارين",
+  TWO_ANSWERS: "عصفورين بحجر",
   STEAL_POINTS: "النشال",
   COFFIN: "التابوت",
   REST: "اص",
@@ -39,6 +43,8 @@ export const cardNames: Record<JokerCard, string> = {
 export const cardHelp: Record<JokerCard, string> = {
   FREEZE: "تستخدمها على المنافس وقت دوره، فيقل وقته المتبقي إلى النصف.",
   SWAP: "تستبدل السؤال الحالي بسؤال بديل من نفس الخانة.",
+  FIFTY_FIFTY: "تخفي خيارين من الخيارات الخاطئة.",
+  TWO_ANSWERS: "لك محاولتين على نفس السؤال. ما تجتمع مع «شيل خيارين».",
   STEAL_POINTS: "تفعّلها قبل ظهور السؤال: إذا جاوبت صح تاخذ النقاط وتنخصم من الخصم.",
   COFFIN: "ما عرفت الجواب؟ عط السؤال للخصم، وإذا غلط تنقص منه نقاط السؤال.",
   REST: "تختار واحد من الخصم يسكت وما يشارك في هذا السؤال.",
@@ -48,6 +54,16 @@ export const helperCards = Object.keys(cardNames) as JokerCard[];
 /** Each team picks this many helpers before the match. */
 export const HELPERS_PER_TEAM = 3;
 export const defaultHelpers: readonly JokerCard[] = ["FREEZE", "SWAP", "FRIEND"];
+/** Helpers that only make sense when the four choices are on. */
+export const choiceCards: readonly JokerCard[] = ["FIFTY_FIFTY", "TWO_ANSWERS"];
+export const helpersFor = (choices?: boolean): JokerCard[] =>
+  choices ? [...helperCards] : helperCards.filter((card) => !choiceCards.includes(card));
+/** A team's picks after the choices setting changes: dropped helpers are replaced by default ones. */
+export const fitHelpers = (cards: readonly JokerCard[], choices?: boolean): JokerCard[] => {
+  const kept = cards.filter((card) => helpersFor(choices).includes(card));
+  const extra = defaultHelpers.filter((card) => !kept.includes(card));
+  return cards.length === kept.length ? kept : [...kept, ...extra].slice(0, HELPERS_PER_TEAM);
+};
 export const validHelpers = (cards: unknown): cards is JokerCard[] =>
   Array.isArray(cards) &&
   cards.length === HELPERS_PER_TEAM &&
@@ -73,7 +89,11 @@ export type Phase =
   | "PREPARE"
   | "MAIN"
   | "ANSWER"
+  | "STEAL_BUZZ"
+  | "STEAL_ANSWER"
   | "RESOLUTION"
+  | "SUDDEN_BUZZ"
+  | "SUDDEN_ANSWER"
   | "FINISHED";
 export interface Question {
   id: number;
@@ -155,6 +175,12 @@ export interface GameState {
   result: string;
   seed: number;
   answerTeam: TeamId | null;
+  /** The optional setting: teams tap one of four choices and the game scores it. */
+  choices?: boolean;
+  /** Choices struck out on the current question. */
+  hidden?: number[];
+  /** «عصفورين بحجر» is waiting: the next wrong answer does not end the turn. */
+  twoAnswers?: boolean;
   /** Unless set, no deduction or correction takes a team below zero. */
   allowNegative?: boolean;
   /** The tie-break question is on screen. */
@@ -188,12 +214,20 @@ export type GameAction =
   | { type: "REVEAL_ANSWER" }
   | { type: "AWARD"; winner: TeamId | null }
   | { type: "SKIP_QUESTION" }
+  | { type: "SUBMIT_ANSWER"; team: TeamId; index: number }
+  | { type: "BUZZ_STEAL"; team: TeamId }
+  | { type: "BUZZ_SUDDEN"; team: TeamId }
   | { type: "EXPIRE_TIMER"; timerId: number }
   | { type: "RESOLVE_ROUND" }
   | { type: "CORRECT_SCORE"; team: TeamId; score: number }
   | { type: "END_MATCH" };
 export const other = (team: TeamId): TeamId =>
   team === "red" ? "blue" : "red";
+/** Whether this question is answered by tapping a choice. Guessing, acting and open questions have none. */
+export const answeredByChoice = (
+  s: { choices?: boolean },
+  q: { options?: string[] } | null | undefined,
+): boolean => Boolean(s.choices && q?.options?.length === 4);
 export function parseQuestions(input: unknown): Question[] {
   if (!Array.isArray(input) || !input.length)
     throw Error("ملف الأسئلة يجب أن يحتوي مصفوفة غير فارغة");
@@ -572,6 +606,7 @@ export function createGame(
   helpers?: Partial<Record<TeamId, readonly JokerCard[]>>,
   mimeSeconds: number = DEFAULT_MIME_SECONDS,
   allowNegative = false,
+  choices = false,
 ): GameState {
   if (!Number.isInteger(turnSeconds) || turnSeconds < 20 || turnSeconds > 120)
     throw Error("مدة الدور يجب أن تكون من ٢٠ إلى ١٢٠ ثانية");
@@ -675,6 +710,8 @@ export function createGame(
   cursor = random(cursor);
   return {
     allowNegative,
+    choices,
+    hidden: [],
     history: [],
     currentAttempts: [],
     currentHelpers: [],
@@ -682,8 +719,8 @@ export function createGame(
     mimeSeconds,
     phase: "BOARD",
     teams: {
-      red: { ...newTeam("red", names[0]), inventory: [...(helpers?.red ?? helperCards)] },
-      blue: { ...newTeam("blue", names[1]), inventory: [...(helpers?.blue ?? helperCards)] },
+      red: { ...newTeam("red", names[0]), inventory: fitHelpers(helpers?.red ?? helpersFor(choices), choices) },
+      blue: { ...newTeam("blue", names[1]), inventory: fitHelpers(helpers?.blue ?? helpersFor(choices), choices) },
     },
     turn: cursor % 2 ? "red" : "blue",
     cells,
@@ -773,6 +810,31 @@ export function transition(
     }
     resolve(winner ? `النقاط لـ ${s.teams[winner].name}` : "بدون نقاط");
   };
+  /** A wrong answer, or no answer in time, on the team's own turn: the other team may steal. */
+  const mainFailed = () => {
+    if (s.double) lose(s.turn, 2 * s.current!.points, "عقوبة عين التحدي");
+    s.answerTeam = other(s.turn);
+    timed("STEAL_BUZZ", 7000);
+    s.result = "فرصة الخطف";
+  };
+  /** One tapped choice that settles the turn. */
+  const answered = (correct: boolean) => {
+    const points = s.current!.points;
+    if (s.phase === "MAIN") {
+      if (correct) {
+        score(s.turn, points * (s.double ? 2 : 1), "إجابة صحيحة");
+        if (s.stealPoints) lose(other(s.turn), points, "نشلها النشال");
+        resolve("إجابة صحيحة");
+      } else mainFailed();
+    } else if (s.coffin) {
+      if (correct) score(s.answerTeam!, points, "إجابة التابوت");
+      else lose(s.answerTeam!, points, "خسارة التابوت");
+      resolve(correct ? "جاوب الخصم من التابوت" : "طاح الخصم في التابوت");
+    } else {
+      if (correct) score(s.answerTeam!, points, "خطف صحيح");
+      resolve(correct ? "خطف ناجح" : "إجابة الخطف خاطئة");
+    }
+  };
   const archiveRound = () => {
     if (!s.current) return;
     (s.history ??= []).push({ round:s.round, question:structuredClone(s.current), team:s.turn, double:s.double, result:s.result, attempts:s.currentAttempts ?? [], helpers:s.currentHelpers ?? [], scores:{red:s.teams.red.score,blue:s.teams.blue.score} });
@@ -787,6 +849,8 @@ export function transition(
     s.round++;
     s.double = false;
     s.result = "";
+    s.hidden = [];
+    s.twoAnswers = false;
     s.stealPoints = false;
     s.coffin = false;
     s.hush = null;
@@ -860,7 +924,7 @@ export function transition(
       break;
     }
     case "REVEAL_ANSWER":
-      if (s.phase !== "MAIN" || !s.current || s.current.guess || s.current.mime) return state;
+      if (s.phase !== "MAIN" || !s.current || s.current.guess || s.current.mime || answeredByChoice(s, s.current)) return state;
       stop("ANSWER");
       s.result = "";
       break;
@@ -878,7 +942,8 @@ export function transition(
       } else award(action.winner);
       break;
     case "SKIP_QUESTION": {
-      if (s.phase !== "MAIN" || !s.current || s.current.guess || s.current.mime || s.suddenDeath) return state;
+      // Once a choice has been tapped the question can no longer be skipped.
+      if (s.phase !== "MAIN" || !s.current || s.current.guess || s.current.mime || s.suddenDeath || s.currentAttempts?.length) return state;
       const cell = s.cells.find((c) => c.id === s.activeId)!;
       const queue = [cell.question, cell.fallback, ...(cell.spares ?? [])];
       // Everything this opening showed goes to the back of the line.
@@ -892,6 +957,8 @@ export function transition(
       s.current = null;
       s.answerTeam = null;
       s.double = false;
+      s.hidden = [];
+      s.twoAnswers = false;
       s.coffin = false;
       s.stealPoints = false;
       s.hush = null;
@@ -916,6 +983,14 @@ export function transition(
         (action.card === "FREEZE" ? action.team === s.turn : action.team !== s.turn)
       )
         return state;
+      if (choiceCards.includes(action.card) && !answeredByChoice(s, s.current)) return state;
+      // Two answers over two remaining options would be a sure win, so the two cards exclude each other.
+      if (
+        (action.card === "TWO_ANSWERS" && s.hidden?.length) ||
+        (action.card === "FIFTY_FIFTY" &&
+          (s.hidden?.length || (s.currentHelpers ?? []).some((h) => h.card === "TWO_ANSWERS")))
+      )
+        return state;
       const calling = s.friendRemain != null && s.deadline !== null && s.deadline - now > s.friendRemain;
       if ((action.card === "FREEZE" && calling) || (action.card === "COFFIN" && s.double)) return state;
       if (action.card === "FREEZE") {
@@ -932,12 +1007,22 @@ export function transition(
         s.timerId++;
       } else if (action.card === "COFFIN") {
         s.coffin = true;
+        s.twoAnswers = false;
         s.answerTeam = other(s.turn);
-        timed("MAIN", (s.turnSeconds ?? 20) * 1000);
+        timed(answeredByChoice(s, s.current) ? "STEAL_ANSWER" : "MAIN", (s.turnSeconds ?? 20) * 1000);
         s.result = "التابوت";
+      } else if (action.card === "TWO_ANSWERS") {
+        s.twoAnswers = true;
+      } else if (action.card === "FIFTY_FIFTY") {
+        const pool = s.current.options.map((_, i) => i).filter((i) => s.current!.options[i] !== s.current!.answer);
+        s.seed = random(s.seed);
+        const first = pool.splice(s.seed % pool.length, 1)[0]!;
+        s.seed = random(s.seed);
+        s.hidden = [first, pool[s.seed % pool.length]!];
       } else {
         const cell = s.cells.find((c) => c.id === s.activeId)!;
         s.current = cell.fallback;
+        s.hidden = [];
       }
       s.teams[action.team].inventory = s.teams[action.team].inventory.filter(
         (c) => c !== action.card,
@@ -945,6 +1030,41 @@ export function transition(
       (s.currentHelpers ??= []).push({ team:action.team, card:action.card });
       break;
     }
+    case "SUBMIT_ANSWER": {
+      if (
+        !["MAIN", "STEAL_ANSWER", "SUDDEN_ANSWER"].includes(s.phase) ||
+        !answeredByChoice(s, s.current) ||
+        action.team !== s.answerTeam ||
+        !Number.isInteger(action.index) ||
+        action.index < 0 ||
+        action.index > 3 ||
+        s.hidden?.includes(action.index)
+      )
+        return state;
+      const correct = s.current!.options[action.index] === s.current!.answer;
+      (s.currentAttempts ??= []).push({ team:action.team, option:s.current!.options[action.index]!, correct, phase:s.phase });
+      if (s.phase === "SUDDEN_ANSWER") {
+        s.winner = correct ? action.team : other(action.team);
+        stop("FINISHED");
+        s.result = correct ? "إجابة الفاصل صحيحة" : "حُسم الفاصل للمنافس";
+        archiveRound();
+      } else if (s.phase === "MAIN" && !correct && s.twoAnswers) {
+        // The first of two answers missed: strike it out and let the same turn go on.
+        s.twoAnswers = false;
+        s.hidden = [...(s.hidden ?? []), action.index];
+      } else answered(correct);
+      break;
+    }
+    case "BUZZ_STEAL":
+      if (s.phase !== "STEAL_BUZZ" || action.team !== other(s.turn)) return state;
+      s.answerTeam = action.team;
+      timed("STEAL_ANSWER", 7000);
+      break;
+    case "BUZZ_SUDDEN":
+      if (s.phase !== "SUDDEN_BUZZ") return state;
+      s.answerTeam = action.team;
+      timed("SUDDEN_ANSWER", 5000);
+      break;
     case "EXPIRE_TIMER":
       if (
         s.deadline === null ||
@@ -954,7 +1074,21 @@ export function transition(
         return state;
       if (s.phase === "MAIN" && s.current?.guess) resolve("انتهى وقت التخمين");
       else if (s.phase === "MAIN" && s.current?.mime) resolve("انتهى الوقت");
-      else if (s.phase === "MAIN") {
+      else if (s.phase === "MAIN" && answeredByChoice(s, s.current)) {
+        (s.currentAttempts ??= []).push({ team:s.turn, option:null, correct:null, phase:s.phase });
+        mainFailed();
+      } else if (s.phase === "STEAL_BUZZ") resolve("انتهت فرصة الخطف");
+      else if (s.phase === "STEAL_ANSWER") {
+        if (s.answerTeam) (s.currentAttempts ??= []).push({ team:s.answerTeam, option:null, correct:null, phase:s.phase });
+        if (s.coffin) lose(s.answerTeam!, s.current!.points, "خسارة التابوت");
+        resolve(s.coffin ? "انتهى وقت التابوت" : "انتهى وقت إجابة الخطف");
+      } else if (s.phase === "SUDDEN_ANSWER") {
+        s.winner = other(s.answerTeam!);
+        stop("FINISHED");
+        s.result = "انتهى وقت الفاصل";
+        if (s.answerTeam) (s.currentAttempts ??= []).push({ team:s.answerTeam, option:null, correct:null, phase:"SUDDEN_ANSWER" });
+        archiveRound();
+      } else if (s.phase === "MAIN") {
         // The question stays up until someone shows the answer.
         stop("MAIN");
         s.result = "انتهى الوقت";
@@ -968,6 +1102,7 @@ export function transition(
       if (s.phase !== "RESOLUTION") return state;
       archiveRound();
       s.cells.find((c) => c.id === s.activeId)!.status = "exhausted";
+      s.hidden = [];
       s.current = null;
       s.activeId = null;
       s.answerTeam = null;
@@ -981,8 +1116,11 @@ export function transition(
         s.coffin = false;
         s.stealPoints = false;
         s.hush = null;
+        s.hidden = [];
+        s.twoAnswers = false;
         s.result = "";
-        stop("MAIN");
+        // With choices on, the first team to press the buzzer answers the tie-break.
+        stop(answeredByChoice(s, s.sudden) ? "SUDDEN_BUZZ" : "MAIN");
       } else {
         s.winner = s.teams.red.score > s.teams.blue.score ? "red" : "blue";
         stop("FINISHED");
