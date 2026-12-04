@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { categories, guessChallenge, isChoice, lists, openCategories } from "./catalog";
+import { categories, challenges, isChoice, lists } from "./catalog";
 import { useAccountLibrary } from "./account";
 import { CategorySections } from "./CategoryGroups";
 type FavoriteGroup = { id: string; name: string; categories: string[] };
@@ -95,9 +95,9 @@ export function CategoryPicker({
         {account.userId && <small>{account.error || (!navigator.onLine ? "محفوظة على الجهاز وستزامن عند الاتصال." : account.syncing ? "جارٍ مزامنة المفضلة…" : "مجموعاتك مرتبطة بحسابك.")}</small>}
         </div>
       </details>
-      <h3 className="group-heading"><span aria-hidden="true">🎯</span>فئات التحدي<small>تخمين وصور وحروف، يحكم فيها المقدم</small></h3>
+      <h3 className="group-heading"><span aria-hidden="true">🎯</span>فئات التحدي<small>تخمين وتمثيل وقصص وصور وحروف، يحكم فيها المقدم</small></h3>
       <div className="category-choices list-choices">
-        {[guessChallenge, ...openCategories].map((special) => {
+        {challenges.map((special) => {
           const checked = value.includes(special.id);
           return (
             <button

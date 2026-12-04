@@ -1,8 +1,24 @@
-import { guessChallenge } from "./catalog";
+import { guessChallenge, mimeChallenge } from "./catalog";
 import type { Mode } from "./protocol";
 
-/** The front page of «تحدي التخمين»: name the two teams, then play offline or online. */
+const pages = {
+  guess: {
+    ...guessChallenge,
+    rule: "كل فريق يحاول يخمّن كلمته بأسئلة جوابها «نعم» أو «لا». اللي يخمّن أول ياخذ الجولة.",
+    offline: "كل فريق يغمّض عيونه وقت ظهور كلمته.",
+    online: "كل فريق يرشّح لاعب، وتظهر على جواله كلمة الخصم.",
+  },
+  mime: {
+    ...mimeChallenge,
+    rule: "لاعب من الفريق يمثّل الكلمة بدون صوت، وفريقه يحاول يعرفها قبل ما يخلص الوقت. الأدوار بالتناوب.",
+    offline: "الكل يغمّض عيونه إلا اللي بيمثّل.",
+    online: "اللي بيمثّل يتعيّن قائد لفريقه، وتظهر الكلمة على جواله.",
+  },
+};
+
+/** The front page of a separate challenge game: name the two teams, then play offline or online. */
 export function GuessGame({
+  kind,
   names,
   onNames,
   mode,
@@ -12,6 +28,7 @@ export function GuessGame({
   error,
   onCreate,
 }: {
+  kind: "guess" | "mime";
   names: [string, string];
   onNames: (names: [string, string]) => void;
   mode: Mode;
@@ -21,15 +38,16 @@ export function GuessGame({
   error: string;
   onCreate: () => void;
 }) {
+  const page = pages[kind];
   return (
     <main className="categories-page">
       <div className="toolbar">
-        <h1>تحدي التخمين</h1>
+        <h1>{page.name}</h1>
         <a href="#">الرئيسية</a>
       </div>
       <section className="panel guess-eyes">
-        <img src={guessChallenge.image} alt="" width="180" height="180" />
-        <p>كل فريق يحاول يخمّن كلمته بأسئلة جوابها «نعم» أو «لا». اللي يخمّن أول ياخذ الجولة.</p>
+        <img src={page.image} alt="" width="180" height="180" />
+        <p>{page.rule}</p>
       </section>
       <section className="panel">
         <h2>الفريقين</h2>
@@ -44,12 +62,12 @@ export function GuessGame({
       </section>
       <section className="panel">
         <h2>أوفلاين · شاشة واحدة</h2>
-        <p>كل فريق يغمّض عيونه وقت ظهور كلمته.</p>
-        <a className="hero-action" href="#guess-offline">العب أوفلاين</a>
+        <p>{page.offline}</p>
+        <a className="hero-action" href={`#${kind}-offline`}>العب أوفلاين</a>
       </section>
       <section className="panel">
         <h2>أونلاين</h2>
-        <p>كل فريق يرشّح لاعب، وتظهر على جواله كلمة الخصم.</p>
+        <p>{page.online}</p>
         <label>
           طريقة اللعب
           <select value={mode} onChange={(e) => onMode(e.target.value as Mode)}>

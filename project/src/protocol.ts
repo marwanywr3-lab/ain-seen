@@ -1,12 +1,15 @@
 import { selection } from "./catalog.ts";
 import { guessTopics } from "./guess-words.ts";
-import { GUESS_SECONDS, helperCards, validHelpers, type JokerCard, type GameState, type Question, type TeamId, type GameAction } from "./engine.ts";
+import { mimeTypes } from "./mime-words.ts";
+import { GUESS_SECONDS, MIME_SECONDS, helperCards,validHelpers, type JokerCard, type GameState, type Question, type TeamId, type GameAction } from "./engine.ts";
 export type Role = "host" | "red" | "blue" | "viewer";
 export type Mode = "single" | "phones";
 export type PublicQuestion = Omit<Question, "answer" | "hint"> &
   Partial<Pick<Question, "answer" | "hint">> & {
     /** Guessing rounds: the only word a player's device gets is the opponent's. */
     opponentWord?: string;
+    /** «بدون صوت»: the word, sent to the seat that acts it out. */
+    mimeWord?: string;
   };
 export type PublicGame = Omit<
   GameState,
@@ -31,6 +34,7 @@ export interface RoomView {
   createdAt?: number;
   turnSeconds?: number;
   helpers?: Record<TeamId, JokerCard[]>;
+  mimeSeconds?: number;
   categoryIds: string[];
   hostTeam: TeamId | null;
   participants: ParticipantView[];
@@ -47,6 +51,7 @@ export interface RoomView {
 export type RoomCommand =
   | { type: "SET_TURN_SECONDS"; seconds: number }
   | { type: "SET_HELPERS"; team: TeamId; cards: JokerCard[] }
+  | { type: "SET_MIME_SECONDS"; seconds: number }
   | { type: "START" }
   | { type: "SET_CATEGORIES"; categoryIds: string[] }
   | { type: "SET_HOST_TEAM"; team: TeamId | null }
@@ -65,6 +70,7 @@ export function allowed(
       "START",
       "SET_TURN_SECONDS",
       "SET_HELPERS",
+      "SET_MIME_SECONDS",
       "JUDGE",
       "SET_CATEGORIES",
       "SET_HOST_TEAM",
@@ -80,6 +86,8 @@ export function allowed(
   )
     return role === "host";
   if (command.type === "EXPIRE_TIMER") return false;
+  // The actor presses «تم»; the host may also do it for them.
+  if (command.type === "MIME_START" && role === "host") return true;
   if ("team" in command)
     return mode === "single"
       ? role === "host"
@@ -98,14 +106,17 @@ export function project(
     game.phase === "RESOLUTION" ||
     game.phase === "FINISHED";
   let question: PublicQuestion | null = null;
-  if (current && (game.phase !== "PREPARE" || (role === "host" && !hostTeam))) {
+  const seat = role === "red" || role === "blue" ? role : role === "host" ? hostTeam : null;
+  // The actor of a mime turn reads the word before the time starts.
+  const acting = Boolean(current?.mime) && seat === game.turn;
+  if (current && (game.phase !== "PREPARE" || acting || (role === "host" && !hostTeam))) {
     const { answer, hint, guess, wordIds, ...safe } = current;
     question = reveal
-      ? { ...safe, answer, hint, ...(guess ? { guess, wordIds } : {}) }
+      ? { ...safe, answer, hint, ...(guess || safe.mime ? { guess, wordIds } : {}) }
       : safe;
-    const seat = role === "red" || role === "blue" ? role : role === "host" ? hostTeam : null;
     if (guess && seat && !reveal)
       question = { ...safe, opponentWord: guess[seat === "red" ? "blue" : "red"] };
+    if (acting && !reveal) question = { ...safe, mimeWord: answer };
   }
   return {
     ...rest,
@@ -144,7 +155,11 @@ export function validCommand(v: unknown): v is RoomCommand {
     case "SET_HELPERS":
       return team && validHelpers(a.cards);
     case "GUESS_ROUND":
-      return a.topic === null || (Number.isInteger(a.topic) && Number(a.topic) >= 0 && Number(a.topic) < guessTopics.length);
+      return a.topic === null || (Number.isInteger(a.topic) && Number(a.topic) >= 0 && Number(a.topic) < Math.max(guessTopics.length, mimeTypes.length));
+    case "SET_MIME_SECONDS":
+      return (MIME_SECONDS as readonly unknown[]).includes(a.seconds);
+    case "MIME_START":
+      return team;
     case "GUESS_RESULT":
       return a.winner === "red" || a.winner === "blue" || a.winner === null;
     case "START":

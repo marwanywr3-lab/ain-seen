@@ -1603,3 +1603,9 @@ body:has(.new-categories) .resume-match { top:12px; bottom:auto; }
 .helper-row button.chosen { background: #2f80ed; border-color: #2f80ed; color: #fff; }
 .helper-row button:disabled { opacity: .5; }
 .tray small { display: block; }
+
+/* «بدون صوت» and «قصة فلم». */
+.redesign-home > .guess-promo { flex-wrap: wrap; gap: 24px; }
+.guess-promo > section { display: flex; justify-content: center; width: min(355px, 100%); }
+.mime-count { display: block; font-size: clamp(4rem, 22vw, 8rem); font-weight: 900; line-height: 1.2; text-align: center; }
+.question-title-row > h2.story { font-size: clamp(1.1rem, 4.2vw, 1.5rem); line-height: 2; text-align: start; }
