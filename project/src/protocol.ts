@@ -44,6 +44,9 @@ export interface RoomView {
   role: Role;
   names: [string, string];
   game: PublicGame | null;
+  /** Two phones and no host: each is a team captain. */
+  hostless?: boolean;
+  allowNegative?: boolean;
   paused: boolean;
   serverTime: number;
   presence: Record<Role, number>;
@@ -52,31 +55,44 @@ export type RoomCommand =
   | { type: "SET_TURN_SECONDS"; seconds: number }
   | { type: "SET_HELPERS"; team: TeamId; cards: JokerCard[] }
   | { type: "SET_MIME_SECONDS"; seconds: number }
+  | { type: "SET_ALLOW_NEGATIVE"; allow: boolean }
+  | { type: "KICK"; memberId: string }
   | { type: "START" }
   | { type: "SET_CATEGORIES"; categoryIds: string[] }
   | { type: "SET_HOST_TEAM"; team: TeamId | null }
   | { type: "ASSIGN_CAPTAIN"; team: TeamId; memberId: string }
   | { type: "PAUSE"; paused: boolean }
   | GameAction;
+/** What either captain may also do when there is no host. */
+const captainRuns = ["REVEAL_ANSWER", "AWARD", "SKIP_QUESTION", "RESOLVE_ROUND"];
 export function allowed(
   role: Role,
   mode: Mode,
   command: RoomCommand,
   hostTeam: TeamId | null = null,
+  hostless = false,
 ): boolean {
   if (role === "viewer") return false;
+  const captain = role === "red" || role === "blue";
+  // Both captains and the host may bring the question up.
+  if (command.type === "REVEAL_QUESTION") return role === "host" || (captain && mode === "phones");
+  if (hostless && captain && captainRuns.includes(command.type)) return true;
   if (
     [
       "START",
       "SET_TURN_SECONDS",
       "SET_HELPERS",
       "SET_MIME_SECONDS",
+      "SET_ALLOW_NEGATIVE",
+      "KICK",
       "JUDGE",
       "SET_CATEGORIES",
       "SET_HOST_TEAM",
       "ASSIGN_CAPTAIN",
       "PAUSE",
-      "REVEAL_QUESTION",
+      "REVEAL_ANSWER",
+      "AWARD",
+      "SKIP_QUESTION",
       "RESOLVE_ROUND",
       "CORRECT_SCORE",
       "GUESS_ROUND",
@@ -103,6 +119,7 @@ export function project(
   const { cells, current, sudden: _sudden, seed: _seed, history, currentAttempts: _attempts, currentHelpers: _helpers, guessAsked: _words, ...rest } = game;
   const reveal =
     (role === "host" && !hostTeam) ||
+    game.phase === "ANSWER" ||
     game.phase === "RESOLUTION" ||
     game.phase === "FINISHED";
   let question: PublicQuestion | null = null;
@@ -110,9 +127,11 @@ export function project(
   // The actor of a mime turn reads the word before the time starts.
   const acting = Boolean(current?.mime) && seat === game.turn;
   if (current && (game.phase !== "PREPARE" || acting || (role === "host" && !hostTeam))) {
-    const { answer, hint, guess, wordIds, ...safe } = current;
+    const { answer, hint, guess, wordIds, options: _choices, ...rest } = current;
+    // Questions are answered out loud, so the choices never leave the server.
+    const safe = { ...rest, options: [] as string[] };
     question = reveal
-      ? { ...safe, answer, hint, ...(guess || safe.mime ? { guess, wordIds } : {}) }
+      ? { ...safe, answer, ...(guess || safe.mime ? { guess, wordIds } : {}) }
       : safe;
     if (guess && seat && !reveal)
       question = { ...safe, opponentWord: guess[seat === "red" ? "blue" : "red"] };
@@ -148,6 +167,15 @@ export function validCommand(v: unknown): v is RoomCommand {
       } catch {
         return false;
       }
+    case "SET_ALLOW_NEGATIVE":
+      return typeof a.allow === "boolean";
+    case "KICK":
+      return typeof a.memberId === "string" && a.memberId.length > 0 && a.memberId.length <= 80;
+    case "AWARD":
+      return a.winner === "red" || a.winner === "blue" || a.winner === null;
+    case "REVEAL_ANSWER":
+    case "SKIP_QUESTION":
+      return true;
     case "REVEAL_QUESTION":
       return a.seconds === undefined || (GUESS_SECONDS as readonly unknown[]).includes(a.seconds);
     case "JUDGE":
@@ -177,16 +205,7 @@ export function validCommand(v: unknown): v is RoomCommand {
     case "SELECT_CELL":
       return team && typeof a.cellId === "string" && a.cellId.length < 200;
     case "TRIGGER_DOUBLE_DOWN":
-    case "BUZZ_STEAL":
-    case "BUZZ_SUDDEN":
       return team;
-    case "SUBMIT_ANSWER":
-      return (
-        team &&
-        Number.isInteger(a.index) &&
-        Number(a.index) >= 0 &&
-        Number(a.index) <= 3
-      );
     case "USE_JOKER":
       return team && (helperCards as string[]).includes(String(a.card));
     default:

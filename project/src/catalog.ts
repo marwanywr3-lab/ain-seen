@@ -105,15 +105,19 @@ export const isGuessGame = (ids: readonly unknown[]): boolean =>
   ids.length === 1 && ids[0] === guessChallenge.id;
 export const isMimeGame = (ids: readonly unknown[]): boolean =>
   ids.length === 1 && ids[0] === mimeChallenge.id;
+/** A match takes this many categories or lists. */
+export const MIN_CHOICES = 6;
+export const MAX_CHOICES = 16;
+export const validChoiceCount = (n: number): boolean => n >= MIN_CHOICES && n <= MAX_CHOICES;
 export function selection(input: unknown): string[] {
   if (Array.isArray(input) && (isGuessGame(input) || isMimeGame(input))) return [input[0] as string];
   if (
     !Array.isArray(input) ||
-    input.length !== 6 ||
-    new Set(input).size !== 6 ||
+    !validChoiceCount(input.length) ||
+    new Set(input).size !== input.length ||
     input.some((id) => !isChoice(id))
   )
-    throw Error(`اختر ٦ فئات أو لستات مختلفة من أصل ${categories.length.toLocaleString("ar-SA")} فئة`);
+    throw Error(`اختر من ٦ إلى ١٦ فئة أو لستة مختلفة من أصل ${categories.length.toLocaleString("ar-SA")} فئة`);
   return [...input] as string[];
 }
 export const categoryFor = (name: string) =>

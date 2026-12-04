@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "@clerk/react";
 import { useServiceUrl } from "./client";
+import { validChoiceCount } from "./catalog";
 import { cacheItem, readCachedItems } from "./library-cache";
 
 export type LibraryItem = { kind:"favorite"|"game"; id:string; payload:Record<string, unknown>; updatedAt:number };
@@ -42,8 +43,8 @@ export function AccountLibraryProvider({children}:{children:ReactNode}) {
         if(!localStorage.getItem(flag)){
           const groups=JSON.parse(localStorage.getItem("ain-favorite-groups-v2")||"null");
           const legacy=JSON.parse(localStorage.getItem("ain-favorite-categories-v1")||"[]");
-          const initial=Array.isArray(groups)?groups:Array.isArray(legacy)&&legacy.length===6?[{id:crypto.randomUUID(),name:"المفضلة السابقة",categories:legacy}]:[];
-          const imported:LibraryItem[]=initial.filter((x:any)=>x&&typeof x.id==="string"&&typeof x.name==="string"&&Array.isArray(x.categories)&&x.categories.length===6).map((x:any)=>({kind:"favorite",id:x.id==="previous"?crypto.randomUUID():x.id,payload:{name:x.name,categories:x.categories},updatedAt:Date.now()}));
+          const initial=Array.isArray(groups)?groups:Array.isArray(legacy)&&validChoiceCount(legacy.length)?[{id:crypto.randomUUID(),name:"المفضلة السابقة",categories:legacy}]:[];
+          const imported:LibraryItem[]=initial.filter((x:any)=>x&&typeof x.id==="string"&&typeof x.name==="string"&&Array.isArray(x.categories)&&validChoiceCount(x.categories.length)).map((x:any)=>({kind:"favorite",id:x.id==="previous"?crypto.randomUUID():x.id,payload:{name:x.name,categories:x.categories},updatedAt:Date.now()}));
           for(const item of imported)await cacheItem(owner,item);
           local=mergeItems(local,imported);localStorage.setItem(flag,"1");
         }

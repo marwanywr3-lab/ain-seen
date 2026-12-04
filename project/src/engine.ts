@@ -24,8 +24,6 @@ export type TeamId = "red" | "blue";
 export type JokerCard =
   | "FREEZE"
   | "SWAP"
-  | "FIFTY_FIFTY"
-  | "TWO_ANSWERS"
   | "STEAL_POINTS"
   | "COFFIN"
   | "REST"
@@ -33,8 +31,6 @@ export type JokerCard =
 export const cardNames: Record<JokerCard, string> = {
   FREEZE: "عين حارة",
   SWAP: "تثبيت المخ",
-  FIFTY_FIFTY: "شيل خيارين",
-  TWO_ANSWERS: "عصفورين بحجر",
   STEAL_POINTS: "النشال",
   COFFIN: "التابوت",
   REST: "اص",
@@ -43,8 +39,6 @@ export const cardNames: Record<JokerCard, string> = {
 export const cardHelp: Record<JokerCard, string> = {
   FREEZE: "تستخدمها على المنافس وقت دوره، فيقل وقته المتبقي إلى النصف.",
   SWAP: "تستبدل السؤال الحالي بسؤال بديل من نفس الخانة.",
-  FIFTY_FIFTY: "تخفي خيارين من الخيارات الخاطئة.",
-  TWO_ANSWERS: "لك محاولتين على نفس السؤال. ما تجتمع مع «شيل خيارين».",
   STEAL_POINTS: "تفعّلها قبل ظهور السؤال: إذا جاوبت صح تاخذ النقاط وتنخصم من الخصم.",
   COFFIN: "ما عرفت الجواب؟ عط السؤال للخصم، وإذا غلط تنقص منه نقاط السؤال.",
   REST: "تختار واحد من الخصم يسكت وما يشارك في هذا السؤال.",
@@ -53,13 +47,15 @@ export const cardHelp: Record<JokerCard, string> = {
 export const helperCards = Object.keys(cardNames) as JokerCard[];
 /** Each team picks this many helpers before the match. */
 export const HELPERS_PER_TEAM = 3;
-export const defaultHelpers: readonly JokerCard[] = ["FREEZE", "SWAP", "FIFTY_FIFTY"];
+export const defaultHelpers: readonly JokerCard[] = ["FREEZE", "SWAP", "FRIEND"];
 export const validHelpers = (cards: unknown): cards is JokerCard[] =>
   Array.isArray(cards) &&
   cards.length === HELPERS_PER_TEAM &&
   new Set(cards).size === HELPERS_PER_TEAM &&
   cards.every((card) => helperCards.includes(card));
 export const FRIEND_SECONDS = 30;
+/** The answering time offered first. */
+export const DEFAULT_TURN_SECONDS = 60;
 /** Offered lengths of a guessing round, in seconds; 0 plays without a timer. */
 export const GUESS_SECONDS = [0, 60, 120, 180] as const;
 /** Offered lengths of a «بدون صوت» turn, in seconds. */
@@ -76,11 +72,8 @@ export type Phase =
   | "BOARD"
   | "PREPARE"
   | "MAIN"
-  | "STEAL_BUZZ"
-  | "STEAL_ANSWER"
+  | "ANSWER"
   | "RESOLUTION"
-  | "SUDDEN_BUZZ"
-  | "SUDDEN_ANSWER"
   | "FINISHED";
 export interface Question {
   id: number;
@@ -136,6 +129,8 @@ export interface Cell {
   status: "available" | "active" | "exhausted";
   question: Question;
   fallback: Question;
+  /** Further replacements for «تخطي السؤال», used in order. */
+  spares?: Question[];
 }
 export interface GameState {
   archiveId?: string;
@@ -155,14 +150,15 @@ export interface GameState {
   timerId: number;
   round: number;
   double: boolean;
-  hidden: number[];
   audit: ScoreAuditLog[];
   winner: TeamId | null;
   result: string;
   seed: number;
   answerTeam: TeamId | null;
-  /** «جاوب بجوابين» is waiting: the next wrong answer does not end the turn. */
-  twoAnswers?: boolean;
+  /** Unless set, no deduction or correction takes a team below zero. */
+  allowNegative?: boolean;
+  /** The tie-break question is on screen. */
+  suddenDeath?: boolean;
   guessSeconds?: number;
   /** «النشال» is waiting for a correct answer. */
   stealPoints?: boolean;
@@ -189,10 +185,10 @@ export type GameAction =
   | { type: "JUDGE"; correct: boolean }
   | { type: "MIME_START"; team: TeamId }
   | { type: "USE_JOKER"; team: TeamId; card: JokerCard }
-  | { type: "SUBMIT_ANSWER"; team: TeamId; index: number }
+  | { type: "REVEAL_ANSWER" }
+  | { type: "AWARD"; winner: TeamId | null }
+  | { type: "SKIP_QUESTION" }
   | { type: "EXPIRE_TIMER"; timerId: number }
-  | { type: "BUZZ_STEAL"; team: TeamId }
-  | { type: "BUZZ_SUDDEN"; team: TeamId }
   | { type: "RESOLVE_ROUND" }
   | { type: "CORRECT_SCORE"; team: TeamId; score: number }
   | { type: "END_MATCH" };
@@ -346,7 +342,6 @@ export function createGuessGame(
     timerId: 0,
     round: 0,
     double: false,
-    hidden: [],
     audit: [],
     winner: null,
     result: "",
@@ -555,7 +550,9 @@ function openCells(
         status: "available",
         question,
         fallback: take(),
+        spares: [],
       });
+    for (const cell of cells.slice(-2)) cell.spares = [take(), take()];
   }
   return cells;
 }
@@ -570,10 +567,11 @@ export function createGame(
   names: [string, string],
   seed: number,
   categoryIds: string[] = defaultCategories,
-  turnSeconds = 20,
+  turnSeconds = DEFAULT_TURN_SECONDS,
   asked: readonly number[] = [],
   helpers?: Partial<Record<TeamId, readonly JokerCard[]>>,
   mimeSeconds: number = DEFAULT_MIME_SECONDS,
+  allowNegative = false,
 ): GameState {
   if (!Number.isInteger(turnSeconds) || turnSeconds < 20 || turnSeconds > 120)
     throw Error("مدة الدور يجب أن تكون من ٢٠ إلى ١٢٠ ثانية");
@@ -653,8 +651,30 @@ export function createGame(
         });
       }
   }
+  // Replacements for skipped questions come last, so they never take a question a cell needs.
+  for (const category of categories) {
+    if (isGuess(category) || isOpenCategory(category) || isMime(category)) continue;
+    for (const cell of cells.filter((c) => c.categoryId === category.id)) {
+      cell.spares = [];
+      while (cell.spares.length < 2) {
+        const pool = questions.filter(
+          (q) =>
+            questionInChoice(q, category) &&
+            q.points === cell.points &&
+            !used.has(q.id) &&
+            !taken.has(q.question),
+        );
+        if (!pool.length) break;
+        const spare = pick(freshest(pool, ages));
+        used.add(spare.id);
+        taken.add(spare.question);
+        cell.spares.push(shownAs(spare, category));
+      }
+    }
+  }
   cursor = random(cursor);
   return {
+    allowNegative,
     history: [],
     currentAttempts: [],
     currentHelpers: [],
@@ -674,7 +694,6 @@ export function createGame(
     timerId: 0,
     round: 0,
     double: false,
-    hidden: [],
     audit: [],
     winner: null,
     result: "",
@@ -730,33 +749,29 @@ export function transition(
     stop("RESOLUTION");
     s.result = text;
   };
-  const mainFailed = () => {
-    if (s.double) score(s.turn, -2 * s.current!.points, "عقوبة عين التحدي");
-    s.answerTeam = other(s.turn);
-    timed("STEAL_BUZZ", 7000);
-    s.result = "فرصة الخطف";
-  };
-  /** A penalty of the question's points that never takes a team below zero. */
-  const loseUpToZero = (team: TeamId, reason: string) => {
-    const delta = Math.min(s.current!.points, Math.max(0, s.teams[team].score));
+  /** Takes points off, stopping at zero unless the match allows scores below it. */
+  const lose = (team: TeamId, amount: number, reason: string) => {
+    const delta = s.allowNegative ? amount : Math.min(amount, Math.max(0, s.teams[team].score));
     if (delta) score(team, -delta, reason);
   };
-  /** One answer to a question, whether an option was pressed or the host judged it. */
-  const answered = (correct: boolean) => {
-    if (s.phase === "MAIN") {
-      if (correct) {
-        score(s.turn, s.current!.points * (s.double ? 2 : 1), "إجابة صحيحة");
-        if (s.stealPoints) loseUpToZero(other(s.turn), "نشلها النشال");
-        resolve("إجابة صحيحة");
-      } else mainFailed();
-    } else if (s.coffin) {
-      if (correct) score(s.answerTeam!, s.current!.points, "إجابة التابوت");
-      else loseUpToZero(s.answerTeam!, "خسارة التابوت");
-      resolve(correct ? "جاوب الخصم من التابوت" : "طاح الخصم في التابوت");
-    } else {
-      if (correct) score(s.answerTeam!, s.current!.points, "خطف صحيح");
-      resolve(correct ? "خطف ناجح" : "إجابة الخطف خاطئة");
+  /** The question goes to a team, or to nobody, once its answer is on screen. */
+  const award = (winner: TeamId | null) => {
+    const points = s.current!.points;
+    if (s.coffin) {
+      const holder = other(s.turn);
+      if (winner) score(holder, points, "إجابة التابوت");
+      else lose(holder, points, "خسارة التابوت");
+      resolve(winner ? "جاوب الخصم من التابوت" : "طاح الخصم في التابوت");
+      return;
     }
+    if (winner === s.turn) {
+      score(winner, points * (s.double ? 2 : 1), "إجابة صحيحة");
+      if (s.stealPoints) lose(other(winner), points, "نشلها النشال");
+    } else {
+      if (s.double) lose(s.turn, 2 * points, "عقوبة عين التحدي");
+      if (winner) score(winner, points, "إجابة صحيحة");
+    }
+    resolve(winner ? `النقاط لـ ${s.teams[winner].name}` : "بدون نقاط");
   };
   const archiveRound = () => {
     if (!s.current) return;
@@ -771,9 +786,7 @@ export function transition(
     s.currentHelpers = [];
     s.round++;
     s.double = false;
-    s.hidden = [];
     s.result = "";
-    s.twoAnswers = false;
     s.stealPoints = false;
     s.coffin = false;
     s.hush = null;
@@ -836,19 +849,58 @@ export function transition(
           : "لم يخمّن أحد",
       );
       break;
-    case "JUDGE":
-      if (s.current?.mime) {
-        // Nothing can be guessed while the count is still running.
-        if (s.phase !== "MAIN" || s.deadline! - now > (s.mimeSeconds ?? DEFAULT_MIME_SECONDS) * 1000) return state;
-        (s.currentAttempts ??= []).push({ team:s.turn, option:action.correct ? "صح" : "خطأ", correct:action.correct, phase:s.phase });
-        if (action.correct) score(s.turn, s.guessGame ? 1 : s.current.points, "تمثيل صحيح");
-        resolve(action.correct ? `خمّنها ${s.teams[s.turn].name}` : "ما خمّنوها");
-        break;
-      }
-      if (!s.current?.open ||!["MAIN", "STEAL_ANSWER"].includes(s.phase)) return state;
-      (s.currentAttempts ??= []).push({ team:s.answerTeam ?? s.turn, option:action.correct ? "صح" : "خطأ", correct:action.correct, phase:s.phase });
-      answered(action.correct);
+    case "JUDGE": {
+      // Only a «بدون صوت» turn is judged right or wrong; other questions are awarded after the answer shows.
+      if (!s.current?.mime || s.phase !== "MAIN") return state;
+      // Nothing can be guessed while the count is still running.
+      if (s.deadline! - now > (s.mimeSeconds ?? DEFAULT_MIME_SECONDS) * 1000) return state;
+      (s.currentAttempts ??= []).push({ team:s.turn, option:action.correct ? "صح" : "خطأ", correct:action.correct, phase:s.phase });
+      if (action.correct) score(s.turn, s.guessGame ? 1 : s.current.points, "تمثيل صحيح");
+      resolve(action.correct ? `خمّنها ${s.teams[s.turn].name}` : "ما خمّنوها");
       break;
+    }
+    case "REVEAL_ANSWER":
+      if (s.phase !== "MAIN" || !s.current || s.current.guess || s.current.mime) return state;
+      stop("ANSWER");
+      s.result = "";
+      break;
+    case "AWARD":
+      if (s.phase !== "ANSWER" || !s.current) return state;
+      // After «التابوت» only the team holding the question can take it.
+      if (s.coffin && action.winner === s.turn) return state;
+      if (action.winner)
+        (s.currentAttempts ??= []).push({ team:action.winner, option:"صح", correct:true, phase:"ANSWER" });
+      if (s.suddenDeath) {
+        s.winner = action.winner;
+        stop("FINISHED");
+        s.result = action.winner ? "حُسم الفاصل" : "انتهت بالتعادل";
+        archiveRound();
+      } else award(action.winner);
+      break;
+    case "SKIP_QUESTION": {
+      if (s.phase !== "MAIN" || !s.current || s.current.guess || s.current.mime || s.suddenDeath) return state;
+      const cell = s.cells.find((c) => c.id === s.activeId)!;
+      const queue = [cell.question, cell.fallback, ...(cell.spares ?? [])];
+      // Everything this opening showed goes to the back of the line.
+      const shown = s.current.id === cell.fallback.id ? 2 : 1;
+      const next = [...queue.slice(shown), ...queue.slice(0, shown)];
+      cell.question = next[0]!;
+      cell.fallback = next[1]!;
+      cell.spares = next.slice(2);
+      cell.status = "available";
+      s.activeId = null;
+      s.current = null;
+      s.answerTeam = null;
+      s.double = false;
+      s.coffin = false;
+      s.stealPoints = false;
+      s.hush = null;
+      s.currentAttempts = [];
+      s.currentHelpers = [];
+      stop("BOARD");
+      s.result = "";
+      break;
+    }
     case "USE_JOKER": {
       // «النشال» is decided before the question shows; «اص» may be too; the rest answer it.
       const when = action.card === "STEAL_POINTS" ? ["PREPARE"] : action.card === "REST" ? ["PREPARE", "MAIN"] : ["MAIN"];
@@ -857,21 +909,15 @@ export function transition(
         !s.current ||
         s.current.guess ||
         s.current.mime ||
+        s.suddenDeath ||
+        // Once the time is up, or the question went to the opponent, no helper applies.
+        (s.phase === "MAIN" && (s.deadline === null || s.coffin)) ||
         !s.teams[action.team].inventory.includes(action.card) ||
         (action.card === "FREEZE" ? action.team === s.turn : action.team !== s.turn)
       )
         return state;
-      if (s.current.open && (action.card === "FIFTY_FIFTY" || action.card === "TWO_ANSWERS")) return state;
       const calling = s.friendRemain != null && s.deadline !== null && s.deadline - now > s.friendRemain;
       if ((action.card === "FREEZE" && calling) || (action.card === "COFFIN" && s.double)) return state;
-      // Two answers over two remaining options would be a sure win, so the two cards exclude each other.
-      if (
-        (action.card === "TWO_ANSWERS" && s.hidden.length) ||
-        (action.card === "FIFTY_FIFTY" &&
-          (s.hidden.length ||
-            (s.currentHelpers ?? []).some((h) => h.card === "TWO_ANSWERS")))
-      )
-        return state;
       if (action.card === "FREEZE") {
         s.deadline = now + (s.deadline! - now) / 2;
         s.friendRemain = null;
@@ -886,26 +932,12 @@ export function transition(
         s.timerId++;
       } else if (action.card === "COFFIN") {
         s.coffin = true;
-        s.twoAnswers = false;
         s.answerTeam = other(s.turn);
-        timed("STEAL_ANSWER", (s.turnSeconds ?? 20) * 1000);
+        timed("MAIN", (s.turnSeconds ?? 20) * 1000);
         s.result = "التابوت";
       } else {
-        if (action.card === "SWAP") {
-          const cell = s.cells.find((c) => c.id === s.activeId)!;
-          s.current = cell.fallback;
-          s.hidden = [];
-        } else if (action.card === "TWO_ANSWERS") {
-          s.twoAnswers = true;
-        } else {
-          let pool = s
-            .current!.options.map((_, i) => i)
-            .filter((i) => s.current!.options[i] !== s.current!.answer);
-          s.seed = random(s.seed);
-          const first = pool.splice(s.seed % pool.length, 1)[0]!;
-          s.seed = random(s.seed);
-          s.hidden = [first, pool[s.seed % pool.length]!];
-        }
+        const cell = s.cells.find((c) => c.id === s.activeId)!;
+        s.current = cell.fallback;
       }
       s.teams[action.team].inventory = s.teams[action.team].inventory.filter(
         (c) => c !== action.card,
@@ -913,43 +945,6 @@ export function transition(
       (s.currentHelpers ??= []).push({ team:action.team, card:action.card });
       break;
     }
-    case "SUBMIT_ANSWER": {
-      if (
-        !["MAIN", "STEAL_ANSWER", "SUDDEN_ANSWER"].includes(s.phase) ||
-        action.team !== s.answerTeam ||
-        s.current?.guess ||
-        s.current?.open ||
-        !Number.isInteger(action.index) ||
-        action.index < 0 ||
-        action.index > 3 ||
-        s.hidden.includes(action.index)
-      )
-        return state;
-      const correct = s.current!.options[action.index] === s.current!.answer;
-      (s.currentAttempts ??= []).push({ team:action.team, option:s.current!.options[action.index]!, correct, phase:s.phase });
-      if (s.phase === "SUDDEN_ANSWER") {
-        s.winner = correct ? action.team : other(action.team);
-        stop("FINISHED");
-        s.result = correct ? "إجابة الفاصل صحيحة" : "حُسم الفاصل للمنافس";
-        archiveRound();
-      } else if (s.phase === "MAIN" && !correct && s.twoAnswers) {
-        // The first of two answers missed: strike it out and let the same turn go on.
-        s.twoAnswers = false;
-        s.hidden = [...s.hidden, action.index];
-      } else answered(correct);
-      break;
-    }
-    case "BUZZ_STEAL":
-      if (s.phase !== "STEAL_BUZZ" || action.team !== other(s.turn))
-        return state;
-      s.answerTeam = action.team;
-      timed("STEAL_ANSWER", 7000);
-      break;
-    case "BUZZ_SUDDEN":
-      if (s.phase !== "SUDDEN_BUZZ") return state;
-      s.answerTeam = action.team;
-      timed("SUDDEN_ANSWER", 5000);
-      break;
     case "EXPIRE_TIMER":
       if (
         s.deadline === null ||
@@ -960,31 +955,19 @@ export function transition(
       if (s.phase === "MAIN" && s.current?.guess) resolve("انتهى وقت التخمين");
       else if (s.phase === "MAIN" && s.current?.mime) resolve("انتهى الوقت");
       else if (s.phase === "MAIN") {
-        (s.currentAttempts ??= []).push({ team:s.turn, option:null, correct:null, phase:s.phase });
-        mainFailed();
-      }
-      else if (s.phase === "STEAL_BUZZ") resolve("انتهت فرصة الخطف");
-      else if (s.phase === "STEAL_ANSWER") {
-        if (s.answerTeam) (s.currentAttempts ??= []).push({ team:s.answerTeam, option:null, correct:null, phase:s.phase });
-        if (s.coffin) loseUpToZero(s.answerTeam!, "خسارة التابوت");
-        resolve(s.coffin ? "انتهى وقت التابوت" : "انتهى وقت إجابة الخطف");
-      } else if (s.phase === "SUDDEN_ANSWER") {
-        s.winner = other(s.answerTeam!);
-        stop("FINISHED");
-        s.result = "انتهى وقت الفاصل";
-        if (s.answerTeam) (s.currentAttempts ??= []).push({ team:s.answerTeam, option:null, correct:null, phase:"SUDDEN_ANSWER" });
-        archiveRound();
+        // The question stays up until someone shows the answer.
+        stop("MAIN");
+        s.result = "انتهى الوقت";
       } else return state;
       break;
     case "CORRECT_SCORE":
       if (s.phase !== "RESOLUTION" || !Number.isSafeInteger(action.score) || Math.abs(action.score) > 1000000) return state;
-      score(action.team, action.score - s.teams[action.team].score, "تصحيح المقدم");
+      score(action.team, (s.allowNegative ? action.score : Math.max(0, action.score)) - s.teams[action.team].score, "تصحيح المقدم");
       break;
     case "RESOLVE_ROUND":
       if (s.phase !== "RESOLUTION") return state;
       archiveRound();
       s.cells.find((c) => c.id === s.activeId)!.status = "exhausted";
-      s.hidden = [];
       s.current = null;
       s.activeId = null;
       s.answerTeam = null;
@@ -993,7 +976,13 @@ export function transition(
         stop("BOARD");
       } else if (s.teams.red.score === s.teams.blue.score) {
         s.current = s.sudden;
-        stop("SUDDEN_BUZZ");
+        s.suddenDeath = true;
+        s.double = false;
+        s.coffin = false;
+        s.stealPoints = false;
+        s.hush = null;
+        s.result = "";
+        stop("MAIN");
       } else {
         s.winner = s.teams.red.score > s.teams.blue.score ? "red" : "blue";
         stop("FINISHED");

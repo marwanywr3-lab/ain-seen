@@ -1609,3 +1609,49 @@ body:has(.new-categories) .resume-match { top:12px; bottom:auto; }
 .guess-promo > section { display: flex; justify-content: center; width: min(355px, 100%); }
 .mime-count { display: block; font-size: clamp(4rem, 22vw, 8rem); font-weight: 900; line-height: 1.2; text-align: center; }
 .question-title-row > h2.story { font-size: clamp(1.1rem, 4.2vw, 1.5rem); line-height: 2; text-align: start; }
+
+/* Category search and the primary / subcategory filter */
+.category-filters { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; align-items:center; margin:12px 0; }
+.category-filters .view-switch { margin:0; }
+.category-search { flex:1 1 220px; max-width:420px; min-height:44px; padding:8px 16px; border-radius:999px; border:2px solid #2f8dff55; font:inherit; background:#fff; color:#0b2545; margin:0; }
+.country-select { display:flex; gap:8px; align-items:center; justify-content:center; margin:8px 0; }
+.country-select select { width:auto; }
+.country-prompt { position:fixed; inset:0; z-index:60; display:grid; place-items:center; padding:16px; background:#0b254599; }
+.country-prompt > div { width:min(440px,100%); max-height:100%; overflow:auto; background:#fff; color:#0b2545; border-radius:20px; padding:22px; text-align:center; }
+.country-options { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+/* Selected covers: a column beside the cards on a computer, a side drawer on a phone */
+.picker-layout { display:grid; grid-template-columns:minmax(0,1fr) 200px; gap:16px; align-items:start; }
+.picker-main { min-width:0; }
+.picked-rail { position:sticky; top:12px; max-height:calc(100vh - 24px); overflow:auto; background:#fff; color:#0b2545; border-radius:16px; padding:10px; box-shadow:0 4px 14px #0b25451a; }
+.picked-rail-head { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.picked-rail ul { list-style:none; margin:8px 0 0; padding:0; display:grid; gap:8px; }
+.picked-rail li { display:grid; grid-template-columns:48px minmax(0,1fr) auto; gap:8px; align-items:center; font-size:14px; }
+.picked-rail li img { width:48px; height:48px; object-fit:cover; border-radius:10px; }
+.picked-rail li button, .drawer-close { min-height:0; width:30px; height:30px; padding:0; margin:0; border-radius:50%; }
+.drawer-close, .drawer-toggle, .drawer-backdrop { display:none; }
+@media (max-width:900px) {
+  .picker-layout { display:block; }
+  .picked-rail { position:fixed; top:0; bottom:0; right:0; z-index:41; width:min(280px,82vw); max-height:none; border-radius:16px 0 0 16px; padding:calc(14px + env(safe-area-inset-top,0px)) 12px 14px; transform:translateX(105%); visibility:hidden; transition:transform .2s, visibility .2s; }
+  .picked-rail.open { transform:none; visibility:visible; }
+  .drawer-close { display:block; }
+  .drawer-backdrop { display:block; position:fixed; inset:0; z-index:40; background:#0b254566; }
+  .drawer-toggle { display:inline-flex; gap:6px; align-items:center; position:fixed; z-index:31; left:10px; bottom:calc(86px + env(safe-area-inset-bottom,0px)); width:auto; margin:0; padding:8px 14px; border-radius:999px; background:#0b2545; color:#fff; box-shadow:0 4px 14px #0b254544; }
+}
+/* The start button stays at the bottom of a phone screen */
+@media (max-width:650px) {
+  .category-confirm, .start-bar { position:fixed; left:0; right:0; bottom:0; z-index:30; padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px)); background:#fffffff2; box-shadow:0 -4px 16px #0b254526; max-height:60vh; overflow:auto; text-align:center; }
+  .category-confirm > button, .start-bar > button { width:100%; margin:0; }
+  body:has(.category-confirm), body:has(.start-bar) { padding-bottom:96px; }
+  body:has(.category-confirm) .resume-match { bottom:140px; }
+}
+/* Answering out loud */
+.reveal-controls, .award-controls { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin:14px 0; }
+.award-controls h3 { flex-basis:100%; text-align:center; margin:0; }
+.award-controls button { min-width:140px; }
+.award-controls .award.red { background:#bd3540; color:#fff; }
+.award-controls .award.blue { background:#205cb5; color:#fff; }
+.award-controls .award.none { background:#667085; color:#fff; }
+.shown-answer { font-size:clamp(20px,4vw,30px); text-align:center; }
+.floor-option { display:flex; gap:10px; align-items:center; }
+.floor-option input { width:22px; height:22px; margin:0; flex:0 0 auto; }
+.member-row .kick { color:#b42318; }

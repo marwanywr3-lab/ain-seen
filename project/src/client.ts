@@ -112,6 +112,10 @@ export function useRoom(base: string, code: string, key: string) {
           setError("الغرفة انتهت أو رابط الدخول غير صالح");
           return;
         }
+        if (e.reason === "removed") {
+          setError("المقدم أخرجك من الغرفة");
+          return;
+        }
         if (e.reason === "session replaced") {
           setError("تم فتح حساب القائد على جهاز آخر");
           return;

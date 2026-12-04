@@ -5,8 +5,9 @@ import { CategoryPicker } from "./CategoryPicker";
 import { clearHandedCategories, handedCategories } from "./picked";
 import { categoryFor, mimeChallenge } from "./catalog";
 import { MimeEyes, MimeSeconds, MimeStage } from "./MimeRound";
-import { createGame, DEFAULT_MIME_SECONDS, defaultHelpers,parseQuestions, validHelpers, type GameAction, type JokerCard, type TeamId, other } from "./engine";
-import { HelperNotices, HelperPicker, HelperTrays, OpenArt, OpenJudge } from "./MatchExtras";
+import { createGame, DEFAULT_MIME_SECONDS, DEFAULT_TURN_SECONDS, defaultHelpers,parseQuestions, validHelpers, type GameAction, type JokerCard, type TeamId, other } from "./engine";
+import { AwardControls, FloorOption, HelperNotices, HelperPicker, HelperTrays, OpenArt, RevealControls } from "./MatchExtras";
+import { validChoiceCount } from "./catalog";
 import { askedQuestions, noteAsked } from "./asked";
 import { useAinSeenEngine } from "./useAinSeenEngine";
 import { FinishScreen } from "./FinishScreen";
@@ -32,17 +33,17 @@ export function OfflineApp() {
     "الفريق الأزرق",
   ]);
   const [ids, setIds] = useState<string[]>(handedCategories);
-  const [handed] = useState(() => handedCategories().length === 6);
+  const [handed] = useState(() => validChoiceCount(handedCategories().length));
   useEffect(clearHandedCategories, []);
   const [colors, setColors] = useState<[string, string]>(["#bd3540", "#205cb5"]);
-  const [seconds, setSeconds] = useState(20);
+  const [seconds, setSeconds] = useState(DEFAULT_TURN_SECONDS);
+  const [allowNegative, setAllowNegative] = useState(false);
   const [mimeSeconds, setMimeSeconds] = useState(DEFAULT_MIME_SECONDS);
   const [helpers, setHelpers] = useState<Record<TeamId, JokerCard[]>>({ red: [...defaultHelpers], blue: [...defaultHelpers] });
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
   const [cached, setCached] = useState(false);
   const [availableQuestions, setAvailableQuestions] = useState<ReturnType<typeof parseQuestions> | null>(null);
-  const [reveal, setReveal] = useState(false);
   useEffect(() => {
     if (!serviceReady) return;
     let live = true;
@@ -86,7 +87,6 @@ export function OfflineApp() {
     void prepare();
     return () => { live = false; };
   }, [base, serviceReady]);
-  useEffect(() => setReveal(false), [s?.current?.id, s?.phase]);
   useEffect(() => {
     if (s?.current) (s.current.wordIds ?? [s.current.id]).forEach(noteAsked);
   }, [s?.current?.id]);
@@ -113,6 +113,7 @@ export function OfflineApp() {
           askedQuestions(),
           helpers,
           mimeSeconds,
+          allowNegative,
         ),
       );
     } catch (e) {
@@ -132,7 +133,7 @@ export function OfflineApp() {
       </div>
       <p>
         مقدم وفريقان على الجهاز نفسه، دون غرف أو جوالات. يمكن للمقدم المشاركة مع
-        أي فريق؛ الإجابة الصحيحة مخفية حتى انتهاء السؤال.
+        أي فريق؛ الإجابة مخفية حتى تضغطون «أظهر الإجابة».
       </p>
       <p role="status">
         {cached
@@ -182,6 +183,7 @@ export function OfflineApp() {
               />
             </label>
             {ids.includes(mimeChallenge.id) && <MimeSeconds value={mimeSeconds} onChange={setMimeSeconds} />}
+            <FloorOption allowNegative={allowNegative} onChange={setAllowNegative} />
             <p>
               {ready
                 ? "بنك الأسئلة المتزامن جاهز على هذا الجهاز."
@@ -199,11 +201,11 @@ export function OfflineApp() {
           <CategoryPicker value={ids} onChange={setIds}>
             <button
               disabled={
-                !ready || ids.length !== 6 || names.some((n) => !n.trim()) || !validHelpers(helpers.red) || !validHelpers(helpers.blue)
+                !ready || !validChoiceCount(ids.length) || names.some((n) => !n.trim()) || !validHelpers(helpers.red) || !validHelpers(helpers.blue)
               }
               onClick={() => void begin()}
             >
-              ابدأ مباراة أوفلاين · ٣٦ سؤالًا
+              ابدأ مباراة أوفلاين · {(Math.max(ids.length, 6) * 6).toLocaleString("ar-SA")} سؤالًا
             </button>
           </CategoryPicker>
         </>
@@ -287,8 +289,9 @@ export function OfflineApp() {
                 </>
               ) : (
                 <>
+                  {s.suddenDeath && <p className="pill">سؤال الفاصل</p>}
                   <div className="question-title-row"><h2 className={s.current?.open?.kind === "dots" ? "dotless" : s.current?.open?.kind === "plot" ? "story" : ""}>{s.current?.question}</h2></div>
-                  <OpenArt open={s.current?.open} revealed={s.phase === "RESOLUTION" || reveal} />
+                  <OpenArt open={s.current?.open} revealed={s.phase === "ANSWER" || s.phase === "RESOLUTION"} />
                   {s.phase === "MAIN" && s.current?.mime && (
                     <MimeStage
                       remaining={remaining}
@@ -303,46 +306,28 @@ export function OfflineApp() {
                     </p>
                   )}
                   <HelperNotices game={s} calling={calling} callSeconds={callSeconds} />
-                  {["MAIN", "STEAL_ANSWER"].includes(s.phase) && s.current?.open && s.answerTeam && (
+                  {s.phase === "MAIN" && !s.current?.guess && !s.current?.mime && (
                     <>
-                      {reveal ? (
-                        <p><b>الإجابة:</b> {s.current.answer}</p>
-                      ) : (
-                        <button onClick={() => setReveal(true)}>أظهر الإجابة</button>
-                      )}
-                      <OpenJudge name={s.teams[s.answerTeam].name} onJudge={(correct) => send({ type: "JUDGE", correct })} />
+                      {s.deadline === null && s.result && <p role="status">{s.result}</p>}
+                      {!s.suddenDeath && !s.coffin && <p>الدور على {s.teams[s.turn].name}: جاوبوا بصوت عالي.</p>}
+                      <RevealControls
+                        canReveal
+                        canSkip={!s.suddenDeath}
+                        onReveal={() => send({ type: "REVEAL_ANSWER" })}
+                        onSkip={() => send({ type: "SKIP_QUESTION" })}
+                      />
                     </>
                   )}
-                  {["MAIN", "STEAL_ANSWER", "SUDDEN_ANSWER"].includes(
-                    s.phase,
-                  ) &&
-                    s.answerTeam &&
-                    !s.current?.open &&
-                    !s.current?.mime && (
-                      <>
-                        <p>
-                          إجابة فريق {s.teams[s.answerTeam].name}؛ يختارها
-                          الفريق أو المقدم نيابة عنه.
-                        </p>
-                        <div className="options">
-                          {s.current?.options.map((o, i) => (
-                            <button
-                              key={i}
-                              disabled={s.hidden.includes(i)}
-                              onClick={() =>
-                                send({
-                                  type: "SUBMIT_ANSWER",
-                                  team: s.answerTeam!,
-                                  index: i,
-                                })
-                              }
-                            >
-                              {o}
-                            </button>
-                          ))}
-                        </div>
-                      </>
-                    )}
+                  {s.phase === "ANSWER" && (
+                    <>
+                      <p className="shown-answer"><b>الإجابة:</b> {s.current?.answer}</p>
+                      <AwardControls
+                        names={{ red: s.teams.red.name, blue: s.teams.blue.name }}
+                        only={s.coffin ? other(s.turn) : null}
+                        onAward={(winner) => send({ type: "AWARD", winner })}
+                      />
+                    </>
+                  )}
                   {s.phase === "MAIN" && s.current?.guess && (
                     <>
                       <p>اسألوا أسئلة جوابها «نعم» أو «لا». المقدم يحدد من خمّن أول.</p>
@@ -352,27 +337,9 @@ export function OfflineApp() {
                       />
                     </>
                   )}
-                  {s.phase === "MAIN" && !s.current?.guess && !s.current?.mime && (
+                  {s.phase === "MAIN" && !s.suddenDeath && !s.current?.guess && !s.current?.mime && (
                     <HelperTrays game={s} calling={calling} can={() => true} onUse={(team, card) => send({ type: "USE_JOKER", team, card })} />
                   )}
-                  {s.phase === "STEAL_BUZZ" && (
-                    <button
-                      onClick={() =>
-                        send({ type: "BUZZ_STEAL", team: other(s.turn) })
-                      }
-                    >
-                      خطف: {s.teams[other(s.turn)].name}
-                    </button>
-                  )}
-                  {s.phase === "SUDDEN_BUZZ" &&
-                    (["red", "blue"] as const).map((t) => (
-                      <button
-                        key={t}
-                        onClick={() => send({ type: "BUZZ_SUDDEN", team: t })}
-                      >
-                        {s.teams[t].name} · بزر الفاصل
-                      </button>
-                    ))}
                   {s.phase === "RESOLUTION" && (
                     <>
                       <h2>{s.result}</h2>
