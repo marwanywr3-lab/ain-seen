@@ -56,7 +56,7 @@ test("an open question is awarded once its answer is shown", () => {
   let s = ask(start(), "letters-ar");
   assert.equal(project(s, "red")!.current!.answer, undefined);
   assert.ok(!validCommand({ type: "AWARD" }));
-  assert.ok(!validCommand({ type: "USE_JOKER", team: "red", card: "FIFTY_FIFTY" }));
+  assert.strictEqual(transition(s, { type: "USE_JOKER", team: s.turn, card: "FIFTY_FIFTY" }, 2), s);
   const team = s.turn;
   const points = s.current!.points;
   s = transition(s, { type: "REVEAL_ANSWER" }, 2);

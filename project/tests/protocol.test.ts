@@ -85,7 +85,7 @@ test("round history is only revealed after the game ends", () => {
 });
 test("wire validation rejects timer injection and invalid team/winner/card", () => {
   assert.equal(validCommand({ type: "EXPIRE_TIMER", timerId: 1 }), false);
-  assert.equal(validCommand({ type: "SUBMIT_ANSWER", team: "red", index: 0 }), false);
+  assert.equal(validCommand({ type: "SUBMIT_ANSWER", team: "red", index: 4 }), false);
   assert.equal(validCommand({ type: "AWARD", winner: "host" }), false);
   assert.equal(validCommand({ type: "USE_JOKER", team: "red", card: "FAKE" }), false);
 });
