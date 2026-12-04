@@ -22,15 +22,23 @@ export interface GuessChallenge {
   image: string;
   guess: true;
 }
+/** «بدون صوت»: one player acts a word out; also a category and a game of its own. */
+export interface MimeChallenge {
+  id: string;
+  name: string;
+  image: string;
+  mime: true;
+}
 /** A category whose cells have no options: the host judges what is said. */
 export interface OpenCategory {
-  id: "dots" | "zoom" | "letters-ar" | "letters-en";
+  id: "plot" | "dots" | "zoom" | "letters-ar" | "letters-en";
   name: string;
   image: string;
   open: true;
 }
-export type Choice = Category | CategoryList | GuessChallenge | OpenCategory;
+export type Choice = Category | CategoryList | GuessChallenge | MimeChallenge | OpenCategory;
 export const openCategories: readonly OpenCategory[] = [
+  { id: "plot", name: "قصة فلم", image: "./redesign/lists/plot.png", open: true },
   { id: "dots", name: "بدون نقاط", image: "./redesign/lists/dots.png", open: true },
   { id: "zoom", name: "زووم إن", image: "./redesign/lists/zoom.png", open: true },
   { id: "letters-ar", name: "حروف عربي", image: "./redesign/lists/letters-ar.png", open: true },
@@ -39,6 +47,13 @@ export const openCategories: readonly OpenCategory[] = [
 export const guessChallenge: GuessChallenge = {
   id: "guess", name: "تحدي التخمين", image: "./redesign/lists/guess.png", guess: true,
 };
+export const mimeChallenge: MimeChallenge = {
+  id: "mime", name: "بدون صوت", image: "./redesign/lists/mime.png", mime: true,
+};
+/** The choices that are not groups of bank questions, in the order they are offered. */
+export const challenges: readonly (GuessChallenge | MimeChallenge | OpenCategory)[] = [
+  guessChallenge, mimeChallenge, ...openCategories,
+];
 export const categories: readonly Category[] = metadata;
 export const lists: readonly CategoryList[] = [
   {
@@ -68,27 +83,30 @@ export const SOLO_QUESTION_COUNT = 18;
 export const defaultCategories = categories.slice(0, 6).map((c) => c.id);
 export const isList = (choice: Choice): choice is CategoryList => "members" in choice;
 export const isGuess = (choice: Choice): choice is GuessChallenge => "guess" in choice;
+export const isMime = (choice: Choice): choice is MimeChallenge => "mime" in choice;
 export const isOpenCategory = (choice: Choice): choice is OpenCategory => "open" in choice;
 export const choiceFor = (id: string): Choice | undefined =>
   categories.find((c) => c.id === id) ??
   lists.find((l) => l.id === id) ??
-  (id === guessChallenge.id ? guessChallenge : openCategories.find((c) => c.id === id));
+  challenges.find((c) => c.id === id);
 export const choiceImage = (choice: Choice): string =>
   "image" in choice ? choice.image : `./redesign/categories/${choice.id}.webp`;
 export const choiceNamed = (name: string): Choice | undefined =>
   categories.find((c) => c.name === name) ??
   lists.find((l) => l.name === name) ??
-  (name === guessChallenge.name ? guessChallenge : openCategories.find((c) => c.name === name));
+  challenges.find((c) => c.name === name);
 export const isChoice = (id: unknown): boolean =>
   typeof id === "string" && choiceFor(id) !== undefined;
 /** Whether a question belongs to a category, or to any category of a list. */
 export const questionInChoice = (q: { categoryId: string }, choice: Choice): boolean =>
   isList(choice) ? choice.members.includes(q.categoryId) : q.categoryId === choice.id;
-/** The separate guessing game is selected by its id alone. */
+/** The separate guessing and mime games are selected by their id alone. */
 export const isGuessGame = (ids: readonly unknown[]): boolean =>
   ids.length === 1 && ids[0] === guessChallenge.id;
+export const isMimeGame = (ids: readonly unknown[]): boolean =>
+  ids.length === 1 && ids[0] === mimeChallenge.id;
 export function selection(input: unknown): string[] {
-  if (Array.isArray(input) && isGuessGame(input)) return [guessChallenge.id];
+  if (Array.isArray(input) && (isGuessGame(input) || isMimeGame(input))) return [input[0] as string];
   if (
     !Array.isArray(input) ||
     input.length !== 6 ||

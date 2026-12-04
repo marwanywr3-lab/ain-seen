@@ -6,6 +6,9 @@ import {
   guessChallenge,
   isGuess,
   isGuessGame,
+  isMime,
+  isMimeGame,
+  mimeChallenge,
   questionInChoice,
   selection,
   type Choice,
@@ -15,6 +18,8 @@ import {
 import { arabicLetters, dotSentences, englishLetters, undot } from "./extra-content.ts";
 import { zoomItems } from "./zoom-items.ts";
 import { guessTopics } from "./guess-words.ts";
+import { mimeTypes } from "./mime-words.ts";
+import { plotStories } from "./plot-stories.ts";
 export type TeamId = "red" | "blue";
 export type JokerCard =
   | "FREEZE"
@@ -57,6 +62,16 @@ export const validHelpers = (cards: unknown): cards is JokerCard[] =>
 export const FRIEND_SECONDS = 30;
 /** Offered lengths of a guessing round, in seconds; 0 plays without a timer. */
 export const GUESS_SECONDS = [0, 60, 120, 180] as const;
+/** Offered lengths of a «بدون صوت» turn, in seconds. */
+export const MIME_SECONDS = [30, 60, 90, 120, 180] as const;
+export const DEFAULT_MIME_SECONDS = 60;
+/** The count before the acting time starts; it is part of the deadline. */
+export const MIME_COUNTDOWN = 3;
+/** A whole story takes reading: «قصة فلم» never gets less than this. */
+export const PLOT_SECONDS = 60;
+/** The answering time of a question in the main phase. */
+export const mainSeconds = (s: { turnSeconds?: number }, q: { open?: { kind: string } } | null) =>
+  q?.open?.kind === "plot" ? Math.max(PLOT_SECONDS, s.turnSeconds ?? 20) : (s.turnSeconds ?? 20);
 export type Phase =
   | "BOARD"
   | "PREPARE"
@@ -84,7 +99,9 @@ export interface Question {
   guess?: Record<TeamId, string>;
   wordIds?: number[];
   /** No options: the host judges the spoken answer. */
-  open?: { kind: "dots" | "zoom" | "letter"; letter?: string; image?: string; focus?: [number, number] };
+  open?: { kind: "plot" | "dots" | "zoom" | "letter"; letter?: string; image?: string; focus?: [number, number] };
+  /** «بدون صوت»: the type of the word; the word itself is the answer. */
+  mime?: string;
 }
 export interface Team {
   id: TeamId;
@@ -157,6 +174,9 @@ export interface GameState {
   friendRemain?: number | null;
   /** «تحدي التخمين»: the score counts rounds won, and only the host ends the game. */
   guessGame?: boolean;
+  /** The separate «بدون صوت» game; it is scored and ended like the guessing game. */
+  mimeGame?: boolean;
+  mimeSeconds?: number;
   /** Words already shown, oldest first. */
   guessAsked?: number[];
 }
@@ -167,6 +187,7 @@ export type GameAction =
   | { type: "GUESS_ROUND"; topic: number | null }
   | { type: "GUESS_RESULT"; winner: TeamId | null }
   | { type: "JUDGE"; correct: boolean }
+  | { type: "MIME_START"; team: TeamId }
   | { type: "USE_JOKER"; team: TeamId; card: JokerCard }
   | { type: "SUBMIT_ANSWER"; team: TeamId; index: number }
   | { type: "EXPIRE_TIMER"; timerId: number }
@@ -333,6 +354,16 @@ export function createGuessGame(
     answerTeam: null,
   };
 }
+/** The separate «بدون صوت» game: same shape, one actor per round, teams alternate. */
+export function createMimeGame(
+  names: [string, string],
+  seed: number,
+  asked: readonly number[] = [],
+  mimeSeconds: number = DEFAULT_MIME_SECONDS,
+): GameState {
+  const game = createGuessGame(names, seed, asked);
+  return { ...game, mimeGame: true, mimeSeconds, sudden: { ...game.sudden, category: mimeChallenge.name, categoryId: mimeChallenge.id } };
+}
 /**
  * The six cells of «تحدي التخمين» inside a match: both teams get a word of the same topic and level.
  * Words never shown to this device come first; when none are left, the oldest ones return.
@@ -392,9 +423,70 @@ function guessCells(
     }
   return cells;
 }
+const mimeId = (type: number, level: number, i: number) => 950000 + type * 1000 + level * 100 + i;
+function mimeCell(id: string, questionId: number, choice: { id: string; name: string }, level: number, type: string, word: string, wordId: number): Cell {
+  const question: Question = {
+    id: questionId,
+    category: choice.name,
+    categoryId: choice.id,
+    points: POINTS[level]!,
+    difficulty: ["سهل", "متوسط", "صعب"][level]!,
+    question: `${choice.name} · النوع: ${type}`,
+    options: [],
+    answer: word,
+    hint: "",
+    mime: type,
+    wordIds: [wordId],
+  };
+  return { id, category: question.category, categoryId: question.categoryId, points: question.points, status: "available", question, fallback: question };
+}
+/**
+ * One round of the separate «بدون صوت» game: a word of the chosen type, of any level.
+ * Words never shown to this device come first; when none are left, the oldest ones return.
+ */
+function mimeRound(s: GameState, chosen: number | null): Cell {
+  const next = (size: number) => {
+    s.seed = random(s.seed);
+    return (s.seed >>> 8) % size;
+  };
+  const asked = s.guessAsked ?? [];
+  const seenAt = new Map(asked.map((id, at) => [id, at]));
+  const t = chosen ?? next(mimeTypes.length);
+  const words = mimeTypes[t]!.levels.flatMap((list, level) => list.map((word, i) => ({ id: mimeId(t, level, i), word, level })));
+  const oldest = Math.min(...words.map((w) => seenAt.get(w.id) ?? -1));
+  const pool = words.filter((w) => (seenAt.get(w.id) ?? -1) === oldest);
+  const word = pool[next(pool.length)]!;
+  s.guessAsked = [...asked.filter((id) => id !== word.id), word.id].slice(-ASKED_LIMIT);
+  const cell = mimeCell(`${mimeChallenge.id}:${s.cells.length}`, 810000 + s.cells.length, mimeChallenge, word.level, mimeTypes[t]!.name, word.word, word.id);
+  return cell;
+}
+/** The six cells of «بدون صوت» inside a match: two per level, each of a random type. */
+function mimeCells(choice: Choice, asked: readonly number[], next: (size: number) => number): Cell[] {
+  const seenAt = new Map(asked.map((id, at) => [id, at]));
+  const used = new Set<number>();
+  const cells: Cell[] = [];
+  for (const [level] of POINTS.entries())
+    for (let slot = 0; slot < 2; slot++) {
+      const t = next(mimeTypes.length);
+      const left = mimeTypes[t]!.levels[level]!.map((word, i) => ({ id: mimeId(t, level, i), word })).filter((w) => !used.has(w.id));
+      const oldest = Math.min(...left.map((w) => seenAt.get(w.id) ?? -1));
+      const pool = left.filter((w) => (seenAt.get(w.id) ?? -1) === oldest);
+      const word = pool[next(pool.length)]!;
+      used.add(word.id);
+      cells.push(mimeCell(`${choice.id}:${POINTS[level]}:${slot}`, 820000 + level * 2 + slot, choice, level, mimeTypes[t]!.name, word.word, word.id));
+    }
+  return cells;
+}
 type OpenDraft = Pick<Question, "question" | "answer" | "open">;
 /** The items of an open category, level by level, with the id base that remembers them. */
 function openPool(id: OpenCategory["id"]): { base: number; levels: OpenDraft[][] } {
+  if (id === "plot")
+    return {
+      base: 960000,
+      levels: plotStories.map((level) =>
+        level.map(([story, answer]): OpenDraft => ({ question: story, answer, open: { kind: "plot" } })),
+      ),
+    };
   if (id === "dots")
     return {
       base: 910000,
@@ -481,11 +573,13 @@ export function createGame(
   turnSeconds = 20,
   asked: readonly number[] = [],
   helpers?: Partial<Record<TeamId, readonly JokerCard[]>>,
+  mimeSeconds: number = DEFAULT_MIME_SECONDS,
 ): GameState {
   if (!Number.isInteger(turnSeconds) || turnSeconds < 20 || turnSeconds > 120)
     throw Error("مدة الدور يجب أن تكون من ٢٠ إلى ١٢٠ ثانية");
   const selected = selection(categoryIds);
   if (isGuessGame(selected)) return createGuessGame(names, seed, asked);
+  if (isMimeGame(selected)) return createMimeGame(names, seed, asked, mimeSeconds);
   const categories = selected.map((id) => choiceFor(id)!);
   let cursor = seed >>> 0;
   const pick = (pool: Question[]) => {
@@ -517,6 +611,10 @@ export function createGame(
     }
     if (isOpenCategory(category)) {
       cells.push(...openCells(category, asked, next));
+      continue;
+    }
+    if (isMime(category)) {
+      cells.push(...mimeCells(category, asked, next));
       continue;
     }
     for (const points of POINTS)
@@ -561,6 +659,7 @@ export function createGame(
     currentAttempts: [],
     currentHelpers: [],
     turnSeconds,
+    mimeSeconds,
     phase: "BOARD",
     teams: {
       red: { ...newTeam("red", names[0]), inventory: [...(helpers?.red ?? helperCards)] },
@@ -684,8 +783,8 @@ export function transition(
   switch (action.type) {
     case "GUESS_ROUND": {
       if (!s.guessGame || s.phase !== "BOARD") return state;
-      if (action.topic !== null && !guessTopics[action.topic]) return state;
-      const cell = guessRound(s, action.topic);
+      if (action.topic !== null && !(s.mimeGame ? mimeTypes : guessTopics)[action.topic]) return state;
+      const cell = s.mimeGame ? mimeRound(s, action.topic) : guessRound(s, action.topic);
       s.cells.push(cell);
       open(cell);
       break;
@@ -704,19 +803,25 @@ export function transition(
         s.phase !== "PREPARE" ||
         action.team !== s.turn ||
         s.teams[action.team].doubleUsed ||
-        s.current?.guess
+        s.current?.guess ||
+        s.current?.mime
       )
         return state;
       s.double = true;
       s.teams[action.team].doubleUsed = true;
       break;
     case "REVEAL_QUESTION":
-      if (s.phase !== "PREPARE") return state;
+      // A mime turn starts with MIME_START, which adds the count before the time.
+      if (s.phase !== "PREPARE" || s.current?.mime) return state;
       if (s.current?.guess) {
         s.guessSeconds = action.seconds ?? 120;
         if (s.guessSeconds) timed("MAIN", s.guessSeconds * 1000);
         else stop("MAIN");
-      } else timed("MAIN", (s.turnSeconds ?? 20) * 1000);
+      } else timed("MAIN", mainSeconds(s, s.current) * 1000);
+      break;
+    case "MIME_START":
+      if (s.phase !== "PREPARE" || !s.current?.mime || action.team !== s.turn) return state;
+      timed("MAIN", (MIME_COUNTDOWN + (s.mimeSeconds ?? DEFAULT_MIME_SECONDS)) * 1000);
       break;
     case "GUESS_RESULT":
       if (
@@ -732,7 +837,15 @@ export function transition(
       );
       break;
     case "JUDGE":
-      if (!s.current?.open || !["MAIN", "STEAL_ANSWER"].includes(s.phase)) return state;
+      if (s.current?.mime) {
+        // Nothing can be guessed while the count is still running.
+        if (s.phase !== "MAIN" || s.deadline! - now > (s.mimeSeconds ?? DEFAULT_MIME_SECONDS) * 1000) return state;
+        (s.currentAttempts ??= []).push({ team:s.turn, option:action.correct ? "صح" : "خطأ", correct:action.correct, phase:s.phase });
+        if (action.correct) score(s.turn, s.guessGame ? 1 : s.current.points, "تمثيل صحيح");
+        resolve(action.correct ? `خمّنها ${s.teams[s.turn].name}` : "ما خمّنوها");
+        break;
+      }
+      if (!s.current?.open ||!["MAIN", "STEAL_ANSWER"].includes(s.phase)) return state;
       (s.currentAttempts ??= []).push({ team:s.answerTeam ?? s.turn, option:action.correct ? "صح" : "خطأ", correct:action.correct, phase:s.phase });
       answered(action.correct);
       break;
@@ -743,6 +856,7 @@ export function transition(
         !when.includes(s.phase) ||
         !s.current ||
         s.current.guess ||
+        s.current.mime ||
         !s.teams[action.team].inventory.includes(action.card) ||
         (action.card === "FREEZE" ? action.team === s.turn : action.team !== s.turn)
       )
@@ -844,6 +958,7 @@ export function transition(
       )
         return state;
       if (s.phase === "MAIN" && s.current?.guess) resolve("انتهى وقت التخمين");
+      else if (s.phase === "MAIN" && s.current?.mime) resolve("انتهى الوقت");
       else if (s.phase === "MAIN") {
         (s.currentAttempts ??= []).push({ team:s.turn, option:null, correct:null, phase:s.phase });
         mainFailed();

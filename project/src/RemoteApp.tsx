@@ -8,6 +8,8 @@ import { OfflineApp } from "./OfflineApp";
 import { CategoriesPage } from "./CategoriesPage";
 import { GuessGame } from "./GuessGame";
 import { GuessOffline } from "./GuessOffline";
+import { MimeOffline } from "./MimeOffline";
+import { MimeEyes, MimeSeconds, MimeStage, MimeTypePick } from "./MimeRound";
 import { handCategories, type PlayMode } from "./picked";
 import { CategoryPicker } from "./CategoryPicker";
 import { NewCategories } from "./NewCategories";
@@ -15,7 +17,7 @@ import { ResumeMatch, noteRoom } from "./ResumeMatch";
 import { SoloChallenge } from "./SoloChallenge";
 import { QuestionDashboard } from "./QuestionDashboard";
 import { QuestionSuggestion } from "./QuestionSuggestion";
-import { choiceFor, choiceImage, categoryFor, guessChallenge, isGuessGame } from "./catalog";
+import { choiceFor, choiceImage, categoryFor, guessChallenge, mimeChallenge, isGuessGame, isMimeGame } from "./catalog";
 import {
   createContext,
   useContext,
@@ -26,7 +28,7 @@ import {
 } from "react";
 import { api, useServiceUrl, useRoom } from "./client";
 import type { Mode, Role, RoomCommand, RoomView } from "./protocol";
-import { cardHelp, cardNames, defaultHelpers, helperCards, HELPERS_PER_TEAM, other, type JokerCard, type TeamId } from "./engine";
+import { cardHelp, cardNames, DEFAULT_MIME_SECONDS, mainSeconds, defaultHelpers,helperCards, HELPERS_PER_TEAM, other, type JokerCard, type TeamId } from "./engine";
 import { HelperNotices, HelperPicker, HelperTrays, OpenArt, OpenJudge } from "./MatchExtras";
 import { Admin } from "./admin";
 import { create as createQR } from "qrcode";
@@ -267,8 +269,8 @@ export default function RemoteApp() {
   // The online setup sits under the hero, so arriving there brings it into view.
   useEffect(() => {
     if (route === "#online") document.getElementById("online-setup")?.scrollIntoView();
-    else if (route === "#guess-card") document.getElementById("guess-card")?.scrollIntoView({ block: "center" });
-    else if (["#categories", "#offline", "#solo", "#guess", "#guess-offline"].includes(route)) window.scrollTo(0, 0);
+    else if (route === "#guess-card" || route === "#mime-card") document.getElementById(route.slice(1))?.scrollIntoView({ block: "center" });
+    else if (["#categories", "#offline", "#solo", "#guess", "#guess-offline", "#mime", "#mime-offline"].includes(route)) window.scrollTo(0, 0);
   }, [route]);
   const playWith = (play: PlayMode, ids: string[]) => {
     if (play === "online") setCategoryIds(ids);
@@ -349,8 +351,11 @@ export default function RemoteApp() {
         <OfflineApp />
       ) : route === "#guess-offline" ? (
         <GuessOffline names={names} />
-      ) : route === "#guess" ? (
+      ) : route === "#mime-offline" ? (
+        <MimeOffline names={names} />
+      ) : route === "#guess" || route === "#mime" ? (
         <GuessGame
+          kind={route === "#mime" ? "mime" : "guess"}
           names={names}
           onNames={setNames}
           mode={mode}
@@ -358,7 +363,7 @@ export default function RemoteApp() {
           disabled={!serviceReady}
           creating={creating}
           error={error}
-          onCreate={() => void create([guessChallenge.id])}
+          onCreate={() => void create([route === "#mime" ? mimeChallenge.id : guessChallenge.id])}
         />
       ) : route === "#admin" ? (
         <QuestionDashboard base={base} />
@@ -412,6 +417,7 @@ export default function RemoteApp() {
                 <a className="hero-action" href="#online">العب أونلاين</a>
                 <a className="offline-action" href="#offline">العب أوفلاين</a>
                 <a className="solo-action" href="#guess-card">تحدي التخمين</a>
+                <a className="solo-action" href="#mime-card">بدون صوت</a>
                 <a className="solo-action" href="#solo">تحدي فردي (٣ دقائق)</a>
               </div>
               <div className="hero-ecosystem">
@@ -422,13 +428,17 @@ export default function RemoteApp() {
             </div>
           </section>
           {route !== "#online" && (
-            <section className="guess-promo" id="guess-card" aria-labelledby="guess-promo-title">
-              <a className="guess-promo-card" href="#guess">
-                <h2 id="guess-promo-title">{guessChallenge.name}</h2>
-                <img src={guessChallenge.image} alt="" width="400" height="400" />
-                <span className="guess-promo-button">العب</span>
-              </a>
-            </section>
+            <div className="guess-promo">
+              {[guessChallenge, mimeChallenge].map((game) => (
+                <section key={game.id} id={`${game.id}-card`} aria-labelledby={`${game.id}-promo-title`}>
+                  <a className="guess-promo-card" href={`#${game.id}`}>
+                    <h2 id={`${game.id}-promo-title`}>{game.name}</h2>
+                    <img src={game.image} alt="" width="400" height="400" />
+                    <span className="guess-promo-button">العب</span>
+                  </a>
+                </section>
+              ))}
+            </div>
           )}
           {route === "#online" && (<>
           <section className="panel" id="online-setup">
@@ -625,7 +635,12 @@ function Room({
   const openQuestion = s?.current?.open;
   const guessCell = s?.cells.find((c) => c.id === s.activeId)?.category === guessChallenge.name;
   const teamNames = { red: r.names[0], blue: r.names[1] };
-  const guessRoom = isGuessGame(r.categoryIds);
+  const mimeCell = s?.cells.find((c) => c.id === s.activeId)?.category === mimeChallenge.name;
+  const mimeRoom = isMimeGame(r.categoryIds);
+  // A separate challenge game has no board, categories or helpers to set up.
+  const guessRoom = isGuessGame(r.categoryIds) || mimeRoom;
+  const roomName = mimeRoom ? mimeChallenge.name : guessChallenge.name;
+  const mimeSeconds = s?.mimeSeconds ?? r.mimeSeconds ?? DEFAULT_MIME_SECONDS;
   const categoriesDirty =
     JSON.stringify(chosen) !== JSON.stringify(r.categoryIds);
   return (
@@ -692,7 +707,7 @@ function Room({
       )}
       {!s && !host && (
         <section className="panel">
-          <h2>{guessRoom ? guessChallenge.name : "فئات المباراة · ٣٦ سؤالًا"}</h2>
+          <h2>{guessRoom ? roomName : "فئات المباراة · ٣٦ سؤالًا"}</h2>
           {!guessRoom && <p>
             مدة الدور: {(r.turnSeconds ?? 20).toLocaleString("ar-SA")} ثانية
           </p>}
@@ -707,6 +722,11 @@ function Room({
               );
             })}
           </div>
+        </section>
+      )}
+      {!s && host && r.categoryIds.includes(mimeChallenge.id) && (
+        <section className="panel">
+          <MimeSeconds value={mimeSeconds} disabled={!connected} onChange={(seconds) => command({ type: "SET_MIME_SECONDS", seconds })} />
         </section>
       )}
       {!s && host && !guessRoom && (
@@ -857,13 +877,21 @@ function Room({
           )}
           {s.phase === "BOARD" && s.guessGame ? (
             <section className="question panel">
+              {s.mimeGame && <h2>الدور على {s.teams[s.turn].name}</h2>}
               {visibleHost ? (
-                <GuessTopicPick
-                  disabled={!connected || r.paused}
-                  onPick={(topic) => command({ type: "GUESS_ROUND", topic })}
-                />
+                s.mimeGame ? (
+                  <MimeTypePick
+                    disabled={!connected || r.paused}
+                    onPick={(topic) => command({ type: "GUESS_ROUND", topic })}
+                  />
+                ) : (
+                  <GuessTopicPick
+                    disabled={!connected || r.paused}
+                    onPick={(topic) => command({ type: "GUESS_ROUND", topic })}
+                  />
+                )
               ) : (
-                <h2>المقدم يختار موضوع الجولة…</h2>
+                <h2>المقدم يختار {s.mimeGame ? "نوع الكلمة" : "موضوع الجولة"}…</h2>
               )}
             </section>
           ) : s.phase === "BOARD" ? (
@@ -918,6 +946,62 @@ function Room({
                     <p>في الشاشة الواحدة يشغّل المقدم هذه الجولة، ويلزم اختيار «مقدم فقط» قبل المباراة.</p>
                   )}
                 </div>
+              ) : s.phase === "PREPARE" && mimeCell ? (
+                <div className="prepare">
+                  <h1>بدون صوت</h1>
+                  {r.mode === "phones" ? (
+                    <>
+                      {s.current?.mimeWord ? (
+                        <div className="guess-card">
+                          <p>{s.current.question} — كلمتك (لا تقولها):</p>
+                          <strong className="guess-word">{s.current.mimeWord}</strong>
+                          <button
+                            className="primary"
+                            disabled={!connected || r.paused}
+                            onClick={() => command({ type: "MIME_START", team: s.turn })}
+                          >
+                            تم
+                          </button>
+                        </div>
+                      ) : (
+                        <p>{teamNames[s.turn]} يرشّحون لاعب يمثّل، والمقدم يعيّنه قائدًا لفريقه فتظهر الكلمة على جواله.</p>
+                      )}
+                      {visibleHost && (
+                        <>
+                          <LobbyMembers room={r} host={connected} send={command} />
+                          {s.current?.answer && (
+                            <details>
+                              <summary>للمقدم فقط: الكلمة</summary>
+                              {s.current.answer}
+                            </details>
+                          )}
+                          {!s.current?.mimeWord && (
+                            <button
+                              disabled={!connected || r.paused}
+                              onClick={() => command({ type: "MIME_START", team: s.turn })}
+                            >
+                              ابدأ العد
+                            </button>
+                          )}
+                        </>
+                      )}
+                    </>
+                  ) : visibleHost && s.current?.answer ? (
+                    <>
+                      <p>{s.current.question}</p>
+                      <MimeEyes
+                        key={s.round}
+                        word={s.current.answer}
+                        names={teamNames}
+                        turn={s.turn}
+                        disabled={!connected || r.paused}
+                        onDone={() => command({ type: "MIME_START", team: s.turn })}
+                      />
+                    </>
+                  ) : (
+                    <p>في الشاشة الواحدة يشغّل المقدم هذه الجولة، ويلزم اختيار «مقدم فقط» قبل المباراة.</p>
+                  )}
+                </div>
               ) : s.phase === "PREPARE" ? (
                 <div className="prepare">
                   <h1>جاهزين للتحدي؟</h1>
@@ -951,9 +1035,32 @@ function Room({
                 </div>
               ) : (
                 <>
-                  <div className="question-title-row"><h2 className={openQuestion?.kind === "dots" ? "dotless" : ""}>{s.current?.question}</h2></div>
+                  <div className="question-title-row"><h2 className={openQuestion?.kind === "dots" ? "dotless" : openQuestion?.kind === "plot" ? "story" : ""}>{s.current?.question}</h2></div>
                   <OpenArt open={openQuestion} revealed={s.phase === "RESOLUTION"} />
-                  {s.deadline !== null && (
+                  {mimeCell && s.phase === "MAIN" && (
+                    <>
+                      {s.current?.mimeWord && r.mode === "phones" && (
+                        <div className="guess-card">
+                          <p>كلمتك (مثّلها ولا تقولها):</p>
+                          <strong className="guess-word">{s.current.mimeWord}</strong>
+                        </div>
+                      )}
+                      <MimeStage
+                        remaining={remaining}
+                        seconds={mimeSeconds}
+                        name={teamNames[s.turn]}
+                        disabled={!connected || r.paused}
+                        onResult={visibleHost ? (correct) => command({ type: "JUDGE", correct }) : undefined}
+                      />
+                      {visibleHost && r.mode === "phones" && s.current?.answer && (
+                        <details>
+                          <summary>للمقدم فقط: الكلمة</summary>
+                          {s.current.answer}
+                        </details>
+                      )}
+                    </>
+                  )}
+                  {s.deadline !== null && !mimeCell && (
                     <div
                       className={`timer ${remaining < 5000 ? "urgent" : ""}`}
                     >
@@ -963,7 +1070,7 @@ function Room({
                       <div className="track">
                         <i
                           style={{
-                            width: `${Math.min(100, (answerLeft / (s.phase === "MAIN" ? ((guessCell ? s.guessSeconds : s.turnSeconds) || 20) * 1000 : s.phase === "SUDDEN_ANSWER" ? 5000 : 7000)) * 100)}%`,
+                            width: `${Math.min(100, (answerLeft / (s.phase === "MAIN" ? (guessCell ? s.guessSeconds || 20 : mainSeconds(s, s.current)) * 1000 :s.phase === "SUDDEN_ANSWER" ? 5000 : 7000)) * 100)}%`,
                           }}
                         />
                       </div>
@@ -1102,7 +1209,7 @@ function Room({
                       {s.current?.guess ? (
                         <b>كلمة {teamNames.red}: {s.current.guess.red} · كلمة {teamNames.blue}: {s.current.guess.blue}</b>
                       ) : (
-                        <b>الإجابة: {s.current?.answer}</b>
+                        <b>{s.current?.mime ? "الكلمة" : "الإجابة"}: {s.current?.answer}</b>
                       )}
                       <p>{s.current?.hint}</p>
                       {visibleHost && <ScoreCorrection key={s.current?.id} teams={s.teams} onCorrect={(team, score) => command({ type: "CORRECT_SCORE", team, score })} />}
@@ -1117,11 +1224,12 @@ function Room({
                       )}
                     </div>
                   )}
-                  {s.phase === "MAIN" && !guessCell && (
+                  {s.phase === "MAIN" && !guessCell && !mimeCell && (
                     <HelperTrays game={s} calling={calling} can={can} onUse={(team, card) => command({ type: "USE_JOKER", team, card })} />
                   )}
                   {visibleHost &&
                     !guessCell &&
+                    !mimeCell &&
                     s.current?.answer &&
                     s.phase !== "RESOLUTION" && (
                       <details>

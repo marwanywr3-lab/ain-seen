@@ -3,8 +3,9 @@ import { GuessEyes, GuessJudge } from "./GuessRound";
 import { useEffect, useState } from "react";
 import { CategoryPicker } from "./CategoryPicker";
 import { clearHandedCategories, handedCategories } from "./picked";
-import { categoryFor } from "./catalog";
-import { createGame, defaultHelpers, parseQuestions, validHelpers, type GameAction, type JokerCard, type TeamId, other } from "./engine";
+import { categoryFor, mimeChallenge } from "./catalog";
+import { MimeEyes, MimeSeconds, MimeStage } from "./MimeRound";
+import { createGame, DEFAULT_MIME_SECONDS, defaultHelpers,parseQuestions, validHelpers, type GameAction, type JokerCard, type TeamId, other } from "./engine";
 import { HelperNotices, HelperPicker, HelperTrays, OpenArt, OpenJudge } from "./MatchExtras";
 import { askedQuestions, noteAsked } from "./asked";
 import { useAinSeenEngine } from "./useAinSeenEngine";
@@ -35,6 +36,7 @@ export function OfflineApp() {
   useEffect(clearHandedCategories, []);
   const [colors, setColors] = useState<[string, string]>(["#bd3540", "#205cb5"]);
   const [seconds, setSeconds] = useState(20);
+  const [mimeSeconds, setMimeSeconds] = useState(DEFAULT_MIME_SECONDS);
   const [helpers, setHelpers] = useState<Record<TeamId, JokerCard[]>>({ red: [...defaultHelpers], blue: [...defaultHelpers] });
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
@@ -110,6 +112,7 @@ export function OfflineApp() {
           seconds,
           askedQuestions(),
           helpers,
+          mimeSeconds,
         ),
       );
     } catch (e) {
@@ -178,6 +181,7 @@ export function OfflineApp() {
                 onChange={(e) => setSeconds(Number(e.target.value))}
               />
             </label>
+            {ids.includes(mimeChallenge.id) && <MimeSeconds value={mimeSeconds} onChange={setMimeSeconds} />}
             <p>
               {ready
                 ? "بنك الأسئلة المتزامن جاهز على هذا الجهاز."
@@ -246,6 +250,19 @@ export function OfflineApp() {
                     onStart={(seconds) => send({ type: "REVEAL_QUESTION", seconds })}
                   />
                 </>
+              ) : s.phase === "PREPARE" && s.current?.mime ? (
+                <>
+                  <h2>
+                    {s.current.question} · {s.current.points}
+                  </h2>
+                  <MimeEyes
+                    key={s.round}
+                    word={s.current.answer}
+                    names={{ red: s.teams.red.name, blue: s.teams.blue.name }}
+                    turn={s.turn}
+                    onDone={() => send({ type: "MIME_START", team: s.turn })}
+                  />
+                </>
               ) : s.phase === "PREPARE" ? (
                 <>
                   <h2>
@@ -270,9 +287,17 @@ export function OfflineApp() {
                 </>
               ) : (
                 <>
-                  <div className="question-title-row"><h2 className={s.current?.open?.kind === "dots" ? "dotless" : ""}>{s.current?.question}</h2></div>
+                  <div className="question-title-row"><h2 className={s.current?.open?.kind === "dots" ? "dotless" : s.current?.open?.kind === "plot" ? "story" : ""}>{s.current?.question}</h2></div>
                   <OpenArt open={s.current?.open} revealed={s.phase === "RESOLUTION" || reveal} />
-                  {s.deadline !== null && (
+                  {s.phase === "MAIN" && s.current?.mime && (
+                    <MimeStage
+                      remaining={remaining}
+                      seconds={s.mimeSeconds ?? DEFAULT_MIME_SECONDS}
+                      name={s.teams[s.turn].name}
+                      onResult={(correct) => send({ type: "JUDGE", correct })}
+                    />
+                  )}
+                  {s.deadline !== null && !s.current?.mime && (
                     <p role="timer">
                       الوقت: {Math.ceil(answerLeft / 1000)} ثانية
                     </p>
@@ -292,7 +317,8 @@ export function OfflineApp() {
                     s.phase,
                   ) &&
                     s.answerTeam &&
-                    !s.current?.open && (
+                    !s.current?.open &&
+                    !s.current?.mime && (
                       <>
                         <p>
                           إجابة فريق {s.teams[s.answerTeam].name}؛ يختارها
@@ -326,7 +352,7 @@ export function OfflineApp() {
                       />
                     </>
                   )}
-                  {s.phase === "MAIN" && !s.current?.guess && (
+                  {s.phase === "MAIN" && !s.current?.guess && !s.current?.mime && (
                     <HelperTrays game={s} calling={calling} can={() => true} onUse={(team, card) => send({ type: "USE_JOKER", team, card })} />
                   )}
                   {s.phase === "STEAL_BUZZ" && (
@@ -356,7 +382,7 @@ export function OfflineApp() {
                           <b>كلمة {s.teams.red.name}:</b> {s.current.guess.red} · <b>كلمة {s.teams.blue.name}:</b> {s.current.guess.blue}
                         </p>
                       ) : (
-                        <p><b>الإجابة الصحيحة:</b> {s.current?.answer}</p>
+                        <p><b>{s.current?.mime ? "الكلمة:" : "الإجابة الصحيحة:"}</b> {s.current?.answer}</p>
                       )}
                       <ScoreCorrection key={s.current?.id} teams={s.teams} onCorrect={(team, score) => send({ type: "CORRECT_SCORE", team, score })} />
                       <button
