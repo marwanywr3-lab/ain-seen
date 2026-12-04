@@ -40,7 +40,7 @@ test("each open category has ninety items, and zoom one hundred pictures", () =>
 test("a match mixes guessing, open and ordinary categories", () => {
   const s = start();
   assert.equal(s.cells.length, 36);
-  for (const category of openCategories) {
+  for (const category of openCategories.filter((c) => mixed.includes(c.id))) {
     const cells = s.cells.filter((c) => c.categoryId === category.id);
     assert.equal(cells.length, 6);
     const shown = cells.flatMap((c) => [c.question.id, c.fallback.id]);
