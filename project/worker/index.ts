@@ -14,6 +14,7 @@ import {
   type GameState,
   type JokerCard,
   defaultHelpers,
+  DEFAULT_MIME_SECONDS,
   type Question,
 } from "../src/engine";
 import {
@@ -53,6 +54,7 @@ interface Member {
 interface Saved {
   turnSeconds?: number;
   helpers?: Record<"red" | "blue", JokerCard[]>;
+  mimeSeconds?: number;
   schemaVersion: 3;
   categoryIds: string[];
   hostTeam?: "red" | "blue" | null;
@@ -329,6 +331,7 @@ export class GameRoom extends DurableObject<Env> {
     return {
       turnSeconds: s.turnSeconds ?? 20,
       helpers: s.helpers ?? { red: [...defaultHelpers], blue: [...defaultHelpers] },
+      mimeSeconds: s.mimeSeconds ?? DEFAULT_MIME_SECONDS,
       participants: (s.members ?? []).map((m) => ({
         id: m.id,
         name: m.name,
@@ -516,6 +519,9 @@ export class GameRoom extends DurableObject<Env> {
     if (action.type === "SET_TURN_SECONDS") {
       if (s.game) return json({ error: "حدد مدة الدور قبل بدء المباراة" }, 409);
       s.turnSeconds = action.seconds;
+    } else if (action.type === "SET_MIME_SECONDS") {
+      if (s.game) return json({ error: "حدد المؤقت قبل بدء المباراة" }, 409);
+      s.mimeSeconds = action.seconds;
     } else if (action.type === "SET_HELPERS") {
       if (s.game) return json({ error: "اختيار المساعدات قبل المباراة فقط" }, 409);
       s.helpers = {
@@ -546,8 +552,8 @@ export class GameRoom extends DurableObject<Env> {
         s.mode !== "phones" ||
         (s.game &&
           !(["BOARD", "RESOLUTION"].includes(s.game.phase) ||
-            // The player of a guessing round is picked after its cell is chosen.
-            (s.game.phase === "PREPARE" && s.game.current?.guess)))
+            // The player of a guessing or mime round is picked after its cell is chosen.
+            (s.game.phase === "PREPARE" && (s.game.current?.guess || s.game.current?.mime))))
       )
         return json(
           { error: "تعيين القادة متاح قبل البداية وبين الجولات" },
@@ -575,6 +581,7 @@ export class GameRoom extends DurableObject<Env> {
         s.turnSeconds ?? 20,
         s.asked ?? [],
         s.helpers ?? { red: defaultHelpers, blue: defaultHelpers },
+        s.mimeSeconds ?? DEFAULT_MIME_SECONDS,
       );
     } else if (action.type === "PAUSE") {
       if (s.game && s.game.phase !== "BOARD" && s.game.phase !== "RESOLUTION")
