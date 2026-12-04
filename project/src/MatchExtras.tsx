@@ -199,27 +199,20 @@ export function OpenArt({ open, revealed }: { open: Question["open"]; revealed: 
   return null;
 }
 
-/** While the question is up: show its answer to everyone, or skip it. */
-export function RevealControls({
-  disabled = false,
-  canReveal,
-  canSkip,
-  onReveal,
-  onSkip,
-}: {
-  disabled?: boolean;
-  canReveal: boolean;
-  canSkip: boolean;
-  onReveal: () => void;
-  onSkip: () => void;
-}) {
-  if (!canReveal && !canSkip) return null;
+/** Above the question: leave it and go back to the board. */
+export function BackButton({ disabled = false, onBack }: { disabled?: boolean; onBack: () => void }) {
+  return (
+    <div className="back-row">
+      <button type="button" className="back-question" disabled={disabled} onClick={onBack}>ارجع</button>
+    </div>
+  );
+}
+
+/** While the question is up: show its answer to everyone. */
+export function RevealControls({ disabled = false, onReveal }: { disabled?: boolean; onReveal: () => void }) {
   return (
     <div className="reveal-controls">
-      {canReveal && (
-        <button className="primary" disabled={disabled} onClick={onReveal}>👀 أظهر الإجابة</button>
-      )}
-      {canSkip && <button disabled={disabled} onClick={onSkip}>⏭️ تخطي السؤال</button>}
+      <button className="primary" disabled={disabled} onClick={onReveal}>👀 أظهر الإجابة</button>
     </div>
   );
 }
