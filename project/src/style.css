@@ -1619,6 +1619,9 @@ body:has(.new-categories) .resume-match { top:12px; bottom:auto; }
 .country-prompt { position:fixed; inset:0; z-index:60; display:grid; place-items:center; padding:16px; background:#0b254599; }
 .country-prompt > div { width:min(440px,100%); max-height:100%; overflow:auto; background:#fff; color:#0b2545; border-radius:20px; padding:22px; text-align:center; }
 .country-options { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+/* Windows has no flag emoji of its own and shows two letters, so the flags come from Twemoji (CC BY 4.0). */
+@font-face { font-family:"Bulbul Flags"; src:url("https://cdn.jsdelivr.net/npm/country-flag-emoji-polyfill@0.1.8/dist/TwemojiCountryFlags.woff2") format("woff2"); unicode-range:U+1F1E6-1F1FF; font-display:swap; }
+.country-options button, .country-select select { font-family:"Bulbul Flags", Tajawal, Cairo, system-ui, sans-serif; }
 /* Selected covers: a column beside the cards on a computer, a side drawer on a phone */
 .picker-layout { display:grid; grid-template-columns:minmax(0,1fr) 200px; gap:16px; align-items:start; }
 .picker-main { min-width:0; }
