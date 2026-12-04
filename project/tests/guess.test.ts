@@ -85,19 +85,3 @@ test("a timed guessing round ends without a winner", () => {
   assert.equal(s.teams.red.score + s.teams.blue.score, 0);
   assert.ok(!validCommand({ type: "REVEAL_QUESTION", seconds: 5 }));
 });
-test("two answers allows one miss and excludes removing two options", () => {
-  let s = createGame(bank, ["أ", "ب"], 5, quizIds);
-  const cell = s.cells[0]!;
-  s = transition(s, { type: "SELECT_CELL", team: s.turn, cellId: cell.id }, 0);
-  s = transition(s, { type: "REVEAL_QUESTION" }, 0);
-  const team = s.turn;
-  s = transition(s, { type: "USE_JOKER", team, card: "TWO_ANSWERS" }, 1);
-  assert.equal(transition(s, { type: "USE_JOKER", team, card: "FIFTY_FIFTY" }, 2), s);
-  const wrong = s.current!.options.findIndex((o) => o !== s.current!.answer);
-  s = transition(s, { type: "SUBMIT_ANSWER", team, index: wrong }, 3);
-  assert.equal(s.phase, "MAIN");
-  assert.deepEqual(s.hidden, [wrong]);
-  const right = s.current!.options.indexOf(s.current!.answer);
-  s = transition(s, { type: "SUBMIT_ANSWER", team, index: right }, 4);
-  assert.equal(s.teams[team].score, cell.points);
-});

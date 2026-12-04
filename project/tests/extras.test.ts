@@ -49,15 +49,19 @@ test("a match mixes guessing, open and ordinary categories", () => {
   }
 });
 
-test("the host judges an open question and the answer stays hidden until then", () => {
+const settle = (s: GameState, winner: "red" | "blue" | null, at = 3) =>
+  transition(transition(s, { type: "REVEAL_ANSWER" }, at), { type: "AWARD", winner }, at + 1);
+
+test("an open question is awarded once its answer is shown", () => {
   let s = ask(start(), "letters-ar");
   assert.equal(project(s, "red")!.current!.answer, undefined);
-  assert.equal(use(s, "FIFTY_FIFTY"), s);
-  assert.equal(use(s, "TWO_ANSWERS"), s);
-  assert.ok(!validCommand({ type: "JUDGE" }));
+  assert.ok(!validCommand({ type: "AWARD" }));
+  assert.ok(!validCommand({ type: "USE_JOKER", team: "red", card: "FIFTY_FIFTY" }));
   const team = s.turn;
   const points = s.current!.points;
-  s = transition(s, { type: "JUDGE", correct: true }, 2);
+  s = transition(s, { type: "REVEAL_ANSWER" }, 2);
+  assert.ok(project(s, "red")!.current!.answer);
+  s = transition(s, { type: "AWARD", winner: team }, 3);
   assert.equal(s.phase, "RESOLUTION");
   assert.equal(s.teams[team].score, points);
 });
@@ -70,24 +74,23 @@ test("النشال takes the points from the opponent but never below zero", () 
     s = use(s, "STEAL_POINTS");
     s = transition(s, { type: "REVEAL_QUESTION" }, 2);
     const points = s.current!.points;
-    s = transition(s, { type: "SUBMIT_ANSWER", team, index: s.current!.options.indexOf(s.current!.answer) }, 3);
+    s = settle(s, team);
     assert.equal(s.teams[rival(team)].score, Math.max(0, before - points));
   }
 });
 
 test("التابوت passes the question and a miss costs the opponent", () => {
-  for (const miss of ["wrong", "timeout"]) {
-    let s = ask(rich(start()));
-    const other = rival(s.turn);
-    const points = s.current!.points;
-    s = use(s, "COFFIN");
-    assert.equal(s.phase, "STEAL_ANSWER");
-    assert.equal(s.answerTeam, other);
-    s = miss === "wrong"
-      ? transition(s, { type: "SUBMIT_ANSWER", team: other, index: s.current!.options.findIndex((o) => o !== s.current!.answer) }, 2)
-      : transition(s, { type: "EXPIRE_TIMER", timerId: s.timerId }, 60000);
-    assert.equal(s.teams[other].score, 1000 - points);
-  }
+  let s = ask(rich(start()));
+  const team = s.turn;
+  const other = rival(team);
+  const points = s.current!.points;
+  s = use(s, "COFFIN");
+  assert.equal(s.answerTeam, other);
+  assert.equal(use(s, "FRIEND"), s);
+  s = transition(s, { type: "REVEAL_ANSWER" }, 2);
+  assert.equal(transition(s, { type: "AWARD", winner: team }, 3), s);
+  assert.equal(transition(s, { type: "AWARD", winner: null }, 3).teams[other].score, 1000 - points);
+  assert.equal(transition(s, { type: "AWARD", winner: other }, 3).teams[other].score, 1000 + points);
 });
 
 test("الفزعة keeps the answering time for after a thirty-second call", () => {

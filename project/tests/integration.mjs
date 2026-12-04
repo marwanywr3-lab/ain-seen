@@ -201,44 +201,23 @@ try {
   assert.equal("answer" in view.game.current, false);
   assert.equal("sudden" in view.game, false);
   const q = host.game.current;
-  const correct = q.options.indexOf(q.answer);
-  const wrong = (correct + 1) % 4;
-  assert.equal(
-    (await act(keys[rival], { type: "SUBMIT_ANSWER", team, index: correct }))
-      .status,
-    403,
-  );
-  assert.equal(
-    (await act(keys[team], { type: "SUBMIT_ANSWER", team, index: wrong }))
-      .status,
-    200,
-  );
-  assert.equal(host.game.teams[team].score, -2 * q.points);
+  assert.equal((await act(keys[rival], { type: "REVEAL_ANSWER" })).status, 403);
+  assert.equal((await act(keys.host, { type: "REVEAL_ANSWER" })).status, 200);
+  assert.equal((await act(keys[team], { type: "AWARD", winner: team })).status, 403);
   const rev = host.revision;
   const id = crypto.randomUUID();
-  const buzz = () =>
+  const award = () =>
     request(`/rooms/${code}`, {
-      key: keys[rival],
+      key: keys.host,
       method: "POST",
-      data: { action: { type: "BUZZ_STEAL", team: rival }, revision: rev, id },
+      data: { action: { type: "AWARD", winner: rival }, revision: rev, id },
     });
-  const results = await Promise.all([buzz(), buzz()]);
+  const results = await Promise.all([award(), award()]);
   assert.ok(results.every((r) => r.status === 200));
-  assert.equal(host.game.phase, "STEAL_BUZZ");
   host = (await request(`/rooms/${code}`, { key: keys.host })).data;
-  assert.equal(host.game.phase, "STEAL_ANSWER");
   assert.equal(host.revision, rev + 1);
-  assert.equal(
-    (
-      await act(keys[rival], {
-        type: "SUBMIT_ANSWER",
-        team: rival,
-        index: correct,
-      })
-    ).status,
-    200,
-  );
   assert.equal(host.game.teams[rival].score, q.points);
+  assert.equal(host.game.teams[team].score, 0);
   assert.equal((await act(keys.host, { type: "RESOLVE_ROUND" })).status, 200);
   assert.equal(host.game.turn, rival);
   assert.equal(
@@ -279,11 +258,12 @@ try {
     setTimeout(resolve, Math.max(0, host.game.deadline - Date.now()) + 300),
   );
   host = (await request(`/rooms/${code}`, { key: keys.host })).data;
-  assert.equal(host.game.phase, "STEAL_BUZZ");
+  assert.equal(host.game.phase, "MAIN");
+  assert.equal(host.game.deadline, null);
   const rejoined = await connect(code, keys[rival]);
   sockets.push(rejoined.ws);
   assert.equal(rejoined.state.role, rival);
-  assert.equal(rejoined.state.game.phase, "STEAL_BUZZ");
+  assert.equal(rejoined.state.game.phase, "MAIN");
   const admin = await request("/admin/bank", { key: "local-test-only" });
   assert.equal(admin.status, 200);
   assert.equal(admin.data.questions.length, 760);
@@ -343,7 +323,7 @@ try {
     .all();
   assert.ok(events.results.some((e) => e.event_type === "CREATE_ROOM"));
   assert.ok(events.results.some((e) => e.event_type === "EXPIRE_TIMER"));
-  assert.ok(events.results.some((e) => e.event_type === "SUBMIT_ANSWER"));
+  assert.ok(events.results.some((e) => e.event_type === "AWARD"));
   const members = await db
     .prepare("SELECT * FROM room_members WHERE room_code=?")
     .bind(code)
@@ -453,26 +433,41 @@ try {
     );
     dualState = (await request(`/rooms/${dualCode}`, { key: dualKey })).data;
     assert.equal(dualState.game.current.answer, undefined);
+    assert.equal((await dualAction(rival.key, { type: "AWARD", winner: "blue" })).status, 403);
+  }
+  {
+    // Two phones and no host.
+    const duo = (
+      await request("/rooms", {
+        method: "POST",
+        data: { names: ["أ", "ب"], mode: "phones", hostless: true },
+      })
+    ).data;
+    const owner = duo.keys.host;
+    const second = (await request(`/rooms/${duo.code}/join`, { method: "POST", data: { name: "الثاني" } })).data;
+    for (const key of [owner, second.key]) sockets.push((await connect(duo.code, key)).ws);
+    const read = async (key = owner) => (await request(`/rooms/${duo.code}`, { key })).data;
+    const duoAction = async (key, action) =>
+      request(`/rooms/${duo.code}`, {
+        key,
+        method: "POST",
+        data: { action, revision: (await read()).revision, id: crypto.randomUUID() },
+      });
+    assert.equal((await read(second.key)).role, "blue");
+    assert.equal((await read()).hostless, true);
+    assert.equal((await duoAction(owner, { type: "START" })).status, 200);
+    const turn = (await read()).game.turn;
+    const cellId = (await read()).game.cells[0].id;
     assert.equal(
-      (
-        await dualAction(dualKey, {
-          type: "SUBMIT_ANSWER",
-          team: "blue",
-          index: 0,
-        })
-      ).status,
-      403,
-    );
-    assert.equal(
-      (
-        await dualAction(turn === "red" ? dualKey : rival.key, {
-          type: "SUBMIT_ANSWER",
-          team: turn,
-          index: 0,
-        })
-      ).status,
+      (await duoAction(turn === "red" ? owner : second.key, { type: "SELECT_CELL", team: turn, cellId })).status,
       200,
     );
+    for (const type of ["REVEAL_QUESTION", "REVEAL_ANSWER"])
+      assert.equal((await duoAction(second.key, { type })).status, 200);
+    assert.equal((await duoAction(second.key, { type: "AWARD", winner: null })).status, 200);
+    assert.equal((await duoAction(second.key, { type: "KICK", memberId: second.memberId })).status, 403);
+    assert.equal((await duoAction(owner, { type: "KICK", memberId: second.memberId })).status, 200);
+    assert.equal((await read(second.key)).role, "viewer");
     console.log(
       "PASS: host player assignment, captain exclusion, dual presence, match start, locked role, answer secrecy and team-only answer permissions",
     );

@@ -22,20 +22,13 @@ test("offline completes all 36 rounds with unique questions", async () => {
     assert.equal(project(s, "viewer")!.current?.answer, undefined);
     assert.ok(!seen.has(s.current!.id));
     seen.add(s.current!.id);
-    s = transition(
-      s,
-      {
-        type: "SUBMIT_ANSWER",
-        team: s.turn,
-        index: s.current!.options.indexOf(s.current!.answer),
-      },
-      i * 1000 + 10,
-    );
+    s = transition(s, { type: "REVEAL_ANSWER" }, i * 1000 + 5);
+    s = transition(s, { type: "AWARD", winner: s.turn }, i * 1000 + 10);
     assert.equal(s.phase, "RESOLUTION");
     s = transition(s, { type: "RESOLVE_ROUND" }, i * 1000 + 20);
   }
   assert.equal(seen.size, 36);
-  assert.ok(["FINISHED", "SUDDEN_BUZZ"].includes(s.phase));
+  assert.ok(s.phase === "FINISHED" || s.suddenDeath);
 });
 test("v3 migration replaces bank and rollback restores exact payload", async () => {
   const { DatabaseSync } = await import("node:sqlite");

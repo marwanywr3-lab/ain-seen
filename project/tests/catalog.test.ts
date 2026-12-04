@@ -30,12 +30,12 @@ test("source texts, answers and points preserved; 91 categories", () => {
       );
   }
 });
-test("selection rejects duplicates, five/seven categories and unknown category IDs", () => {
+test("selection rejects duplicates, five/seventeen categories and unknown category IDs", () => {
   const ids = categories.slice(0, 6).map((c) => c.id);
   assert.deepEqual(selection(ids), ids);
   for (const input of [
     ids.slice(1),
-    [...ids, "c07"],
+    categories.slice(0, 17).map((c) => c.id),
     ["c01", ...ids.slice(0, 5)],
     ["invalid", ...ids.slice(1)],
   ])
