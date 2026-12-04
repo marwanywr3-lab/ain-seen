@@ -29,8 +29,8 @@ import {
 } from "react";
 import { api, useServiceUrl, useRoom } from "./client";
 import type { Mode, Role, RoomCommand, RoomView } from "./protocol";
-import { cardHelp, cardNames, DEFAULT_MIME_SECONDS, DEFAULT_TURN_SECONDS, mainSeconds, defaultHelpers,helperCards, HELPERS_PER_TEAM, other, type JokerCard, type TeamId } from "./engine";
-import { AwardControls, FloorOption, HelperNotices, HelperPicker, HelperTrays, OpenArt, RevealControls } from "./MatchExtras";
+import { cardHelp, cardNames, DEFAULT_MIME_SECONDS, DEFAULT_TURN_SECONDS, mainSeconds, defaultHelpers,helperCards, HELPERS_PER_TEAM, answeredByChoice, choiceCards, fitHelpers, other, type JokerCard, type TeamId } from "./engine";
+import { AwardControls, ChoiceAnswers, ChoicesOption, FloorOption, HelperNotices, HelperPicker, HelperTrays, OpenArt, RevealControls } from "./MatchExtras";
 import { Admin } from "./admin";
 import { create as createQR } from "qrcode";
 import { roomJoinUrl, readJoinCode } from "./room-links";
@@ -558,14 +558,14 @@ export default function RemoteApp() {
           </>)}
           <section className="helpers-info panel" id="helpers" aria-labelledby="helpers-title">
             <h2 id="helpers-title">وسائل المساعدة</h2>
-            <p>كل فريق يختار ثلاث وسائل من ثمان قبل المباراة، وكل وسيلة تُستخدم مرة واحدة.</p>
+            <p>كل فريق يختار ثلاث وسائل قبل المباراة، وكل وسيلة تُستخدم مرة واحدة.</p>
             <ul>
               {helperCards.map((card) => (
-                <li key={card}><b>{cardNames[card]}:</b> {cardHelp[card]}</li>
+                <li key={card}><b>{cardNames[card]}:</b> {cardHelp[card]}{choiceCards.includes(card) ? " (تظهر مع تفعيل الخيارات)" : ""}</li>
               ))}
             </ul>
           </section>
-          <section className="how-to-play panel" id="how-to-play"><h2>طريقة اللعب</h2><p>اختاروا من ٦ إلى ١٦ فئة، لكل فئة ستة أسئلة بقيم ٢٠٠ و٤٠٠ و٦٠٠. جاوبوا بصوت عالي، وبعد كشف الإجابة يتحدد الفريق اللي ياخذ النقاط أو بدون نقاط. تقدرون تلعبون بمقدم أو بجوالين بدون مقدم.</p><a href="#offline">العب على شاشة واحدة دون إنترنت</a></section>
+          <section className="how-to-play panel" id="how-to-play"><h2>طريقة اللعب</h2><p>اختاروا من ٦ إلى ١٦ فئة، لكل فئة ستة أسئلة بقيم ٢٠٠ و٤٠٠ و٦٠٠. جاوبوا بصوت عالي، وبعد كشف الإجابة يتحدد الفريق اللي ياخذ النقاط أو بدون نقاط. تقدرون تلعبون بمقدم أو بجوالين بدون مقدم. وإذا فعّلتوا الخيارات من الإعدادات، تجاوبون باختيار واحد من أربعة ويصير فيه خطف.</p><a href="#offline">العب على شاشة واحدة دون إنترنت</a></section>
           <section className="about-game panel" id="about"><h2>عن لعبة بلبل 🎮</h2><p><b>بلبل</b> لعبة مسابقات وتحديات جماعية، تجمع بين المتعة والحماس والمنافسة في أجواء مليئة بالتحدي والضحك!</p><p>اختبر معلوماتك، وتحدَّ أصدقاءك وعائلتك في مجموعة متنوعة من الفئات والأسئلة، واجمع النقاط لتثبت أن فريقك هو الأفضل!</p><p>صُممت بلبل لتكون تجربة ترفيهية سهلة وممتعة، تناسب الجلسات العائلية وجمعات الأصدقاء.</p><h3>👨‍💻 عن المطور</h3><p>تم تطوير وتصميم لعبة <b>بلبل</b> بواسطة <b>مروان باربود (Marwan Barbood)</b>.</p><p>الهدف من اللعبة هو تقديم تجربة عربية ممتعة تجمع الأصدقاء والعائلة بروح المنافسة والتحدي.</p><h3>🚀 جاهز للتحدي؟</h3><p>اجمع فريقك، واختر فئاتك المفضلة، وابدأ المنافسة الآن!</p><p><b>جرّب بلبل اليوم، واكتشف من هو صاحب المعلومات الأقوى بينكم! 🏆</b></p><p><b>تطوير وتصميم: مروان باربود</b><br /><i>صُنعت بشغف، لتُلعب بمتعة. ❤️</i></p></section>
         </main>
       )}
@@ -646,11 +646,13 @@ function Room({
   const mayAsk = visibleHost || (r.mode === "phones" && (captain || Boolean(r.hostless && host)));
   const chosen = categoryDraft ?? r.categoryIds;
   // A team that has fewer than three picked stays a local draft until it is full again.
-  const roomHelpers = { ...(r.helpers ?? { red: [...defaultHelpers], blue: [...defaultHelpers] }), ...helperDraft };
+  const savedHelpers = r.helpers ?? { red: [...defaultHelpers], blue: [...defaultHelpers] };
+  const roomHelpers = { red: fitHelpers(savedHelpers.red, r.choices), blue: fitHelpers(savedHelpers.blue, r.choices), ...helperDraft };
   const calling = s?.friendRemain != null && s.deadline !== null && remaining > s.friendRemain;
   const callSeconds = calling ? Math.ceil((remaining - s!.friendRemain!) / 1000) : 0;
   const answerLeft = calling ? s!.friendRemain! : remaining;
   const openQuestion = s?.current?.open;
+  const tapping = s ? answeredByChoice(s, s.current) : false;
   const guessCell = s?.cells.find((c) => c.id === s.activeId)?.category === guessChallenge.name;
   const teamNames = { red: r.names[0], blue: r.names[1] };
   const mimeCell = s?.cells.find((c) => c.id === s.activeId)?.category === mimeChallenge.name;
@@ -710,6 +712,14 @@ function Room({
               disabled={!connected}
               onChange={(allow) => command({ type: "SET_ALLOW_NEGATIVE", allow })}
             />
+            <ChoicesOption
+              choices={Boolean(r.choices)}
+              disabled={!connected}
+              onChange={(allow) => {
+                setHelperDraft({});
+                command({ type: "SET_CHOICES", allow });
+              }}
+            />
           </section>
           <CategoryPicker
             value={chosen}
@@ -733,7 +743,7 @@ function Room({
         <section className="panel">
           <h2>{guessRoom ? roomName : `فئات المباراة · ${(r.categoryIds.length * 6).toLocaleString("ar-SA")} سؤالًا`}</h2>
           {!guessRoom && <p>
-            مدة الدور: {(r.turnSeconds ?? DEFAULT_TURN_SECONDS).toLocaleString("ar-SA")} ثانية
+            مدة الدور: {(r.turnSeconds ?? DEFAULT_TURN_SECONDS).toLocaleString("ar-SA")} ثانية{r.choices ? " · مع الخيارات" : ""}
           </p>}
           <div className="selected-categories">
             {r.categoryIds.map((id) => {
@@ -757,6 +767,7 @@ function Room({
         <section className="panel">
           <h2>وسائل المساعدة</h2>
           <HelperPicker
+            choices={Boolean(r.choices)}
             names={teamNames}
             value={roomHelpers}
             disabled={!connected}
@@ -1098,12 +1109,12 @@ function Room({
                       <div className="track">
                         <i
                           style={{
-                            width: `${Math.min(100, (answerLeft / ((guessCell ? s.guessSeconds || 20 : mainSeconds(s, s.current)) * 1000)) * 100)}%`,
+                            width: `${Math.min(100, (answerLeft / (s.phase === "SUDDEN_ANSWER" ? 5000 : s.phase === "STEAL_BUZZ" || s.phase === "STEAL_ANSWER" ? 7000 : (guessCell ? s.guessSeconds || 20 : mainSeconds(s, s.current)) * 1000)) * 100)}%`,
                           }}
                         />
                       </div>
                       <small>
-                        {s.answerTeam ? `دور ${s.teams[s.answerTeam].name}` : ""}
+                        {s.phase === "STEAL_BUZZ" ? "انتظار بزر الخطف" : s.answerTeam ? `دور ${s.teams[s.answerTeam].name}` : ""}
                       </small>
                     </div>
                   )}
@@ -1132,7 +1143,28 @@ function Room({
                     </>
                   )}
                   <HelperNotices game={s} calling={calling} callSeconds={callSeconds} />
-                  {s.phase === "MAIN" && !guessCell && !mimeCell && (
+                  {tapping && (
+                    <>
+                      <ChoiceAnswers
+                        key={`${s.round}-${s.phase}-${s.current?.id}-${s.hidden?.length ?? 0}`}
+                        game={s}
+                        confirm
+                        can={can}
+                        onSubmit={(team, index) => command({ type: "SUBMIT_ANSWER", team, index })}
+                        onSteal={(team) => command({ type: "BUZZ_STEAL", team })}
+                        onSudden={(team) => command({ type: "BUZZ_SUDDEN", team })}
+                      />
+                      {/* One struck choice with no second try left means a choice was already tapped. */}
+                      <RevealControls
+                        disabled={!connected || r.paused}
+                        canReveal={false}
+                        canSkip={runs && s.phase === "MAIN" && !s.suddenDeath && s.hidden?.length !== 1}
+                        onReveal={() => {}}
+                        onSkip={() => command({ type: "SKIP_QUESTION" })}
+                      />
+                    </>
+                  )}
+                  {s.phase === "MAIN" && !tapping && !guessCell && !mimeCell && (
                     <>
                       {s.deadline === null && s.result && <p role="status">{s.result}</p>}
                       <p>جاوبوا بصوت عالي.</p>
@@ -1188,7 +1220,7 @@ function Room({
                     !guessCell &&
                     !mimeCell &&
                     s.current?.answer &&
-                    s.phase === "MAIN" && (
+                    !["ANSWER", "RESOLUTION"].includes(s.phase) && (
                       <details>
                         <summary>للمقدم فقط: الإجابة الصحيحة</summary>
                         {s.current.answer}

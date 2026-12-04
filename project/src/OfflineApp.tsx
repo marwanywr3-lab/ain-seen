@@ -5,8 +5,8 @@ import { CategoryPicker } from "./CategoryPicker";
 import { clearHandedCategories, handedCategories } from "./picked";
 import { categoryFor, mimeChallenge } from "./catalog";
 import { MimeEyes, MimeSeconds, MimeStage } from "./MimeRound";
-import { createGame, DEFAULT_MIME_SECONDS, DEFAULT_TURN_SECONDS, defaultHelpers,parseQuestions, validHelpers, type GameAction, type JokerCard, type TeamId, other } from "./engine";
-import { AwardControls, FloorOption, HelperNotices, HelperPicker, HelperTrays, OpenArt, RevealControls } from "./MatchExtras";
+import { createGame, DEFAULT_MIME_SECONDS, DEFAULT_TURN_SECONDS, defaultHelpers,parseQuestions, validHelpers, answeredByChoice, fitHelpers, type GameAction, type JokerCard, type TeamId, other } from "./engine";
+import { AwardControls, ChoiceAnswers, ChoicesOption, FloorOption, HelperNotices, HelperPicker, HelperTrays, OpenArt, RevealControls } from "./MatchExtras";
 import { validChoiceCount } from "./catalog";
 import { askedQuestions, noteAsked } from "./asked";
 import { useAinSeenEngine } from "./useAinSeenEngine";
@@ -38,6 +38,7 @@ export function OfflineApp() {
   const [colors, setColors] = useState<[string, string]>(["#bd3540", "#205cb5"]);
   const [seconds, setSeconds] = useState(DEFAULT_TURN_SECONDS);
   const [allowNegative, setAllowNegative] = useState(false);
+  const [choices, setChoices] = useState(false);
   const [mimeSeconds, setMimeSeconds] = useState(DEFAULT_MIME_SECONDS);
   const [helpers, setHelpers] = useState<Record<TeamId, JokerCard[]>>({ red: [...defaultHelpers], blue: [...defaultHelpers] });
   const [error, setError] = useState("");
@@ -114,6 +115,7 @@ export function OfflineApp() {
           helpers,
           mimeSeconds,
           allowNegative,
+          choices,
         ),
       );
     } catch (e) {
@@ -125,6 +127,7 @@ export function OfflineApp() {
   const calling = s?.friendRemain != null && s.deadline !== null && remaining > s.friendRemain;
   const callSeconds = calling ? Math.ceil((remaining - s!.friendRemain!) / 1000) : 0;
   const answerLeft = calling ? s!.friendRemain! : remaining;
+  const tapping = s ? answeredByChoice(s, s.current) : false;
   return (
     <main>
       <div className="toolbar">
@@ -184,6 +187,13 @@ export function OfflineApp() {
             </label>
             {ids.includes(mimeChallenge.id) && <MimeSeconds value={mimeSeconds} onChange={setMimeSeconds} />}
             <FloorOption allowNegative={allowNegative} onChange={setAllowNegative} />
+            <ChoicesOption
+              choices={choices}
+              onChange={(on) => {
+                setChoices(on);
+                setHelpers({ red: fitHelpers(helpers.red, on), blue: fitHelpers(helpers.blue, on) });
+              }}
+            />
             <p>
               {ready
                 ? "بنك الأسئلة المتزامن جاهز على هذا الجهاز."
@@ -193,6 +203,7 @@ export function OfflineApp() {
           <section className="panel">
             <h2>وسائل المساعدة</h2>
             <HelperPicker
+              choices={choices}
               names={{ red: names[0], blue: names[1] }}
               value={helpers}
               onChange={(team, cards) => setHelpers({ ...helpers, [team]: cards })}
@@ -306,7 +317,25 @@ export function OfflineApp() {
                     </p>
                   )}
                   <HelperNotices game={s} calling={calling} callSeconds={callSeconds} />
-                  {s.phase === "MAIN" && !s.current?.guess && !s.current?.mime && (
+                  {tapping && (
+                    <>
+                      <ChoiceAnswers
+                        key={`${s.round}-${s.phase}-${s.current?.id}-${s.hidden?.length ?? 0}`}
+                        game={s}
+                        can={() => true}
+                        onSubmit={(team, index) => send({ type: "SUBMIT_ANSWER", team, index })}
+                        onSteal={(team) => send({ type: "BUZZ_STEAL", team })}
+                        onSudden={(team) => send({ type: "BUZZ_SUDDEN", team })}
+                      />
+                      <RevealControls
+                        canReveal={false}
+                        canSkip={s.phase === "MAIN" && !s.suddenDeath && !s.currentAttempts?.length}
+                        onReveal={() => {}}
+                        onSkip={() => send({ type: "SKIP_QUESTION" })}
+                      />
+                    </>
+                  )}
+                  {s.phase === "MAIN" && !tapping && !s.current?.guess && !s.current?.mime && (
                     <>
                       {s.deadline === null && s.result && <p role="status">{s.result}</p>}
                       {!s.suddenDeath && !s.coffin && <p>الدور على {s.teams[s.turn].name}: جاوبوا بصوت عالي.</p>}
