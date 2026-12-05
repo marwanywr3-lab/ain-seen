@@ -31,7 +31,7 @@ export interface MimeChallenge {
 }
 /** A category whose cells have no options: the host judges what is said. */
 export interface OpenCategory {
-  id: "plot" | "dots" | "zoom" | "letters-ar" | "letters-en";
+  id: "plot" | "dots" | "zoom" | "cars" | "letters-ar" | "letters-en";
   name: string;
   image: string;
   open: true;
@@ -41,6 +41,7 @@ export const openCategories: readonly OpenCategory[] = [
   { id: "plot", name: "قصة فلم", image: "./redesign/lists/plot.png", open: true },
   { id: "dots", name: "بدون نقاط", image: "./redesign/lists/dots.png", open: true },
   { id: "zoom", name: "زووم إن", image: "./redesign/lists/zoom.png", open: true },
+  { id: "cars", name: "سيارات", image: "./redesign/lists/cars.png", open: true },
   { id: "letters-ar", name: "حروف عربي", image: "./redesign/lists/letters-ar.png", open: true },
   { id: "letters-en", name: "حروف إنجليزي", image: "./redesign/lists/letters-en.png", open: true },
 ];
