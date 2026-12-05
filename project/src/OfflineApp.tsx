@@ -3,7 +3,7 @@ import { GuessEyes, GuessJudge } from "./GuessRound";
 import { useEffect, useState } from "react";
 import { CategoryPicker } from "./CategoryPicker";
 import { clearHandedCategories, handedCategories } from "./picked";
-import { categoryFor, mimeChallenge } from "./catalog";
+import { categoryFor, hasMime } from "./catalog";
 import { MimeEyes, MimeSeconds, MimeStage } from "./MimeRound";
 import { createGame, DEFAULT_MIME_SECONDS, DEFAULT_TURN_SECONDS, defaultHelpers,parseQuestions, validHelpers, answeredByChoice, fitHelpers, type GameAction, type JokerCard, type TeamId, other } from "./engine";
 import { AwardControls, ChoiceAnswers, ChoicesOption, FloorOption, HelperNotices, HelperPicker, HelperTrays, OpenArt, RevealControls, BackButton } from "./MatchExtras";
@@ -185,7 +185,7 @@ export function OfflineApp() {
                 onChange={(e) => setSeconds(Number(e.target.value))}
               />
             </label>
-            {ids.includes(mimeChallenge.id) && <MimeSeconds value={mimeSeconds} onChange={setMimeSeconds} />}
+            {hasMime(ids) && <MimeSeconds value={mimeSeconds} onChange={setMimeSeconds} />}
             <FloorOption allowNegative={allowNegative} onChange={setAllowNegative} />
             <ChoicesOption
               choices={choices}

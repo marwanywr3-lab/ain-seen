@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { categories, challenges, choiceFor, choiceImage, isChoice, lists, MAX_CHOICES, MIN_CHOICES, validChoiceCount } from "./catalog";
+import { categories, challenges, choiceFor, choiceImage, isChoice, lists, MAX_CHOICES, MIN_CHOICES, mimeChallenge, validChoiceCount } from "./catalog";
 import { useCountry } from "./Country";
 import { countries } from "./category-kinds";
 import { useAccountLibrary } from "./account";
@@ -119,7 +119,9 @@ export function CategoryPicker({
             gridClass="category-choices"
             first={mine.signedIn && mine.country ? { name: `فئات ${mine.country.name}`, icon: "📍", ids: mine.country.categories } : undefined}
             before={(shows) => {
-              const special = challenges.filter((c) => shows(c.id, c.name));
+              // «بدون صوت» itself is offered with the lists; its five categories stay here.
+              const special = challenges.filter((c) => c.id !== mimeChallenge.id && shows(c.id, c.name));
+              const mimeList = shows(mimeChallenge.id, mimeChallenge.name);
               const shownLists = lists.filter((c) => shows(c.id, c.name));
               return (
                 <>
@@ -131,11 +133,12 @@ export function CategoryPicker({
                       </div>
                     </>
                   )}
-                  {shownLists.length > 0 && (
+                  {(shownLists.length > 0 || mimeList) && (
                     <>
                       <h3 className="group-heading"><span aria-hidden="true">📋</span>لستات<small>أسئلة من عدة فئات تُخلط معًا دون ذكر الفئة</small></h3>
                       <div className="category-choices list-choices">
                         {shownLists.map((c) => card(c.id, c.name, c.image, "list-choice", "لستة: تُختار كفئة واحدة، وتأتي أسئلتها من عدة فئات دون ذكر الفئة"))}
+                        {mimeList && card(mimeChallenge.id, mimeChallenge.name, mimeChallenge.image, "list-choice", "لستة: تمثيل بدون صوت من كل الأنواع الخمسة")}
                       </div>
                     </>
                   )}

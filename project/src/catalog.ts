@@ -28,6 +28,8 @@ export interface MimeChallenge {
   name: string;
   image: string;
   mime: true;
+  /** Only words of this type (see mime-words.ts); without it the types are mixed. */
+  type?: number;
 }
 /** A category whose cells have no options: the host judges what is said. */
 export interface OpenCategory {
@@ -51,9 +53,15 @@ export const guessChallenge: GuessChallenge = {
 export const mimeChallenge: MimeChallenge = {
   id: "mime", name: "بدون صوت", image: "./redesign/lists/mime.png", mime: true,
 };
+/** One category per word type; «بدون صوت» above is the list that mixes them. The order follows mimeTypes. */
+export const mimeCategories: readonly MimeChallenge[] = (
+  [["series", "مسلسلات"], ["anime", "أنمي"], ["football", "كورة"], ["movies", "أفلام"], ["games", "ألعاب فيديو"]] as const
+).map(([key, name], type) => ({
+  id: `mime-${key}`, name: `${name} بدون صوت`, image: `./redesign/lists/mime-${key}.png`, mime: true, type,
+}));
 /** The choices that are not groups of bank questions, in the order they are offered. */
 export const challenges: readonly (GuessChallenge | MimeChallenge | OpenCategory)[] = [
-  guessChallenge, mimeChallenge, ...openCategories,
+  guessChallenge, mimeChallenge, ...mimeCategories, ...openCategories,
 ];
 export const categories: readonly Category[] = metadata;
 export const lists: readonly CategoryList[] = [
@@ -106,6 +114,11 @@ export const isGuessGame = (ids: readonly unknown[]): boolean =>
   ids.length === 1 && ids[0] === guessChallenge.id;
 export const isMimeGame = (ids: readonly unknown[]): boolean =>
   ids.length === 1 && ids[0] === mimeChallenge.id;
+/** Whether a category or a cell name belongs to «بدون صوت», the list or one of its categories. */
+export const isMimeName = (name: string | undefined): boolean =>
+  [mimeChallenge, ...mimeCategories].some((c) => c.name === name);
+export const hasMime = (ids: readonly string[]): boolean =>
+  [mimeChallenge, ...mimeCategories].some((c) => ids.includes(c.id));
 /** A match takes this many categories or lists. */
 export const MIN_CHOICES = 6;
 export const MAX_CHOICES = 16;
