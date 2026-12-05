@@ -9,6 +9,7 @@ import {
   isMime,
   isMimeGame,
   mimeChallenge,
+  type MimeChallenge,
   questionInChoice,
   selection,
   type Choice,
@@ -490,20 +491,21 @@ function mimeRound(s: GameState, chosen: number | null): Cell {
   const cell = mimeCell(`${mimeChallenge.id}:${s.cells.length}`, 810000 + s.cells.length, mimeChallenge, word.level, mimeTypes[t]!.name, word.word, word.id);
   return cell;
 }
-/** The six cells of «بدون صوت» inside a match: two per level, each of a random type. */
-function mimeCells(choice: Choice, asked: readonly number[], next: (size: number) => number): Cell[] {
+/** Six «بدون صوت» cells, two per level: of the category's type, or each of a random type for the list. */
+function mimeCells(choice: MimeChallenge, asked: readonly number[], next: (size: number) => number, used: Set<number>): Cell[] {
   const seenAt = new Map(asked.map((id, at) => [id, at]));
-  const used = new Set<number>();
+  // Each of these categories needs its own question ids when several are in one match.
+  const base = 820000 + (choice.type === undefined ? 0 : (choice.type + 1) * 10);
   const cells: Cell[] = [];
   for (const [level] of POINTS.entries())
     for (let slot = 0; slot < 2; slot++) {
-      const t = next(mimeTypes.length);
+      const t = choice.type ?? next(mimeTypes.length);
       const left = mimeTypes[t]!.levels[level]!.map((word, i) => ({ id: mimeId(t, level, i), word })).filter((w) => !used.has(w.id));
       const oldest = Math.min(...left.map((w) => seenAt.get(w.id) ?? -1));
       const pool = left.filter((w) => (seenAt.get(w.id) ?? -1) === oldest);
       const word = pool[next(pool.length)]!;
       used.add(word.id);
-      cells.push(mimeCell(`${choice.id}:${POINTS[level]}:${slot}`, 820000 + level * 2 + slot, choice, level, mimeTypes[t]!.name, word.word, word.id));
+      cells.push(mimeCell(`${choice.id}:${POINTS[level]}:${slot}`, base + level * 2 + slot, choice, level, mimeTypes[t]!.name, word.word, word.id));
     }
   return cells;
 }
@@ -649,6 +651,7 @@ export function createGame(
     cursor = random(cursor);
     return (cursor >>> 8) % size;
   };
+  const mimed = new Set<number>();
   for (const category of categories) {
     if (isGuess(category)) {
       cells.push(...guessCells(category, asked, next));
@@ -659,7 +662,7 @@ export function createGame(
       continue;
     }
     if (isMime(category)) {
-      cells.push(...mimeCells(category, asked, next));
+      cells.push(...mimeCells(category, asked, next, mimed));
       continue;
     }
     for (const points of POINTS)

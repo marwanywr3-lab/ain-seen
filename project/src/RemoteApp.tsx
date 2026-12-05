@@ -18,7 +18,7 @@ import { ResumeMatch, noteRoom } from "./ResumeMatch";
 import { SoloChallenge } from "./SoloChallenge";
 import { QuestionDashboard } from "./QuestionDashboard";
 import { QuestionSuggestion } from "./QuestionSuggestion";
-import { choiceFor, choiceImage, guessChallenge, mimeChallenge, isGuessGame, isMimeGame, validChoiceCount } from "./catalog";
+import { choiceFor, choiceImage, guessChallenge, mimeChallenge, hasMime, isGuessGame, isMimeGame, isMimeName, validChoiceCount } from "./catalog";
 import {
   createContext,
   useContext,
@@ -655,7 +655,7 @@ function Room({
   const tapping = s ? answeredByChoice(s, s.current) : false;
   const guessCell = s?.cells.find((c) => c.id === s.activeId)?.category === guessChallenge.name;
   const teamNames = { red: r.names[0], blue: r.names[1] };
-  const mimeCell = s?.cells.find((c) => c.id === s.activeId)?.category === mimeChallenge.name;
+  const mimeCell = isMimeName(s?.cells.find((c) => c.id === s.activeId)?.category);
   const mimeRoom = isMimeGame(r.categoryIds);
   // A separate challenge game has no board, categories or helpers to set up.
   const guessRoom = isGuessGame(r.categoryIds) || mimeRoom;
@@ -758,7 +758,7 @@ function Room({
           </div>
         </section>
       )}
-      {!s && host && r.categoryIds.includes(mimeChallenge.id) && (
+      {!s && host && hasMime(r.categoryIds) && (
         <section className="panel">
           <MimeSeconds value={mimeSeconds} disabled={!connected} onChange={(seconds) => command({ type: "SET_MIME_SECONDS", seconds })} />
         </section>
