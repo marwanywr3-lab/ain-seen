@@ -113,7 +113,7 @@ export interface Question {
   guess?: Record<TeamId, string>;
   wordIds?: number[];
   /** No options: the host judges the spoken answer. */
-  open?: { kind: "plot" | "dots" | "zoom" | "car" | "letter"; letter?: string; image?: string; focus?: [number, number]; credit?: string };
+  open?: { kind: "plot" | "dots" | "zoom" | "car" | "letter"; letter?: string; image?: string; focus?: [number, number]; credit?: string; original?: string };
   /** «بدون صوت»: the type of the word; the word itself is the answer. */
   mime?: string;
 }
@@ -539,10 +539,10 @@ function openPool(id: OpenCategory["id"]): { base: number; levels: OpenDraft[][]
     return {
       base: 970000,
       levels: carItems.map((level) =>
-        level.map(([file, answer, credit]): OpenDraft => ({
+        level.map(([file, answer, credit, original]): OpenDraft => ({
           question: "وش اسم هالسيارة؟",
           answer,
-          open: { kind: "car", image: `./redesign/cars/${file}.jpg`, credit },
+          open: { kind: "car", image: `./redesign/cars/${file}.jpg`, original: `./redesign/cars/${original}.jpg`, credit },
         })),
       ),
     };
