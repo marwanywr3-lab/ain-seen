@@ -17,6 +17,7 @@ import {
 } from "./catalog.ts";
 import { arabicLetters, dotSentences, englishLetters, undot } from "./extra-content.ts";
 import { zoomItems } from "./zoom-items.ts";
+import { carItems } from "./car-items.ts";
 import { guessTopics } from "./guess-words.ts";
 import { mimeTypes } from "./mime-words.ts";
 import { plotStories } from "./plot-stories.ts";
@@ -112,7 +113,7 @@ export interface Question {
   guess?: Record<TeamId, string>;
   wordIds?: number[];
   /** No options: the host judges the spoken answer. */
-  open?: { kind: "plot" | "dots" | "zoom" | "letter"; letter?: string; image?: string; focus?: [number, number] };
+  open?: { kind: "plot" | "dots" | "zoom" | "car" | "letter"; letter?: string; image?: string; focus?: [number, number]; credit?: string };
   /** «بدون صوت»: the type of the word; the word itself is the answer. */
   mime?: string;
 }
@@ -531,6 +532,17 @@ function openPool(id: OpenCategory["id"]): { base: number; levels: OpenDraft[][]
           question: "وش هذا الشي؟",
           answer,
           open: { kind: "zoom", image: `./redesign/zoom/${file}.jpg`, focus: [x, y] },
+        })),
+      ),
+    };
+  if (id === "cars")
+    return {
+      base: 970000,
+      levels: carItems.map((level) =>
+        level.map(([file, answer, credit]): OpenDraft => ({
+          question: "وش اسم هالسيارة؟",
+          answer,
+          open: { kind: "car", image: `./redesign/cars/${file}.jpg`, credit },
         })),
       ),
     };
