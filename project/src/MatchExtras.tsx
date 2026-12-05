@@ -198,8 +198,8 @@ export function OpenArt({ open, revealed }: { open: Question["open"]; revealed: 
   if (open?.kind === "car")
     return (
       <figure className="car-frame">
-        <img src={open.image} alt="صورة سيارة" />
-        {revealed && open.credit && <figcaption dir="ltr">📷 {open.credit} · edited</figcaption>}
+        <img src={revealed && open.original ? open.original : open.image} alt="صورة سيارة" />
+        {revealed && open.credit && <figcaption dir="ltr">📷 {open.credit}{open.original ? "" : " · edited"}</figcaption>}
       </figure>
     );
   if (open?.kind === "dots" && !revealed) return <p>اقرأوا الجملة اللي بدون نقاط بصوت عالي.</p>;
