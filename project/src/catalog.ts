@@ -33,7 +33,7 @@ export interface MimeChallenge {
 }
 /** A category whose cells have no options: the host judges what is said. */
 export interface OpenCategory {
-  id: "plot" | "dots" | "zoom" | "cars" | "letters-ar" | "letters-en";
+  id: "plot" | "dots" | "zoom" | "cars" | "letters-ar" | "letters-en" | "table";
   name: string;
   image: string;
   open: true;
@@ -46,6 +46,7 @@ export const openCategories: readonly OpenCategory[] = [
   { id: "cars", name: "سيارات", image: "./redesign/lists/cars.png", open: true },
   { id: "letters-ar", name: "حروف عربي", image: "./redesign/lists/letters-ar.png", open: true },
   { id: "letters-en", name: "حروف إنجليزي", image: "./redesign/lists/letters-en.png", open: true },
+  { id: "table", name: "إنسان حيوان جماد", image: "./redesign/lists/table.png", open: true },
 ];
 export const guessChallenge: GuessChallenge = {
   id: "guess", name: "تحدي التخمين", image: "./redesign/lists/guess.png", guess: true,

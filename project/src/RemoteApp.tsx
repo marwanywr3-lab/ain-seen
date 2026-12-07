@@ -1,4 +1,4 @@
-import { GameBoard } from "./GameBoard";
+﻿import { GameBoard } from "./GameBoard";
 import { GuessEyes, GuessJudge, GuessStart, GuessTopicPick } from "./GuessRound";
 import { FinishScreen } from "./FinishScreen";
 import { ScoreCorrection } from "./ScoreCorrection";
@@ -1161,7 +1161,7 @@ function Room({
                   {s.phase === "MAIN" && !tapping && !guessCell && !mimeCell && (
                     <>
                       {s.deadline === null && s.result && <p role="status">{s.result}</p>}
-                      <p>جاوبوا بصوت عالي.</p>
+                      <p>{s.current?.open?.kind === "table" ? "كمّلوا الجدول." : "جاوبوا بصوت عالي."}</p>
                       {runs && (
                         <RevealControls disabled={!connected || r.paused} onReveal={() => command({ type: "REVEAL_ANSWER" })} />
                       )}
@@ -1172,6 +1172,7 @@ function Room({
                       <p className="shown-answer"><b>الإجابة:</b> {s.current?.answer}</p>
                       {runs ? (
                         <AwardControls
+                          title={s.current?.open?.kind === "table" ? "من فاز بالجدول؟" : undefined}
                           names={teamNames}
                           only={s.coffin ? other(s.turn) : null}
                           disabled={!connected || r.paused}

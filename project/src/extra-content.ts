@@ -58,6 +58,15 @@ export const arabicLetters: readonly (readonly LetterItem[])[] = [
   ],
 ];
 
+/** «إنسان حيوان جماد»: the letters of the table, easy to hard; each level has well over the eight a match draws. */
+export const tableLetters: readonly (readonly string[])[] = [
+  ["م", "ب", "ر", "س", "ك", "ن", "ل", "ح", "ج", "ت", "ع", "ف"],
+  ["د", "ق", "ش", "ط", "ه", "و", "ي", "أ"],
+  ["ث", "ذ", "ض", "ظ", "غ", "ز", "خ", "ص"],
+];
+/** The five columns of the table, in the order they are written. */
+export const tableColumns: readonly string[] = ["إنسان", "حيوان", "جماد", "بلاد", "نبات"];
+
 export const englishLetters: readonly (readonly LetterItem[])[] = [
   [
     ["A", "فاكهة", "Apple, Apricot, Avocado"], ["B", "حيوان", "Bear, Bee, Bat"], ["C", "حيوان", "Cat, Camel, Cow"], ["D", "حيوان", "Dog, Duck, Dolphin"], ["E", "حيوان", "Elephant, Eagle"],
