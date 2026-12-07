@@ -1,0 +1,139 @@
+import metadata from "./categories.json" with { type: "json" };
+export interface Category {
+  accent?: string;
+  id: string;
+  name: string;
+  description: string;
+  iconId: string;
+  icon: string;
+  presentation: string;
+}
+/** A list groups existing categories; its questions are mixed and shown under the list name only. */
+export interface CategoryList {
+  id: string;
+  name: string;
+  image: string;
+  members: string[];
+}
+/** «تحدي التخمين»: one of the six places of a match, and also a game of its own; it draws words, not bank questions. */
+export interface GuessChallenge {
+  id: string;
+  name: string;
+  image: string;
+  guess: true;
+}
+/** «بدون صوت»: one player acts a word out; also a category and a game of its own. */
+export interface MimeChallenge {
+  id: string;
+  name: string;
+  image: string;
+  mime: true;
+  /** Only words of this type (see mime-words.ts); without it the types are mixed. */
+  type?: number;
+}
+/** A category whose cells have no options: the host judges what is said. */
+export interface OpenCategory {
+  id: "plot" | "dots" | "zoom" | "cars" | "letters-ar" | "letters-en" | "table";
+  name: string;
+  image: string;
+  open: true;
+}
+export type Choice = Category | CategoryList | GuessChallenge | MimeChallenge | OpenCategory;
+export const openCategories: readonly OpenCategory[] = [
+  { id: "plot", name: "قصة فلم", image: "./redesign/lists/plot.png", open: true },
+  { id: "dots", name: "بدون نقاط", image: "./redesign/lists/dots.png", open: true },
+  { id: "zoom", name: "زووم إن", image: "./redesign/lists/zoom.png", open: true },
+  { id: "cars", name: "سيارات", image: "./redesign/lists/cars.png", open: true },
+  { id: "letters-ar", name: "حروف عربي", image: "./redesign/lists/letters-ar.png", open: true },
+  { id: "letters-en", name: "حروف إنجليزي", image: "./redesign/lists/letters-en.png", open: true },
+  { id: "table", name: "إنسان حيوان جماد", image: "./redesign/lists/table.png", open: true },
+];
+export const guessChallenge: GuessChallenge = {
+  id: "guess", name: "تحدي التخمين", image: "./redesign/lists/guess.png", guess: true,
+};
+export const mimeChallenge: MimeChallenge = {
+  id: "mime", name: "بدون صوت", image: "./redesign/lists/mime.png", mime: true,
+};
+/** One category per word type; «بدون صوت» above is the list that mixes them. The order follows mimeTypes. */
+export const mimeCategories: readonly MimeChallenge[] = (
+  [["series", "مسلسلات"], ["anime", "أنمي"], ["football", "كورة"], ["movies", "أفلام"], ["games", "ألعاب فيديو"]] as const
+).map(([key, name], type) => ({
+  id: `mime-${key}`, name: `${name} بدون صوت`, image: `./redesign/lists/mime-${key}.png`, mime: true, type,
+}));
+/** The choices that are not groups of bank questions, in the order they are offered. */
+export const challenges: readonly (GuessChallenge | MimeChallenge | OpenCategory)[] = [
+  guessChallenge, mimeChallenge, ...mimeCategories, ...openCategories,
+];
+export const categories: readonly Category[] = metadata;
+export const lists: readonly CategoryList[] = [
+  {
+    id: "list-football", name: "لستة كورة", image: "./redesign/lists/list-football.png",
+    members: ["c57", "c58", "c59", "c67", "c68", "c44"],
+  },
+  {
+    id: "list-movies", name: "لستة أفلام", image: "./redesign/lists/list-movies.png",
+    members: ["c50", "c51", "c52", "c53", "c54", "c55", "c56", "c60", "c63", "c64", "c65", "c89", "c90", "c91", "c92"],
+  },
+  {
+    id: "list-islamic", name: "لستة اسلاميات", image: "./redesign/lists/list-islamic.png",
+    members: ["c03", "c07", "c15", "c16", "c30"],
+  },
+  {
+    id: "list-gulf", name: "لستة الخليج", image: "./redesign/lists/list-gulf.png",
+    members: ["c73", "c74", "c09", "c31", "c29", "c75", "c84"],
+  },
+  {
+    id: "list-saudi", name: "لستة السعودية", image: "./redesign/lists/list-saudi.png",
+    members: ["c04", "c05", "c06", "c08", "c10", "c21", "c35", "c36", "c70", "c75", "c76", "c82", "c83"],
+  },
+];
+export const POINTS = [200, 400, 600] as const;
+export const SOLO_DURATION_SECONDS = 180;
+export const SOLO_QUESTION_COUNT = 18;
+export const defaultCategories = categories.slice(0, 6).map((c) => c.id);
+export const isList = (choice: Choice): choice is CategoryList => "members" in choice;
+export const isGuess = (choice: Choice): choice is GuessChallenge => "guess" in choice;
+export const isMime = (choice: Choice): choice is MimeChallenge => "mime" in choice;
+export const isOpenCategory = (choice: Choice): choice is OpenCategory => "open" in choice;
+export const choiceFor = (id: string): Choice | undefined =>
+  categories.find((c) => c.id === id) ??
+  lists.find((l) => l.id === id) ??
+  challenges.find((c) => c.id === id);
+export const choiceImage = (choice: Choice): string =>
+  "image" in choice ? choice.image : `./redesign/categories/${choice.id}.webp`;
+export const choiceNamed = (name: string): Choice | undefined =>
+  categories.find((c) => c.name === name) ??
+  lists.find((l) => l.name === name) ??
+  challenges.find((c) => c.name === name);
+export const isChoice = (id: unknown): boolean =>
+  typeof id === "string" && choiceFor(id) !== undefined;
+/** Whether a question belongs to a category, or to any category of a list. */
+export const questionInChoice = (q: { categoryId: string }, choice: Choice): boolean =>
+  isList(choice) ? choice.members.includes(q.categoryId) : q.categoryId === choice.id;
+/** The separate guessing and mime games are selected by their id alone. */
+export const isGuessGame = (ids: readonly unknown[]): boolean =>
+  ids.length === 1 && ids[0] === guessChallenge.id;
+export const isMimeGame = (ids: readonly unknown[]): boolean =>
+  ids.length === 1 && ids[0] === mimeChallenge.id;
+/** Whether a category or a cell name belongs to «بدون صوت», the list or one of its categories. */
+export const isMimeName = (name: string | undefined): boolean =>
+  [mimeChallenge, ...mimeCategories].some((c) => c.name === name);
+export const hasMime = (ids: readonly string[]): boolean =>
+  [mimeChallenge, ...mimeCategories].some((c) => ids.includes(c.id));
+/** A match takes this many categories or lists. */
+export const MIN_CHOICES = 6;
+export const MAX_CHOICES = 16;
+export const validChoiceCount = (n: number): boolean => n >= MIN_CHOICES && n <= MAX_CHOICES;
+export function selection(input: unknown): string[] {
+  if (Array.isArray(input) && (isGuessGame(input) || isMimeGame(input))) return [input[0] as string];
+  if (
+    !Array.isArray(input) ||
+    !validChoiceCount(input.length) ||
+    new Set(input).size !== input.length ||
+    input.some((id) => !isChoice(id))
+  )
+    throw Error(`اختر من ٦ إلى ١٦ فئة أو لستة مختلفة من أصل ${categories.length.toLocaleString("ar-SA")} فئة`);
+  return [...input] as string[];
+}
+export const categoryFor = (name: string) =>
+  categories.find((c) => c.name === name);
