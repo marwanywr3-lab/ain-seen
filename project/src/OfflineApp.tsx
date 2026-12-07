@@ -1,4 +1,4 @@
-import { GameBoard } from "./GameBoard";
+﻿import { GameBoard } from "./GameBoard";
 import { GuessEyes, GuessJudge } from "./GuessRound";
 import { useEffect, useState } from "react";
 import { CategoryPicker } from "./CategoryPicker";
@@ -333,7 +333,7 @@ export function OfflineApp() {
                   {s.phase === "MAIN" && !tapping && !s.current?.guess && !s.current?.mime && (
                     <>
                       {s.deadline === null && s.result && <p role="status">{s.result}</p>}
-                      {!s.suddenDeath && !s.coffin && <p>الدور على {s.teams[s.turn].name}: جاوبوا بصوت عالي.</p>}
+                      {!s.suddenDeath && !s.coffin && <p>الدور على {s.teams[s.turn].name}: {s.current?.open?.kind === "table" ? "كمّلوا الجدول." : "جاوبوا بصوت عالي."}</p>}
                       <RevealControls onReveal={() => send({ type: "REVEAL_ANSWER" })} />
                     </>
                   )}
@@ -341,6 +341,7 @@ export function OfflineApp() {
                     <>
                       <p className="shown-answer"><b>الإجابة:</b> {s.current?.answer}</p>
                       <AwardControls
+                        title={s.current?.open?.kind === "table" ? "من فاز بالجدول؟" : undefined}
                         names={{ red: s.teams.red.name, blue: s.teams.blue.name }}
                         only={s.coffin ? other(s.turn) : null}
                         onAward={(winner) => send({ type: "AWARD", winner })}

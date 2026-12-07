@@ -16,7 +16,7 @@ import {
   isOpenCategory,
   type OpenCategory,
 } from "./catalog.ts";
-import { arabicLetters, dotSentences, englishLetters, undot } from "./extra-content.ts";
+import { arabicLetters, dotSentences, englishLetters, tableLetters, undot } from "./extra-content.ts";
 import { zoomItems } from "./zoom-items.ts";
 import { carItems } from "./car-items.ts";
 import { guessTopics } from "./guess-words.ts";
@@ -83,9 +83,15 @@ export const DEFAULT_MIME_SECONDS = 60;
 export const MIME_COUNTDOWN = 3;
 /** A whole story takes reading: «قصة فلم» never gets less than this. */
 export const PLOT_SECONDS = 60;
+/** Five words on one letter take writing: «إنسان حيوان جماد» never gets less than this. */
+export const TABLE_SECONDS = 90;
 /** The answering time of a question in the main phase. */
 export const mainSeconds = (s: { turnSeconds?: number }, q: { open?: { kind: string } } | null) =>
-  q?.open?.kind === "plot" ? Math.max(PLOT_SECONDS, s.turnSeconds ?? 20) : (s.turnSeconds ?? 20);
+  q?.open?.kind === "plot"
+    ? Math.max(PLOT_SECONDS, s.turnSeconds ?? 20)
+    : q?.open?.kind === "table"
+      ? Math.max(TABLE_SECONDS, s.turnSeconds ?? 20)
+      : (s.turnSeconds ?? 20);
 export type Phase =
   | "BOARD"
   | "PREPARE"
@@ -114,7 +120,7 @@ export interface Question {
   guess?: Record<TeamId, string>;
   wordIds?: number[];
   /** No options: the host judges the spoken answer. */
-  open?: { kind: "plot" | "dots" | "zoom" | "car" | "letter"; letter?: string; image?: string; focus?: [number, number]; credit?: string; original?: string };
+  open?: { kind: "plot" | "dots" | "zoom" | "car" | "letter" | "table"; letter?: string; image?: string; focus?: [number, number]; credit?: string; original?: string };
   /** «بدون صوت»: the type of the word; the word itself is the answer. */
   mime?: string;
 }
@@ -545,6 +551,17 @@ function openPool(id: OpenCategory["id"]): { base: number; levels: OpenDraft[][]
           question: "وش اسم هالسيارة؟",
           answer,
           open: { kind: "car", image: `./redesign/cars/${file}.jpg`, original: `./redesign/cars/${original}.jpg`, credit },
+        })),
+      ),
+    };
+  if (id === "table")
+    return {
+      base: 980000,
+      levels: tableLetters.map((level) =>
+        level.map((letter): OpenDraft => ({
+          question: `كمّلوا الجدول بحرف (${letter})`,
+          answer: `المقدم يراجع الجدول على حرف (${letter}) ويحدد الفريق الفائز`,
+          open: { kind: "table", letter },
         })),
       ),
     };

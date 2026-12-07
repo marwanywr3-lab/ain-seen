@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import {
   answeredByChoice,
   helpersFor,
@@ -12,6 +12,7 @@ import {
   type Question,
   type TeamId,
 } from "./engine";
+import { tableColumns } from "./extra-content";
 
 /** Each team picks its three helpers before the match. */
 export function HelperPicker({
@@ -177,6 +178,23 @@ export function HelperNotices({
 
 /** The letter in its cell, or the zoomed picture; the picture shows whole with the answer. */
 export function OpenArt({ open, revealed }: { open: Question["open"]; revealed: boolean }) {
+  if (open?.kind === "table")
+    return (
+      <div className="table-game">
+        <div className="letter-cell">
+          <span dir="auto">{open.letter}</span>
+        </div>
+        <div className="table-sheet" role="group" aria-label={`جدول على حرف ${open.letter}`}>
+          {tableColumns.map((name) => (
+            <label key={name}>
+              <span>{name}</span>
+              <input type="text" autoComplete="off" spellCheck={false} enterKeyHint="next" aria-label={`${name} بحرف ${open.letter}`} readOnly={revealed} />
+            </label>
+          ))}
+        </div>
+        {!revealed && <p className="table-note">كمّلوا الخمس خانات على الحرف، والمقدم يحدد الفائز في النهاية.</p>}
+      </div>
+    );
   if (open?.kind === "letter")
     return (
       <div className="letter-cell">
@@ -229,8 +247,10 @@ export function AwardControls({
   names,
   only,
   disabled = false,
+  title = "من جاوب صح؟",
   onAward,
 }: {
+  title?: string;
   names: Record<TeamId, string>;
   /** After «التابوت» only this team can take the points. */
   only?: TeamId | null;
@@ -238,8 +258,8 @@ export function AwardControls({
   onAward: (winner: TeamId | null) => void;
 }) {
   return (
-    <div className="award-controls" role="group" aria-label="من جاوب صح؟">
-      <h3>من جاوب صح؟</h3>
+    <div className="award-controls" role="group" aria-label={title}>
+      <h3>{title}</h3>
       {(["red", "blue"] as const)
         .filter((team) => !only || team === only)
         .map((team) => (
