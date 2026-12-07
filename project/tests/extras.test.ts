@@ -1,9 +1,9 @@
-import { test } from "node:test";
+﻿import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
-import { createGame, parseQuestions, transition, FRIEND_SECONDS, type GameState, type JokerCard } from "../src/engine.ts";
+import { createGame, mainSeconds, parseQuestions, transition, FRIEND_SECONDS, type GameState, type JokerCard } from "../src/engine.ts";
 import { categories, openCategories } from "../src/catalog.ts";
-import { arabicLetters, dotSentences, englishLetters, undot } from "../src/extra-content.ts";
+import { arabicLetters, dotSentences, englishLetters, tableLetters, undot } from "../src/extra-content.ts";
 import { zoomItems } from "../src/zoom-items.ts";
 import { project, validCommand } from "../src/protocol.ts";
 
@@ -66,6 +66,33 @@ test("an open question is awarded once its answer is shown", () => {
   assert.equal(s.teams[team].score, points);
 });
 
+test("«إنسان حيوان جماد» draws a letter per cell, gives more time, and the host awards it", () => {
+  const s0 = createGame(bank, ["أ", "ب"], 9, ["table", "guess", "dots", "zoom", "letters-ar", quiz], 20, []);
+  const cells = s0.cells.filter((c) => c.categoryId === "table");
+  assert.equal(cells.length, 6);
+  for (const cell of cells) {
+    const level = [200, 400, 600].indexOf(cell.points);
+    for (const q of [cell.question, cell.fallback, ...cell.spares]) {
+      assert.equal(q.open?.kind, "table");
+      assert.ok(tableLetters[level]!.includes(q.open!.letter!), q.open!.letter);
+      assert.equal(q.options.length, 0);
+    }
+  }
+  assert.equal(new Set(cells.flatMap((c) => [c.question.id, c.fallback.id])).size, 12);
+  assert.equal(tableLetters.length, 3);
+  for (const level of tableLetters) assert.ok(level.length >= 8 && new Set(level).size === level.length);
+  assert.equal(mainSeconds({ turnSeconds: 20 }, cells[0]!.question), 90);
+  assert.equal(mainSeconds({ turnSeconds: 120 }, cells[0]!.question), 120);
+  let s = ask(s0, "table");
+  const team = s.turn, points = s.current!.points;
+  s = transition(s, { type: "REVEAL_ANSWER" }, 2);
+  s = transition(s, { type: "AWARD", winner: team }, 3);
+  assert.equal(s.teams[team].score, points);
+  s = ask(s, "table");
+  s = transition(transition(s, { type: "REVEAL_ANSWER" }, 4), { type: "AWARD", winner: null }, 5);
+  assert.equal(s.teams[team].score, points);
+});
+
 test("النشال takes the points from the opponent but never below zero", () => {
   for (const base of [start(), rich(start())]) {
     let s = select(base, quiz);
@@ -112,3 +139,4 @@ test("اص and the chosen three helpers", () => {
   assert.ok(validCommand({ type: "SET_HELPERS", team: "red", cards: three }));
   assert.ok(!validCommand({ type: "SET_HELPERS", team: "red", cards: ["REST", "REST", "COFFIN"] }));
 });
+
