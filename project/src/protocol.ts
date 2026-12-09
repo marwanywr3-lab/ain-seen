@@ -1,4 +1,4 @@
-import { selection } from "./catalog.ts";
+import { selection, validQuestionCount } from "./catalog.ts";
 import { guessTopics } from "./guess-words.ts";
 import { mimeTypes } from "./mime-words.ts";
 import { GUESS_SECONDS, MIME_SECONDS, helperCards,validHelpers, type JokerCard, type GameState, type Question, type TeamId, type GameAction } from "./engine.ts";
@@ -49,6 +49,8 @@ export interface RoomView {
   allowNegative?: boolean;
   /** The optional four choices. */
   choices?: boolean;
+  /** Questions per category: 3, 6, 9 or 12. */
+  questionCount?: number;
   paused: boolean;
   serverTime: number;
   presence: Record<Role, number>;
@@ -59,6 +61,7 @@ export type RoomCommand =
   | { type: "SET_MIME_SECONDS"; seconds: number }
   | { type: "SET_ALLOW_NEGATIVE"; allow: boolean }
   | { type: "SET_CHOICES"; allow: boolean }
+  | { type: "SET_QUESTION_COUNT"; count: number }
   | { type: "KICK"; memberId: string }
   | { type: "START" }
   | { type: "SET_CATEGORIES"; categoryIds: string[] }
@@ -88,6 +91,7 @@ export function allowed(
       "SET_MIME_SECONDS",
       "SET_ALLOW_NEGATIVE",
       "SET_CHOICES",
+      "SET_QUESTION_COUNT",
       "KICK",
       "JUDGE",
       "SET_CATEGORIES",
@@ -171,6 +175,8 @@ export function validCommand(v: unknown): v is RoomCommand {
       } catch {
         return false;
       }
+    case "SET_QUESTION_COUNT":
+      return validQuestionCount(a.count);
     case "SET_CHOICES":
     case "SET_ALLOW_NEGATIVE":
       return typeof a.allow === "boolean";

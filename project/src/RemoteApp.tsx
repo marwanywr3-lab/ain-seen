@@ -1,4 +1,4 @@
-﻿import { GameBoard } from "./GameBoard";
+import { GameBoard } from "./GameBoard";
 import { GuessEyes, GuessJudge, GuessStart, GuessTopicPick } from "./GuessRound";
 import { FinishScreen } from "./FinishScreen";
 import { ScoreCorrection } from "./ScoreCorrection";
@@ -18,7 +18,7 @@ import { ResumeMatch, noteRoom } from "./ResumeMatch";
 import { SoloChallenge } from "./SoloChallenge";
 import { QuestionDashboard } from "./QuestionDashboard";
 import { QuestionSuggestion } from "./QuestionSuggestion";
-import { choiceFor, choiceImage, guessChallenge, mimeChallenge, hasMime, isGuessGame, isMimeGame, isMimeName, validChoiceCount } from "./catalog";
+import { DEFAULT_QUESTION_COUNT, choiceFor, choiceImage, guessChallenge, mimeChallenge, hasMime, isGuessGame, isMimeGame, isMimeName, validChoiceCount } from "./catalog";
 import {
   createContext,
   useContext,
@@ -30,7 +30,7 @@ import {
 import { api, useServiceUrl, useRoom } from "./client";
 import type { Mode, Role, RoomCommand, RoomView } from "./protocol";
 import { cardHelp, cardNames, DEFAULT_MIME_SECONDS, DEFAULT_TURN_SECONDS, mainSeconds, defaultHelpers,helperCards, HELPERS_PER_TEAM, answeredByChoice, choiceCards, fitHelpers, other, type JokerCard, type TeamId } from "./engine";
-import { AwardControls, ChoiceAnswers, ChoicesOption, FloorOption, HelperNotices, HelperPicker, HelperTrays, OpenArt, RevealControls, BackButton } from "./MatchExtras";
+import { AwardControls, ChoiceAnswers, ChoicesOption, FloorOption, QuestionCountOption, HelperNotices, HelperPicker, HelperTrays, OpenArt, RevealControls, BackButton } from "./MatchExtras";
 import { Admin } from "./admin";
 import { create as createQR } from "qrcode";
 import { roomJoinUrl, readJoinCode } from "./room-links";
@@ -712,6 +712,14 @@ function Room({
               disabled={!connected}
               onChange={(allow) => command({ type: "SET_ALLOW_NEGATIVE", allow })}
             />
+            <QuestionCountOption
+              count={r.questionCount ?? DEFAULT_QUESTION_COUNT}
+              disabled={!connected}
+              onChange={(count) => {
+                if (count !== (r.questionCount ?? DEFAULT_QUESTION_COUNT))
+                  command({ type: "SET_QUESTION_COUNT", count });
+              }}
+            />
             <ChoicesOption
               choices={Boolean(r.choices)}
               disabled={!connected}
@@ -741,7 +749,7 @@ function Room({
       )}
       {!s && !host && (
         <section className="panel">
-          <h2>{guessRoom ? roomName : `فئات المباراة · ${(r.categoryIds.length * 6).toLocaleString("ar-SA")} سؤالًا`}</h2>
+          <h2>{guessRoom ? roomName : `فئات المباراة · ${(r.categoryIds.length * (r.questionCount ?? DEFAULT_QUESTION_COUNT)).toLocaleString("ar-SA")} سؤالًا`}</h2>
           {!guessRoom && <p>
             مدة الدور: {(r.turnSeconds ?? DEFAULT_TURN_SECONDS).toLocaleString("ar-SA")} ثانية{r.choices ? " · مع الخيارات" : ""}
           </p>}

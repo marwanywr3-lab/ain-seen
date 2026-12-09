@@ -1,4 +1,4 @@
-﻿import { GameBoard } from "./GameBoard";
+import { GameBoard } from "./GameBoard";
 import { GuessEyes, GuessJudge } from "./GuessRound";
 import { useEffect, useState } from "react";
 import { CategoryPicker } from "./CategoryPicker";
@@ -6,8 +6,8 @@ import { clearHandedCategories, handedCategories } from "./picked";
 import { categoryFor, hasMime } from "./catalog";
 import { MimeEyes, MimeSeconds, MimeStage } from "./MimeRound";
 import { createGame, DEFAULT_MIME_SECONDS, DEFAULT_TURN_SECONDS, defaultHelpers,parseQuestions, validHelpers, answeredByChoice, fitHelpers, type GameAction, type JokerCard, type TeamId, other } from "./engine";
-import { AwardControls, ChoiceAnswers, ChoicesOption, FloorOption, HelperNotices, HelperPicker, HelperTrays, OpenArt, RevealControls, BackButton } from "./MatchExtras";
-import { validChoiceCount } from "./catalog";
+import { AwardControls, ChoiceAnswers, ChoicesOption, FloorOption, QuestionCountOption, HelperNotices, HelperPicker, HelperTrays, OpenArt, RevealControls, BackButton } from "./MatchExtras";
+import { DEFAULT_QUESTION_COUNT, validChoiceCount } from "./catalog";
 import { askedQuestions, noteAsked } from "./asked";
 import { useAinSeenEngine } from "./useAinSeenEngine";
 import { FinishScreen } from "./FinishScreen";
@@ -39,6 +39,7 @@ export function OfflineApp() {
   const [seconds, setSeconds] = useState(DEFAULT_TURN_SECONDS);
   const [allowNegative, setAllowNegative] = useState(false);
   const [choices, setChoices] = useState(false);
+  const [questionCount, setQuestionCount] = useState<number>(DEFAULT_QUESTION_COUNT);
   const [mimeSeconds, setMimeSeconds] = useState(DEFAULT_MIME_SECONDS);
   const [helpers, setHelpers] = useState<Record<TeamId, JokerCard[]>>({ red: [...defaultHelpers], blue: [...defaultHelpers] });
   const [error, setError] = useState("");
@@ -116,6 +117,7 @@ export function OfflineApp() {
           mimeSeconds,
           allowNegative,
           choices,
+          questionCount,
         ),
       );
     } catch (e) {
@@ -187,6 +189,7 @@ export function OfflineApp() {
             </label>
             {hasMime(ids) && <MimeSeconds value={mimeSeconds} onChange={setMimeSeconds} />}
             <FloorOption allowNegative={allowNegative} onChange={setAllowNegative} />
+            <QuestionCountOption count={questionCount} onChange={setQuestionCount} />
             <ChoicesOption
               choices={choices}
               onChange={(on) => {

@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from "react";
-import { categories, challenges, choiceFor, choiceImage, isChoice, lists, MAX_CHOICES, MIN_CHOICES, mimeChallenge, validChoiceCount } from "./catalog";
+import { Fragment, useState, type ReactNode } from "react";
+import { categories, challengeList, choiceFor, choiceImage, isChoice, lists, MAX_CHOICES, MIN_CHOICES, validChoiceCount } from "./catalog";
 import { useCountry } from "./Country";
 import { countries } from "./category-kinds";
 import { useAccountLibrary } from "./account";
@@ -37,6 +37,8 @@ export function CategoryPicker({
   const [selectedFavorite, setSelectedFavorite] = useState("");
   const [favoriteMessage, setFavoriteMessage] = useState("");
   const [drawer, setDrawer] = useState(false);
+  // Challenges with nested categories (the general «بدون صوت») that the player has expanded.
+  const [expanded, setExpanded] = useState<string[]>([]);
   const mine = useCountry();
   const full = value.length >= MAX_CHOICES;
   const count = value.length.toLocaleString("ar-SA");
@@ -56,7 +58,7 @@ export function CategoryPicker({
       <div className="toolbar">
         <div>
           <h2>الفئات</h2>
-          <p>من ٦ إلى ١٦ فئة أو لستة · من أصل {categories.length.toLocaleString("ar-SA")} فئة · ٦ أسئلة لكل فئة · ٢٠٠ / ٤٠٠ / ٦٠٠</p>
+          <p>من ٦ إلى ١٦ فئة أو لستة · من أصل {categories.length.toLocaleString("ar-SA")} فئة · ٣ أو ٦ أو ٩ أو ١٢ سؤالًا لكل فئة · ٢٠٠ / ٤٠٠ / ٦٠٠</p>
         </div>
         <b role="status">{count} / ١٦{value.length < MIN_CHOICES ? " · أقل شي ٦" : ""}</b>
         <button
@@ -119,26 +121,59 @@ export function CategoryPicker({
             gridClass="category-choices"
             first={mine.signedIn && mine.country ? { name: `فئات ${mine.country.name}`, icon: "📍", ids: mine.country.categories } : undefined}
             before={(shows) => {
-              // «بدون صوت» itself is offered with the lists; its five categories stay here.
-              const special = challenges.filter((c) => c.id !== mimeChallenge.id && shows(c.id, c.name));
-              const mimeList = shows(mimeChallenge.id, mimeChallenge.name);
+              // One list holds every challenge. «بدون صوت (عام)» carries its specialised categories, shown once it is opened.
+              const entries = challengeList
+                .map((e) => ({
+                  ...e,
+                  parentShown: shows(e.choice.id, e.choice.name),
+                  shownChildren: (e.children ?? []).filter((c) => shows(c.id, c.name)),
+                }))
+                .filter((e) => e.parentShown || e.shownChildren.length > 0);
               const shownLists = lists.filter((c) => shows(c.id, c.name));
               return (
                 <>
-                  {special.length > 0 && (
+                  {entries.length > 0 && (
                     <>
-                      <h3 className="group-heading"><span aria-hidden="true">🎯</span>فئات التحدي<small>تخمين وتمثيل وقصص وصور وحروف</small></h3>
-                      <div className="category-choices list-choices">
-                        {special.map((c) => card(c.id, c.name, c.image, "list-choice"))}
+                      <h3 className="group-heading"><span aria-hidden="true">🎯</span>التحديات<small>تخمين وتمثيل وصور وحروف</small></h3>
+                      <div className="category-choices list-choices challenge-list">
+                        {entries.map((e) => {
+                          const { choice } = e;
+                          const kids = e.children ?? [];
+                          const hasChosen = kids.some((c) => value.includes(c.id));
+                          // A child that matches the search or the filter opens its parent even when the parent itself does not.
+                          const isOpen = expanded.includes(choice.id) || hasChosen || (!e.parentShown && e.shownChildren.length > 0);
+                          const toggle = () => setExpanded(isOpen ? expanded.filter((x) => x !== choice.id) : [...expanded, choice.id]);
+                          return (
+                            <Fragment key={choice.id}>
+                              {e.parentShown ? (
+                                <div className="challenge-cell">
+                                  {card(choice.id, choice.name, choice.image, "list-choice", kids.length ? "تمثيل بدون صوت من كلمات الحياة اليومية" : undefined)}
+                                  {kids.length > 0 && (
+                                    <button type="button" className="challenge-expand" aria-expanded={isOpen} onClick={toggle}>
+                                      {isOpen ? "▴ إخفاء" : "▾ تصنيفات"} بدون صوت ({kids.length.toLocaleString("ar-SA")})
+                                    </button>
+                                  )}
+                                </div>
+                              ) : null}
+                              {kids.length > 0 && isOpen && (
+                                <div className="challenge-nested">
+                                  <p>{choice.name} · تصنيفات متخصصة</p>
+                                  <div className="category-choices list-choices">
+                                    {(e.parentShown ? kids : e.shownChildren).map((c) => card(c.id, c.name, c.image, "list-choice"))}
+                                  </div>
+                                </div>
+                              )}
+                            </Fragment>
+                          );
+                        })}
                       </div>
                     </>
                   )}
-                  {(shownLists.length > 0 || mimeList) && (
+                  {shownLists.length > 0 && (
                     <>
                       <h3 className="group-heading"><span aria-hidden="true">📋</span>لستات<small>أسئلة من عدة فئات تُخلط معًا دون ذكر الفئة</small></h3>
                       <div className="category-choices list-choices">
                         {shownLists.map((c) => card(c.id, c.name, c.image, "list-choice", "لستة: تُختار كفئة واحدة، وتأتي أسئلتها من عدة فئات دون ذكر الفئة"))}
-                        {mimeList && card(mimeChallenge.id, mimeChallenge.name, mimeChallenge.image, "list-choice", "لستة: تمثيل بدون صوت من كل الأنواع الخمسة")}
                       </div>
                     </>
                   )}
@@ -146,9 +181,9 @@ export function CategoryPicker({
               );
             }}
             renderCard={(c) =>
-              card(c.id, c.name.replace(/ \([A-Za-z0-9 ]+\)$/, ""), `./redesign/categories/${c.id}.webp`, "", "٦ أسئلة في المباراة: سؤالان لكل قيمة ٢٠٠ و٤٠٠ و٦٠٠")
+              card(c.id, c.name.replace(/ \([A-Za-z0-9 ]+\)$/, ""), `./redesign/categories/${c.id}.webp`, "", "سؤال أو أكثر لكل قيمة ٢٠٠ و٤٠٠ و٦٠٠ حسب عدد الأسئلة")
             }
-            renderSoon={(c) => (
+            renderOpen={(c) => card(c.id, c.name, c.image, "", "الإجابة يحكم عليها المقدم")}            renderSoon={(c) => (
               <button type="button" key={c.id} className="category-choice upcoming" disabled title="تُفتح هذه الفئة بعد إضافة أسئلتها">
                 <img src={c.image} alt="" loading="lazy" width="100" height="100" />
                 <span>{c.name}</span>

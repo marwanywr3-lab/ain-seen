@@ -6,6 +6,7 @@ type BoardCell = {
   points: number;
   status: string;
 };
+const ordinals = ["الأول", "الثاني", "الثالث", "الرابع"];
 export function GameBoard({
   cells,
   enabled,
@@ -23,60 +24,52 @@ export function GameBoard({
     "#e5ddff",
     "#cdece9",
   ];
+  const names = [...new Set(cells.map((c) => c.category))];
+  const widest = Math.max(1, ...names.map((n) => Math.round(cells.filter((c) => c.category === n).length / 3)));
   return (
-    <section className="board paired-board">
-      {[...new Set(cells.map((c) => c.category))].map((name, i) => {
+    <section className={`board paired-board${widest > 2 ? " wide-cards" : ""}`}>
+      {names.map((name, i) => {
         const rows = cells.filter((c) => c.category === name);
         const cat = categoryFor(name);
         const choice = choiceNamed(name);
         const color = cat?.accent ?? colors[Number(cat?.id.slice(1) ?? i) % colors.length];
+        // Each category has the same number of cells at 200, 400 and 600; each slot is one column.
+        const slots = Math.max(1, Math.round(rows.length / 3));
+        const left = Math.ceil(slots / 2);
+        const column = (slot: number) => (
+          <div className="question-column" key={slot}>
+            <span>أسئلة</span>
+            {[200, 400, 600].map((points) => {
+              const cell = rows.filter((c) => c.points === points)[slot];
+              if (!cell) return <i key={points} aria-hidden="true" />;
+              return (
+                <button
+                  key={cell.id}
+                  aria-label={`${name} ${points} السؤال ${ordinals[slot] ?? slot + 1}`}
+                  disabled={!enabled || cell.status !== "available"}
+                  onClick={() => onSelect(cell.id)}
+                >
+                  {cell.status === "exhausted"
+                    ? "✓"
+                    : points.toLocaleString("ar-SA")}
+                </button>
+              );
+            })}
+          </div>
+        );
         return (
           <article
-            className="paired-category"
+            className={`paired-category slots-${slots}`}
             key={name}
-            style={{ "--category-color": color } as CSSProperties}
+            style={{ "--category-color": color, "--slots-left": left, "--slots-right": slots - left } as CSSProperties}
           >
-            <div className="question-column">
-              <span>أسئلة</span>
-              {[200, 400, 600].map((points) => {
-                const cell = rows.filter((c) => c.points === points)[0]!;
-                return (
-                  <button
-                    key={cell.id}
-                    aria-label={`${name} ${points} السؤال الأول`}
-                    disabled={!enabled || cell.status !== "available"}
-                    onClick={() => onSelect(cell.id)}
-                  >
-                    {cell.status === "exhausted"
-                      ? "✓"
-                      : points.toLocaleString("ar-SA")}
-                  </button>
-                );
-              })}
-            </div>
+            {Array.from({ length: left }, (_, slot) => column(slot))}
             <div className="category-strip">
               <h3>{name}</h3>
               <img src={choice ? choiceImage(choice) : undefined} alt={name} width="150" height="180" />
               <div className="category-strip-bottom" />
             </div>
-            <div className="question-column">
-              <span>أسئلة</span>
-              {[200, 400, 600].map((points) => {
-                const cell = rows.filter((c) => c.points === points)[1]!;
-                return (
-                  <button
-                    key={cell.id}
-                    aria-label={`${name} ${points} السؤال الثاني`}
-                    disabled={!enabled || cell.status !== "available"}
-                    onClick={() => onSelect(cell.id)}
-                  >
-                    {cell.status === "exhausted"
-                      ? "✓"
-                      : points.toLocaleString("ar-SA")}
-                  </button>
-                );
-              })}
-            </div>
+            {Array.from({ length: slots - left }, (_, slot) => column(left + slot))}
           </article>
         );
       })}

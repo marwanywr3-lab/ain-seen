@@ -1,4 +1,4 @@
-﻿:root {
+:root {
   color-scheme: light;
   font-family: Tajawal, Cairo, system-ui, sans-serif;
   color: #0b2545;
@@ -1671,3 +1671,22 @@ body:has(.new-categories) .resume-match { top:12px; bottom:auto; }
 .floor-option { display:flex; gap:10px; align-items:center; }
 .floor-option input { width:22px; height:22px; margin:0; flex:0 0 auto; }
 .member-row .kick { color:#b42318; }
+
+/* Question count: a category has one to four columns of questions (3, 6, 9 or 12 in all). */
+.paired-category { grid-template-columns: repeat(var(--slots-left, 1), minmax(54px, 1fr)) minmax(100px, 1.7fr) repeat(var(--slots-right, 1), minmax(54px, 1fr)); }
+.paired-category.slots-1 { grid-template-columns: minmax(54px, 1fr) minmax(100px, 1.7fr); }
+.question-column > i { display: block; min-height: 56px; }
+.board.paired-board.wide-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.wide-cards .question-column { padding: 8px 5px; gap: 8px; }
+@media (max-width: 760px) { .board.paired-board.wide-cards { grid-template-columns: 1fr; } }
+@media (max-width: 550px) { .paired-category { grid-template-columns: repeat(var(--slots-left, 1), minmax(40px, 1fr)) minmax(80px, 1.4fr) repeat(var(--slots-right, 1), minmax(40px, 1fr)); } .paired-category.slots-1 { grid-template-columns: 1fr 1.6fr; } .question-column button { font-size: 17px; } }
+.question-count { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.question-count > span { font-weight: 800; }
+.question-count .view-switch { margin: 0; }
+
+/* The challenge list: «بدون صوت (عام)» opens to show its own categories under it. */
+.challenge-cell { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.challenge-expand { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; margin: 0; padding: 4px 10px; border: 1px dashed #7eaee8; border-radius: 12px; background: #f0f7ff; color: #146edb; box-shadow: none; font-size: 13px; font-weight: 800; }
+.challenge-expand[aria-expanded="true"] { background: #dcecff; border-style: solid; }
+.challenge-nested { grid-column: 1 / -1; margin: 0 0 8px; padding: 10px; border-inline-start: 4px solid #2f80ed; border-radius: 12px; background: #f6faff; }
+.challenge-nested > p { margin: 0 0 8px; font-size: 13px; font-weight: 700; color: #1056ab; }
