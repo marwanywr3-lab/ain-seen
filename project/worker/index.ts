@@ -618,8 +618,11 @@ export class GameRoom extends DurableObject<Env> {
         if (!p.red || !p.blue)
           return json({ error: "انتظر اتصال القائدين" }, 409);
       }
+      // A room keeps six questions per level to stay small; nine or twelve questions a category need the whole bank.
+      const wanted = s.questionCount ?? DEFAULT_QUESTION_COUNT;
+      const pool = wanted > 6 ? (await bank(this.env)).questions : s.questions;
       s.game = createGame(
-        s.questions,
+        pool,
         s.names,
         crypto.getRandomValues(new Uint32Array(1))[0]!,
         s.categoryIds,
