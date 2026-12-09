@@ -1,4 +1,4 @@
-import { defaultCategories, selection } from "../src/catalog";
+import { DEFAULT_QUESTION_COUNT, defaultCategories, selection } from "../src/catalog";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { saveRoomToD1, removeRoomFromD1, type RoomEvent } from "./persistence";
 import { DurableObject } from "cloudflare:workers";
@@ -61,6 +61,7 @@ interface Saved {
   hostless?: boolean;
   allowNegative?: boolean;
   choices?: boolean;
+  questionCount?: number;
   schemaVersion: 3;
   categoryIds: string[];
   hostTeam?: "red" | "blue" | null;
@@ -341,6 +342,7 @@ export class GameRoom extends DurableObject<Env> {
       hostless: Boolean(s.hostless),
       allowNegative: Boolean(s.allowNegative),
       choices: Boolean(s.choices),
+      questionCount: s.questionCount ?? DEFAULT_QUESTION_COUNT,
       helpers: s.helpers ?? { red: [...defaultHelpers], blue: [...defaultHelpers] },
       mimeSeconds: s.mimeSeconds ?? DEFAULT_MIME_SECONDS,
       participants: (s.members ?? []).map((m) => ({
@@ -538,6 +540,9 @@ export class GameRoom extends DurableObject<Env> {
     } else if (action.type === "SET_ALLOW_NEGATIVE") {
       if (s.game) return json({ error: "حدد الخيار قبل بدء المباراة" }, 409);
       s.allowNegative = action.allow;
+    } else if (action.type === "SET_QUESTION_COUNT") {
+      if (s.game) return json({ error: "حدد عدد الأسئلة قبل بدء المباراة" }, 409);
+      s.questionCount = action.count;
     } else if (action.type === "SET_CHOICES") {
       if (s.game) return json({ error: "حدد الخيار قبل بدء المباراة" }, 409);
       s.choices = action.allow;
@@ -624,6 +629,7 @@ export class GameRoom extends DurableObject<Env> {
         s.mimeSeconds ?? DEFAULT_MIME_SECONDS,
         s.allowNegative ?? false,
         s.choices ?? false,
+        s.questionCount ?? DEFAULT_QUESTION_COUNT,
       );
     } else if (action.type === "PAUSE") {
       if (s.game && s.game.phase !== "BOARD" && s.game.phase !== "RESOLUTION")
