@@ -20,7 +20,7 @@ const alone = (seed = 5) => createGame(bank, ["أ", "ب"], seed, ["mime"]);
 const pick = (s: GameState, topic: number | null = null) => transition(s, { type: "GUESS_ROUND", topic }, 0);
 
 test("ninety different words of each type, and ninety stories", () => {
-  assert.deepEqual(mimeTypes.map((t) => t.name), ["مسلسلات", "أنمي", "كورة", "أفلام", "ألعاب فيديو"]);
+  assert.deepEqual(mimeTypes.map((t) => t.name), ["مسلسلات", "أنمي", "كورة", "أفلام", "ألعاب فيديو", "عام"]);
   for (const type of mimeTypes) {
     for (const level of type.levels) assert.equal(level.length, 30, type.name);
     assert.equal(new Set(type.levels.flat()).size, 90, type.name);

@@ -36,7 +36,7 @@ test("the guessing game has no board and runs round after round until it is ende
   assert.deepEqual(selection(["guess"]), ["guess"]);
   let s = start();
   assert.equal(s.cells.length, 0);
-  assert.ok(!validCommand({ type: "GUESS_ROUND", topic: 5 }));
+  assert.ok(!validCommand({ type: "GUESS_ROUND", topic: 6 }));
   for (let i = 0; i < 8; i++) s = finishRound(pick(s), i < 3 ? "red" : null);
   assert.equal(s.phase, "BOARD");
   assert.equal(s.teams.red.score, 3);

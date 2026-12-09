@@ -1,0 +1,15 @@
+// The order here is the order players see. A category missing from every group appears under «أخرى».
+// `open` lists the open categories (the host judges them) that belong with a group: cars with sports, film stories with films.
+export const layout: readonly { id: string; name: string; icon: string; ids: readonly string[]; open?: readonly string[] }[] = [
+  { id: "islamic", name: "إسلاميات", icon: "🕌", ids: ["c03", "c07", "c15", "c16", "c30"] },
+  { id: "saudi", name: "السعودية", icon: "🌴", ids: ["c04", "c05", "c06", "c08", "c10", "c21", "c36", "c76", "c82", "c83"] },
+  { id: "gulf", name: "الخليج", icon: "🐪", ids: ["c73", "c74", "c09", "c31", "c29", "c75", "c84"] },
+  { id: "world", name: "دول وجغرافيا", icon: "🌍", ids: ["c01", "c13", "c17", "c25", "c33", "c34", "c18", "c28", "c19", "c77", "c78", "c79", "c80", "c81", "c85"] },
+  { id: "knowledge", name: "تاريخ ولغة", icon: "📚", ids: ["c02", "c32", "c37", "c86", "c87"] },
+  { id: "sports", name: "رياضة وسيارات", icon: "⚽", ids: ["c44", "c43", "c41", "c57", "c58", "c59", "c62", "c67", "c68"], open: ["cars"] },
+  { id: "shops", name: "متاجر وماركات", icon: "🛍️", ids: ["c20", "c35", "c22", "c26", "c27", "c23", "c69", "c70", "c71"] },
+  { id: "games", name: "ألعاب وكرتون", icon: "🎮", ids: ["c39", "c40", "c42", "c14", "c45", "c46", "c61", "c72", "c88", "c93"] },
+  { id: "anime", name: "أنمي", icon: "🍥", ids: ["c47", "c48", "c49", "c66"] },
+  { id: "screen", name: "أفلام ومسلسلات", icon: "🎬", ids: ["c50", "c51", "c52", "c53", "c54", "c60", "c55", "c56", "c63", "c64", "c65", "c89", "c90", "c91", "c92"], open: ["plot"] },
+  { id: "tech", name: "تقنية وطيران", icon: "💻", ids: ["c11", "c12", "c38", "c24"] },
+];

@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import {
   answeredByChoice,
   helpersFor,
@@ -13,6 +13,7 @@ import {
   type TeamId,
 } from "./engine";
 import { tableColumns } from "./extra-content";
+import { QUESTION_COUNTS } from "./catalog";
 
 /** Each team picks its three helpers before the match. */
 export function HelperPicker({
@@ -305,6 +306,37 @@ export function ChoicesOption({
       <input type="checkbox" checked={choices} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
       <span>خيارات للإجابة (مع الخطف و«عصفورين بحجر»)</span>
     </label>
+  );
+}
+
+/** Questions per category: 3, 6, 9 or 12, always split evenly over 200, 400 and 600. */
+export function QuestionCountOption({
+  count,
+  disabled = false,
+  onChange,
+}: {
+  count: number;
+  disabled?: boolean;
+  onChange: (count: number) => void;
+}) {
+  return (
+    <div className="question-count" role="group" aria-label="عدد الأسئلة لكل فئة">
+      <span>عدد الأسئلة لكل فئة</span>
+      <div className="view-switch">
+        {QUESTION_COUNTS.map((n) => (
+          <button
+            type="button"
+            key={n}
+            aria-pressed={count === n}
+            disabled={disabled}
+            title={`${(n / 3).toLocaleString("ar-SA")} لكل قيمة: ٢٠٠ و٤٠٠ و٦٠٠`}
+            onClick={() => onChange(n)}
+          >
+            {n.toLocaleString("ar-SA")}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 

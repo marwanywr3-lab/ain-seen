@@ -15,6 +15,9 @@ import {
   type Choice,
   isOpenCategory,
   type OpenCategory,
+  DEFAULT_QUESTION_COUNT,
+  perTier,
+  validQuestionCount,
 } from "./catalog.ts";
 import { arabicLetters, dotSentences, englishLetters, tableLetters, undot } from "./extra-content.ts";
 import { zoomItems } from "./zoom-items.ts";
@@ -183,6 +186,8 @@ export interface GameState {
   result: string;
   seed: number;
   answerTeam: TeamId | null;
+  /** Questions per category: 3, 6, 9 or 12, so each level has a third of them. */
+  questionCount?: number;
   /** The optional setting: teams tap one of four choices and the game scores it. */
   choices?: boolean;
   /** Choices struck out on the current question. */
@@ -409,12 +414,13 @@ function guessCells(
   choice: Choice,
   asked: readonly number[],
   next: (size: number) => number,
+  per = 2,
 ): Cell[] {
   const seenAt = new Map(asked.map((id, at) => [id, at]));
   const used = new Set<number>();
   const cells: Cell[] = [];
   for (const [level, points] of POINTS.entries())
-    for (let slot = 0; slot < 2; slot++) {
+    for (let slot = 0; slot < per; slot++) {
       const topics = guessTopics.map((topic, t) => {
         const words = topic.levels[level]!.map((word, i) => ({
           id: 900000 + t * 1000 + level * 100 + i,
@@ -436,7 +442,7 @@ function guessCells(
       const red = take();
       const blue = take();
       const question: Question = {
-        id: 800000 + level * 2 + slot,
+        id: 800000 + level * per + slot,
         category: choice.name,
         categoryId: choice.id,
         points,
@@ -498,20 +504,23 @@ function mimeRound(s: GameState, chosen: number | null): Cell {
   return cell;
 }
 /** Six «بدون صوت» cells, two per level: of the category's type, or each of a random type for the list. */
-function mimeCells(choice: MimeChallenge, asked: readonly number[], next: (size: number) => number, used: Set<number>): Cell[] {
+function mimeCells(choice: MimeChallenge, asked: readonly number[], next: (size: number) => number, used: Set<number>, per = 2): Cell[] {
   const seenAt = new Map(asked.map((id, at) => [id, at]));
   // Each of these categories needs its own question ids when several are in one match.
-  const base = 820000 + (choice.type === undefined ? 0 : (choice.type + 1) * 10);
+  const base = 820000 + (choice.type === undefined ? 0 : (choice.type + 1) * 20);
   const cells: Cell[] = [];
   for (const [level] of POINTS.entries())
-    for (let slot = 0; slot < 2; slot++) {
+    for (let slot = 0; slot < per; slot++) {
       const t = choice.type ?? next(mimeTypes.length);
-      const left = mimeTypes[t]!.levels[level]!.map((word, i) => ({ id: mimeId(t, level, i), word })).filter((w) => !used.has(w.id));
+      const all = mimeTypes[t]!.levels[level]!.map((word, i) => ({ id: mimeId(t, level, i), word }));
+      // Twelve questions need a dozen words of a level; the types hold thirty, so this only guards a short list.
+      const fresh = all.filter((w) => !used.has(w.id));
+      const left = fresh.length ? fresh : all;
       const oldest = Math.min(...left.map((w) => seenAt.get(w.id) ?? -1));
       const pool = left.filter((w) => (seenAt.get(w.id) ?? -1) === oldest);
       const word = pool[next(pool.length)]!;
       used.add(word.id);
-      cells.push(mimeCell(`${choice.id}:${POINTS[level]}:${slot}`, base + level * 2 + slot, choice, level, mimeTypes[t]!.name, word.word, word.id));
+      cells.push(mimeCell(`${choice.id}:${POINTS[level]}:${slot}`, base + level * per + slot, choice, level, mimeTypes[t]!.name, word.word, word.id));
     }
   return cells;
 }
@@ -577,11 +586,12 @@ function openPool(id: OpenCategory["id"]): { base: number; levels: OpenDraft[][]
     ),
   };
 }
-/** Two cells per level, each with a spare for «تثبيت المخ»; unseen items come first. */
+/** `per` cells per level, each with a replacement and spares for «تثبيت المخ»; unseen items come first. */
 function openCells(
   choice: OpenCategory,
   asked: readonly number[],
   next: (size: number) => number,
+  per = 2,
 ): Cell[] {
   const seenAt = new Map(asked.map((id, at) => [id, at]));
   const { base, levels } = openPool(choice.id);
@@ -598,14 +608,18 @@ function openCells(
       options: [],
       hint: "",
     }));
+    const every = [...left];
     const take = () => {
+      // A short list (the table has eight letters a level) starts over once it has been used up.
+      if (!left.length) left.push(...every);
       const oldest = Math.min(...left.map((q) => seenAt.get(q.id) ?? -1));
       const pool = left.filter((q) => (seenAt.get(q.id) ?? -1) === oldest);
       const question = pool[next(pool.length)]!;
       left.splice(left.indexOf(question), 1);
       return question;
     };
-    const picked = [take(), take()];
+    // The questions are drawn first, so the replacements and spares never take one a cell needs.
+    const picked = Array.from({ length: per }, take);
     for (const [slot, question] of picked.entries())
       cells.push({
         id: `${choice.id}:${points}:${slot}`,
@@ -617,7 +631,7 @@ function openCells(
         fallback: take(),
         spares: [],
       });
-    for (const cell of cells.slice(-2)) cell.spares = [take(), take()];
+    for (const cell of cells.slice(-per)) cell.spares = [take(), take()];
   }
   return cells;
 }
@@ -638,9 +652,13 @@ export function createGame(
   mimeSeconds: number = DEFAULT_MIME_SECONDS,
   allowNegative = false,
   choices = false,
+  questionCount: number = DEFAULT_QUESTION_COUNT,
 ): GameState {
   if (!Number.isInteger(turnSeconds) || turnSeconds < 20 || turnSeconds > 120)
     throw Error("مدة الدور يجب أن تكون من ٢٠ إلى ١٢٠ ثانية");
+  if (!validQuestionCount(questionCount)) throw Error("عدد الأسئلة لكل فئة: ٣ أو ٦ أو ٩ أو ١٢");
+  // Every category gets the same number of questions at 200, 400 and 600, so no level is ever empty.
+  const per = perTier(questionCount);
   const selected = selection(categoryIds);
   if (isGuessGame(selected)) return createGuessGame(names, seed, asked);
   if (isMimeGame(selected)) return createMimeGame(names, seed, asked, mimeSeconds);
@@ -671,19 +689,19 @@ export function createGame(
   const mimed = new Set<number>();
   for (const category of categories) {
     if (isGuess(category)) {
-      cells.push(...guessCells(category, asked, next));
+      cells.push(...guessCells(category, asked, next, per));
       continue;
     }
     if (isOpenCategory(category)) {
-      cells.push(...openCells(category, asked, next));
+      cells.push(...openCells(category, asked, next, per));
       continue;
     }
     if (isMime(category)) {
-      cells.push(...mimeCells(category, asked, next, mimed));
+      cells.push(...mimeCells(category, asked, next, mimed, per));
       continue;
     }
     for (const points of POINTS)
-      for (let slot = 0; slot < 2; slot++) {
+      for (let slot = 0; slot < per; slot++) {
         const open = questions.filter(
           (q) =>
             questionInChoice(q, category) &&
@@ -692,17 +710,18 @@ export function createGame(
         );
         const fresh = open.filter((q) => !taken.has(q.question));
         const pool = fresh.length >= 2 ? fresh : open;
-        if (pool.length < 2)
+        if (!pool.length)
           throw Error(
-            `نحتاج سؤالين على الأقل: ${category.name} / ${points} بعد حجز الفاصل`,
+            `نحتاج سؤالًا على الأقل: ${category.name} / ${points} بعد حجز الفاصل`,
           );
         const question = pick(freshest(pool, ages));
         // The swap question must not take the last unseen one that the second slot still needs.
         const rest = pool.filter((q) => q.id !== question.id);
         const unseen = rest.filter((q) => !ages.has(q.question));
         const seen = rest.filter((q) => ages.has(q.question));
-        const spare = unseen.length > 1 - slot || !seen.length ? rest : seen;
-        const fallback = pick(freshest(spare, ages));
+        const spare = unseen.length > per - 1 - slot || !seen.length ? rest : seen;
+        // A level with too few questions left lets a cell fall back on its own question.
+        const fallback = spare.length ? pick(freshest(spare, ages)) : question;
         used.add(question.id);
         used.add(fallback.id);
         taken.add(question.question);
@@ -743,6 +762,7 @@ export function createGame(
   return {
     allowNegative,
     choices,
+    questionCount,
     hidden: [],
     history: [],
     currentAttempts: [],

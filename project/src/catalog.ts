@@ -60,10 +60,35 @@ export const mimeCategories: readonly MimeChallenge[] = (
 ).map(([key, name], type) => ({
   id: `mime-${key}`, name: `${name} بدون صوت`, image: `./redesign/lists/mime-${key}.png`, mime: true, type,
 }));
-/** The choices that are not groups of bank questions, in the order they are offered. */
+/** «بدون صوت (عام)»: everyday things and little scenes; the five categories above are nested under it in the picker. */
+export const mimeGeneral: MimeChallenge = {
+  id: "mime-general", name: "بدون صوت (عام)", image: "./redesign/lists/mime.png", mime: true, type: 5,
+};
+/** Every choice that is not a group of bank questions; the lookups below find them all. */
 export const challenges: readonly (GuessChallenge | MimeChallenge | OpenCategory)[] = [
-  guessChallenge, mimeChallenge, ...mimeCategories, ...openCategories,
+  guessChallenge, mimeChallenge, mimeGeneral, ...mimeCategories, ...openCategories,
 ];
+export const POINTS = [200, 400, 600] as const;
+/** Open categories that sit with the category group of their subject instead of the challenge list. */
+export const groupedOpenIds: readonly OpenCategory["id"][] = ["cars", "plot"];
+export interface ChallengeEntry {
+  choice: GuessChallenge | MimeChallenge | OpenCategory;
+  /** Shown only after the entry is expanded. */
+  children?: readonly MimeChallenge[];
+}
+/** The one list of challenges players see, in order. «بدون صوت (عام)» carries its specialised categories. */
+export const challengeList: readonly ChallengeEntry[] = [
+  { choice: guessChallenge },
+  { choice: mimeGeneral, children: mimeCategories },
+  ...openCategories.filter((c) => !groupedOpenIds.includes(c.id)).map((choice) => ({ choice })),
+];
+/** Questions per category: always a multiple of three, so 200, 400 and 600 each get the same number. */
+export const QUESTION_COUNTS = [3, 6, 9, 12] as const;
+export const DEFAULT_QUESTION_COUNT = 6;
+export const validQuestionCount = (n: unknown): n is (typeof QUESTION_COUNTS)[number] =>
+  (QUESTION_COUNTS as readonly unknown[]).includes(n);
+/** Questions of one level per category. */
+export const perTier = (count: number): number => count / POINTS.length;
 export const categories: readonly Category[] = metadata;
 export const lists: readonly CategoryList[] = [
   {
@@ -87,7 +112,6 @@ export const lists: readonly CategoryList[] = [
     members: ["c04", "c05", "c06", "c08", "c10", "c21", "c35", "c36", "c70", "c75", "c76", "c82", "c83"],
   },
 ];
-export const POINTS = [200, 400, 600] as const;
 export const SOLO_DURATION_SECONDS = 180;
 export const SOLO_QUESTION_COUNT = 18;
 export const defaultCategories = categories.slice(0, 6).map((c) => c.id);
@@ -117,9 +141,9 @@ export const isMimeGame = (ids: readonly unknown[]): boolean =>
   ids.length === 1 && ids[0] === mimeChallenge.id;
 /** Whether a category or a cell name belongs to «بدون صوت», the list or one of its categories. */
 export const isMimeName = (name: string | undefined): boolean =>
-  [mimeChallenge, ...mimeCategories].some((c) => c.name === name);
+  [mimeChallenge, mimeGeneral, ...mimeCategories].some((c) => c.name === name);
 export const hasMime = (ids: readonly string[]): boolean =>
-  [mimeChallenge, ...mimeCategories].some((c) => ids.includes(c.id));
+  [mimeChallenge, mimeGeneral, ...mimeCategories].some((c) => ids.includes(c.id));
 /** A match takes this many categories or lists. */
 export const MIN_CHOICES = 6;
 export const MAX_CHOICES = 16;
