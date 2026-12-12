@@ -1699,3 +1699,10 @@ body:has(.new-categories) .resume-match { top:12px; bottom:auto; }
 .consent-actions{display:flex;gap:.75rem;flex-wrap:wrap}
 .account-data section{margin:1.25rem 0}
 .account-data .danger,.consent-actions .danger{background:#b3261e;color:#fff}
+
+/* Report a question */
+.question-report-box { margin-inline-start:auto; display:flex; flex-direction:column; align-items:flex-end; gap:6px; }
+.question-report-reasons { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px; padding:8px; border-radius:12px; background:#ecf5ff; max-width:320px; }
+.question-report-reasons button { padding:7px 10px; color:#0b2545; background:#fff; border:1px solid #b3cded; box-shadow:none; }
+.question-report-box p { margin:0; font-size:.85rem; color:#2b4e78; }
+.report-item { display:grid; gap:6px; margin-bottom:12px; }

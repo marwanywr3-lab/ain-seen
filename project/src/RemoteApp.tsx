@@ -19,7 +19,9 @@ import { ResumeMatch, noteRoom } from "./ResumeMatch";
 import { SoloChallenge } from "./SoloChallenge";
 import { QuestionDashboard } from "./QuestionDashboard";
 import { QuestionSuggestion } from "./QuestionSuggestion";
-import { DEFAULT_QUESTION_COUNT, choiceFor, choiceImage, guessChallenge, mimeChallenge, hasMime, isGuessGame, isMimeGame, isMimeName, validChoiceCount } from "./catalog";
+import { DEFAULT_QUESTION_COUNT, choiceFor, choiceImage, guessChallenge, mimeChallenge, hasMime, hasTable, isGuessGame, isMimeGame, validChoiceCount } from "./catalog";
+import { TableSeconds } from "./TableSeconds";
+import { ReportButton } from "./ReportButton";
 import {
   createContext,
   useContext,
@@ -30,7 +32,7 @@ import {
 } from "react";
 import { api, useServiceUrl, useRoom } from "./client";
 import type { Mode, Role, RoomCommand, RoomView } from "./protocol";
-import { cardHelp, cardNames, DEFAULT_MIME_SECONDS, DEFAULT_TURN_SECONDS, mainSeconds, defaultHelpers,helperCards, HELPERS_PER_TEAM, answeredByChoice, choiceCards, fitHelpers, other, type JokerCard, type TeamId } from "./engine";
+import { cardHelp, cardNames, DEFAULT_MIME_SECONDS, TABLE_SECONDS, DEFAULT_TURN_SECONDS, mainSeconds, defaultHelpers,helperCards, HELPERS_PER_TEAM, answeredByChoice, choiceCards, fitHelpers, other, type JokerCard, type TeamId } from "./engine";
 import { AwardControls, ChoiceAnswers, ChoicesOption, FloorOption, QuestionCountOption, HelperNotices, HelperPicker, HelperTrays, OpenArt, RevealControls, BackButton } from "./MatchExtras";
 import { Admin } from "./admin";
 import { create as createQR } from "qrcode";
@@ -656,9 +658,9 @@ function Room({
   const answerLeft = calling ? s!.friendRemain! : remaining;
   const openQuestion = s?.current?.open;
   const tapping = s ? answeredByChoice(s, s.current) : false;
-  const guessCell = s?.cells.find((c) => c.id === s.activeId)?.category === guessChallenge.name;
+  const guessCell = s?.cells.find((c) => c.id === s.activeId)?.kind === "guess";
   const teamNames = { red: r.names[0], blue: r.names[1] };
-  const mimeCell = isMimeName(s?.cells.find((c) => c.id === s.activeId)?.category);
+  const mimeCell = s?.cells.find((c) => c.id === s.activeId)?.kind === "mime";
   const mimeRoom = isMimeGame(r.categoryIds);
   // A separate challenge game has no board, categories or helpers to set up.
   const guessRoom = isGuessGame(r.categoryIds) || mimeRoom;
@@ -772,6 +774,11 @@ function Room({
       {!s && host && hasMime(r.categoryIds) && (
         <section className="panel">
           <MimeSeconds value={mimeSeconds} disabled={!connected} onChange={(seconds) => command({ type: "SET_MIME_SECONDS", seconds })} />
+        </section>
+      )}
+      {!s && host && !guessRoom && hasTable(r.categoryIds) && (
+        <section className="panel">
+          <TableSeconds value={r.tableSeconds ?? TABLE_SECONDS} disabled={!connected} onChange={(seconds) => command({ type: "SET_TABLE_SECONDS", seconds })} />
         </section>
       )}
       {!s && host && !guessRoom && (
@@ -1089,7 +1096,7 @@ function Room({
                   {runs && s.phase === "MAIN" && !s.suddenDeath && !guessCell && !mimeCell && !(tapping && s.hidden?.length === 1) && (
                     <BackButton disabled={!connected || r.paused} onBack={() => command({ type: "SKIP_QUESTION" })} />
                   )}
-                  <div className="question-title-row"><h2 className={openQuestion?.kind === "dots" ? "dotless" : openQuestion?.kind === "plot" ? "story" : ""}>{s.current?.question}</h2></div>
+                  <div className="question-title-row"><h2 className={openQuestion?.kind === "dots" ? "dotless" : openQuestion?.kind === "plot" ? "story" : ""}>{s.current?.question}</h2>{s.current && !guessCell && !mimeCell && <ReportButton question={s.current} />}</div>
                   <OpenArt open={openQuestion} revealed={s.phase === "ANSWER" || s.phase === "RESOLUTION"} />
                   {mimeCell && s.phase === "MAIN" && (
                     <>

@@ -77,7 +77,7 @@ test("cars and film stories sit with their own groups and not with the challenge
   const placed = (id: string) => layout.find((g) => g.open?.includes(id))?.id;
   assert.equal(placed("cars"), "sports");
   assert.equal(placed("plot"), "screen");
-  assert.ok(openCategories.some((c) => c.id === "cars") && lists.length === 5);
+  assert.ok(openCategories.some((c) => c.id === "cars") && lists.length === 7);
 });
 
 test("the general «بدون صوت» draws everyday words of its own", () => {

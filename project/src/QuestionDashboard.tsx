@@ -2,9 +2,10 @@ import { useEffect, useState, type FormEvent } from "react";
 import { categories } from "./catalog";
 import { api } from "./client";
 import type { Question } from "./engine";
+import { ReportList } from "./ReportList";
 
 type Row = { payload: string; status: string; source: string; ai_check?: string; notification_status?: string; submitter_name?: string; submitter_email?: string };
-const labels = ["قيد المراجعة", "تمت المراجعة", "اقتراحات اللاعبين", "إضافة سؤال جديد"];
+const labels = ["قيد المراجعة", "تمت المراجعة", "اقتراحات اللاعبين", "إضافة سؤال جديد","البلاغات"];
 const points = [200, 400, 600] as const;
 const blank = (): Question => ({ id: 0, category: categories[0]!.name, categoryId: categories[0]!.id, points: 200, difficulty: "سهل", question: "", options: ["", "", "", ""], answer: "", hint: "" });
 const parsePayload = (p: unknown): Question => typeof p === "string" ? JSON.parse(p) : p as Question;
@@ -43,6 +44,7 @@ export function QuestionDashboard({base}:{base:string}) {
   <section className="approval-progress"><b>{summary.exclusiveApproved?"اكتمل اعتماد جميع الفئات؛ اللعبة تعرض الأسئلة المعتمدة فقط.":"ما زالت الأسئلة الحالية متاحة حتى اعتماد ١٠ أسئلة لكل فئة."}</b><p>المعتمد: {summary.approvedTotal.toLocaleString("ar-SA")} / {summary.requiredTotal.toLocaleString("ar-SA")} · اكتملت {summary.coverage.filter(c=>c.approved>=10&&[200,400,600].every(p=>c.byPoints[p]>=2)).length} من {categories.length.toLocaleString("ar-SA")} فئة. ويتطلب التحويل سؤالين على الأقل لكل قيمة نقاط في كل فئة.</p><progress value={summary.coverage.reduce((n,c)=>n+Math.min(c.approved,10),0)} max={summary.requiredTotal}/><details><summary>تفاصيل اعتماد الفئات</summary><div className="approval-category-grid">{summary.coverage.map(c=><div key={c.id}><b>{c.name}</b><span>{c.approved}/10</span><small>٢٠٠: {c.byPoints[200]||0} · ٤٠٠: {c.byPoints[400]||0} · ٦٠٠: {c.byPoints[600]||0}</small></div>)}</div></details></section>
   <nav className="question-tabs">{labels.map((name,i)=><button key={name} className={tab===i?"active":""} onClick={()=>{setTab(i);setEdit(null);}}>{name}{i===0?" · "+(summary.counts.pending||0).toLocaleString("ar-SA"):i===1?" · "+(summary.counts.approved||0).toLocaleString("ar-SA"):i===2?" · "+(summary.counts.suggestions||0).toLocaleString("ar-SA"):""}</button>)}</nav>
   {error&&<p className="error" role="alert">{error}</p>}
+  {tab===4&&<ReportList base={base}/>}
   {tab===3&&<section className="panel"><QuestionEditor value={blank()} onSave={q=>void save(q)} onCancel={()=>{}}/></section>}
   {tab<3 ? q&&<article className="moderation-card">{edit?<QuestionEditor value={edit} onSave={v=>void save(v,tab===2?"approved":undefined)} onCancel={()=>setEdit(null)}/>:<><div className="toolbar"><b>{q.category}</b><span>{q.points} نقطة</span></div>{tab===2&&<><p>مقترح من: {row.submitter_name||"غير مسجل"} · {row.submitter_email||"لا يوجد بريد"}</p><small>التنبيه: {row.notification_status==="sent"?"أُرسل":"لم يصل البريد؛ الطلب محفوظ هنا للمراجعة"}</small></>}<h2>{q.question}</h2>{q.options.map(o=><p className={o===q.answer?"answer-correct":""} key={o}>{o===q.answer?"✓ ":""}{o}</p>)}{tab===2&&<details><summary>فحص الذكاء الاصطناعي</summary><pre>{row.ai_check||"لا توجد نتيجة فحص"}</pre></details>}<div className="toolbar"><button onClick={()=>setEdit(q)}>تعديل (E)</button>{tab===0?<button className="primary" disabled={busy} onClick={()=>void setStatus("approved")}>تمت المراجعة (Enter / Space)</button>:tab===1?<button onClick={()=>void setStatus("pending")}>إعادة للمراجعة</button>:<><button className="primary" onClick={()=>void setStatus("approved")}>اعتماد السؤال</button><button onClick={()=>void setStatus("rejected")}>رفض</button></>}<button disabled={pos===0} onClick={()=>setPos(pos-1)}>السابق</button><button disabled={pos+1>=rows.length} onClick={()=>setPos(pos+1)}>التالي</button></div></>}</article>:null}
   {tab<3&&rows.length===0&&<section className="panel">لا توجد عناصر في هذا القسم.</section>}

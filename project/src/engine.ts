@@ -15,6 +15,8 @@ import {
   type Choice,
   isOpenCategory,
   type OpenCategory,
+  isChallengeList,
+  type CategoryList,
   DEFAULT_QUESTION_COUNT,
   perTier,
   validQuestionCount,
@@ -86,14 +88,15 @@ export const DEFAULT_MIME_SECONDS = 60;
 export const MIME_COUNTDOWN = 3;
 /** A whole story takes reading: «قصة فلم» never gets less than this. */
 export const PLOT_SECONDS = 60;
-/** Five words on one letter take writing: «إنسان حيوان جماد» never gets less than this. */
+/** Five words on one letter take writing: «إنسان حيوان جماد» has its own time, chosen before the match. */
 export const TABLE_SECONDS = 90;
+export const TABLE_SECONDS_OPTIONS = [45, 60, 90, 120, 180, 240] as const;
 /** The answering time of a question in the main phase. */
-export const mainSeconds = (s: { turnSeconds?: number }, q: { open?: { kind: string } } | null) =>
+export const mainSeconds = (s: { turnSeconds?: number; tableSeconds?: number }, q: { open?: { kind: string } } | null) =>
   q?.open?.kind === "plot"
     ? Math.max(PLOT_SECONDS, s.turnSeconds ?? 20)
     : q?.open?.kind === "table"
-      ? Math.max(TABLE_SECONDS, s.turnSeconds ?? 20)
+      ? (s.tableSeconds ?? TABLE_SECONDS)
       : (s.turnSeconds ?? 20);
 export type Phase =
   | "BOARD"
@@ -170,6 +173,7 @@ export interface GameState {
   currentAttempts?: RoundRecord["attempts"];
   currentHelpers?: RoundRecord["helpers"];
   turnSeconds?: number;
+  tableSeconds?: number;
   phase: Phase;
   teams: Record<TeamId, Team>;
   turn: TeamId;
@@ -635,6 +639,51 @@ function openCells(
   }
   return cells;
 }
+/**
+ * «لستة التحديات»: every cell is one of the member challenges, shuffled so none repeats before all have appeared.
+ * The cells carry the list name; the question itself shows which challenge it is.
+ */
+function challengeCells(
+  list: CategoryList,
+  asked: readonly number[],
+  next: (size: number) => number,
+  mimed: Set<number>,
+  per: number,
+): Cell[] {
+  const order = [...list.members];
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = next(i + 1);
+    [order[i], order[j]] = [order[j]!, order[i]!];
+  }
+  const built = new Map<string, Cell[]>();
+  const from = (id: string) => {
+    let cells = built.get(id);
+    if (!cells) {
+      const member = choiceFor(id)!;
+      cells = isGuess(member)
+        ? guessCells(member, asked, next, per)
+        : isMime(member)
+          ? mimeCells(member, asked, next, mimed, per)
+          : openCells(member as OpenCategory, asked, next, per);
+      built.set(id, cells);
+    }
+    return cells;
+  };
+  return POINTS.flatMap((points, level) =>
+    Array.from({ length: per }, (_, slot): Cell => {
+      const cell = from(order[(level * per + slot) % order.length]!).filter((c) => c.points === points)[slot]!;
+      return {
+        ...cell,
+        id: `${list.id}:${points}:${slot}`,
+        category: list.name,
+        categoryId: list.id,
+        question: shownAs(cell.question, list),
+        fallback: shownAs(cell.fallback, list),
+        ...(cell.spares ? { spares: cell.spares.map((q) => shownAs(q, list)) } : {}),
+      };
+    }),
+  );
+}
 /** A question shown on a list cell carries the list name, so the member category is not revealed. */
 const shownAs = (q: Question, choice: Choice): Question => ({
   ...q,
@@ -653,6 +702,7 @@ export function createGame(
   allowNegative = false,
   choices = false,
   questionCount: number = DEFAULT_QUESTION_COUNT,
+  tableSeconds: number = TABLE_SECONDS,
 ): GameState {
   if (!Number.isInteger(turnSeconds) || turnSeconds < 20 || turnSeconds > 120)
     throw Error("مدة الدور يجب أن تكون من ٢٠ إلى ١٢٠ ثانية");
@@ -688,6 +738,10 @@ export function createGame(
   };
   const mimed = new Set<number>();
   for (const category of categories) {
+    if (isChallengeList(category)) {
+      cells.push(...challengeCells(category, asked, next, mimed, per));
+      continue;
+    }
     if (isGuess(category)) {
       cells.push(...guessCells(category, asked, next, per));
       continue;
@@ -739,7 +793,7 @@ export function createGame(
   }
   // Replacements for skipped questions come last, so they never take a question a cell needs.
   for (const category of categories) {
-    if (isGuess(category) || isOpenCategory(category) || isMime(category)) continue;
+    if (isGuess(category) || isOpenCategory(category) || isMime(category) || isChallengeList(category)) continue;
     for (const cell of cells.filter((c) => c.categoryId === category.id)) {
       cell.spares = [];
       while (cell.spares.length < 2) {
@@ -769,6 +823,7 @@ export function createGame(
     currentHelpers: [],
     turnSeconds,
     mimeSeconds,
+    tableSeconds,
     phase: "BOARD",
     teams: {
       red: { ...newTeam("red", names[0]), inventory: fitHelpers(helpers?.red ?? helpersFor(choices), choices) },

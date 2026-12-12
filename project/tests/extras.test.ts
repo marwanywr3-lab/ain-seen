@@ -82,7 +82,9 @@ test("«إنسان حيوان جماد» draws a letter per cell, gives more tim
   assert.equal(tableLetters.length, 3);
   for (const level of tableLetters) assert.ok(level.length >= 8 && new Set(level).size === level.length);
   assert.equal(mainSeconds({ turnSeconds: 20 }, cells[0]!.question), 90);
-  assert.equal(mainSeconds({ turnSeconds: 120 }, cells[0]!.question), 120);
+  // Its time is its own setting and does not follow the turn time.
+  assert.equal(mainSeconds({ turnSeconds: 120 }, cells[0]!.question), 90);
+  assert.equal(mainSeconds({ turnSeconds: 20, tableSeconds: 180 }, cells[0]!.question), 180);
   let s = ask(s0, "table");
   const team = s.turn, points = s.current!.points;
   s = transition(s, { type: "REVEAL_ANSWER" }, 2);

@@ -19,6 +19,7 @@ import {
   fitHelpers,
   helpersFor,
   DEFAULT_MIME_SECONDS,
+  TABLE_SECONDS,
   DEFAULT_TURN_SECONDS,
   type Question,
 } from "../src/engine";
@@ -64,6 +65,7 @@ interface Saved {
   turnSeconds?: number;
   helpers?: Record<"red" | "blue", JokerCard[]>;
   mimeSeconds?: number;
+  tableSeconds?: number;
   hostless?: boolean;
   allowNegative?: boolean;
   choices?: boolean;
@@ -367,6 +369,7 @@ export class GameRoom extends DurableObject<Env> {
       questionCount: s.questionCount ?? DEFAULT_QUESTION_COUNT,
       helpers: s.helpers ?? { red: [...defaultHelpers], blue: [...defaultHelpers] },
       mimeSeconds: s.mimeSeconds ?? DEFAULT_MIME_SECONDS,
+      tableSeconds: s.tableSeconds ?? TABLE_SECONDS,
       participants: (s.members ?? []).map((m) => ({
         id: m.id,
         name: m.name,
@@ -583,6 +586,9 @@ export class GameRoom extends DurableObject<Env> {
     } else if (action.type === "SET_MIME_SECONDS") {
       if (s.game) return json({ error: "حدد المؤقت قبل بدء المباراة" }, 409);
       s.mimeSeconds = action.seconds;
+    } else if (action.type === "SET_TABLE_SECONDS") {
+      if (s.game) return json({ error: "حدد المؤقت قبل بدء المباراة" }, 409);
+      s.tableSeconds = action.seconds;
     } else if (action.type === "SET_HELPERS") {
       if (s.game) return json({ error: "اختيار المساعدات قبل المباراة فقط" }, 409);
       if (action.cards.some((card) => !helpersFor(s.choices).includes(card)))
@@ -652,6 +658,7 @@ export class GameRoom extends DurableObject<Env> {
         s.allowNegative ?? false,
         s.choices ?? false,
         s.questionCount ?? DEFAULT_QUESTION_COUNT,
+        s.tableSeconds ?? TABLE_SECONDS,
       );
     } else if (action.type === "PAUSE") {
       if (s.game && s.game.phase !== "BOARD" && s.game.phase !== "RESOLUTION")

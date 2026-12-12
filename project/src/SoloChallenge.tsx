@@ -1,3 +1,4 @@
+import { ReportButton } from "./ReportButton";
 import { useEffect, useRef, useState } from "react";
 import { categories, POINTS, SOLO_DURATION_SECONDS, SOLO_QUESTION_COUNT } from "./catalog";
 import { askedAges, freshest, parseQuestions, type Question } from "./engine";
@@ -176,7 +177,7 @@ export function SoloChallenge({base}:{base:string}) {
           </div>
           <div className="solo-progress" aria-label={`السؤال ${index + 1} من ${SOLO_QUESTION_COUNT}`}><i style={{ width: `${((index + 1) / SOLO_QUESTION_COUNT) * 100}%` }} /></div>
           <p className="solo-category">{question.category} <span>· {question.points.toLocaleString("ar-SA")} نقطة</span></p>
-          <div className="question-title-row solo-question-title"><h1 className="solo-question">{question.question}</h1></div>
+          <div className="question-title-row solo-question-title"><h1 className="solo-question">{question.question}</h1><ReportButton question={question} /></div>
           <div className="solo-options">
             {question.options.map((option, optionIndex) => (
               <button

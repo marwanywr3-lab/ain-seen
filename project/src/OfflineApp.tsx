@@ -3,9 +3,11 @@ import { GuessEyes, GuessJudge } from "./GuessRound";
 import { useEffect, useState } from "react";
 import { CategoryPicker } from "./CategoryPicker";
 import { clearHandedCategories, handedCategories } from "./picked";
-import { categoryFor, hasMime } from "./catalog";
+import { categoryFor, hasMime, hasTable } from "./catalog";
+import { TableSeconds } from "./TableSeconds";
+import { ReportButton } from "./ReportButton";
 import { MimeEyes, MimeSeconds, MimeStage } from "./MimeRound";
-import { createGame, DEFAULT_MIME_SECONDS, DEFAULT_TURN_SECONDS, defaultHelpers,parseQuestions, validHelpers, answeredByChoice, fitHelpers, type GameAction, type JokerCard, type TeamId, other } from "./engine";
+import { createGame, TABLE_SECONDS, DEFAULT_MIME_SECONDS, DEFAULT_TURN_SECONDS, defaultHelpers,parseQuestions, validHelpers, answeredByChoice, fitHelpers, type GameAction, type JokerCard, type TeamId, other } from "./engine";
 import { AwardControls, ChoiceAnswers, ChoicesOption, FloorOption, QuestionCountOption, HelperNotices, HelperPicker, HelperTrays, OpenArt, RevealControls, BackButton } from "./MatchExtras";
 import { DEFAULT_QUESTION_COUNT, validChoiceCount } from "./catalog";
 import { askedQuestions, noteAsked } from "./asked";
@@ -41,6 +43,7 @@ export function OfflineApp() {
   const [choices, setChoices] = useState(false);
   const [questionCount, setQuestionCount] = useState<number>(DEFAULT_QUESTION_COUNT);
   const [mimeSeconds, setMimeSeconds] = useState(DEFAULT_MIME_SECONDS);
+  const [tableSeconds, setTableSeconds] = useState<number>(TABLE_SECONDS);
   const [helpers, setHelpers] = useState<Record<TeamId, JokerCard[]>>({ red: [...defaultHelpers], blue: [...defaultHelpers] });
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
@@ -118,6 +121,7 @@ export function OfflineApp() {
           allowNegative,
           choices,
           questionCount,
+          tableSeconds,
         ),
       );
     } catch (e) {
@@ -188,6 +192,7 @@ export function OfflineApp() {
               />
             </label>
             {hasMime(ids) && <MimeSeconds value={mimeSeconds} onChange={setMimeSeconds} />}
+            {hasTable(ids) && <TableSeconds value={tableSeconds} onChange={setTableSeconds} />}
             <FloorOption allowNegative={allowNegative} onChange={setAllowNegative} />
             <QuestionCountOption count={questionCount} onChange={setQuestionCount} />
             <ChoicesOption
@@ -307,7 +312,7 @@ export function OfflineApp() {
                   {s.phase === "MAIN" && !s.suddenDeath && !s.current?.guess && !s.current?.mime && !s.currentAttempts?.length && (
                     <BackButton onBack={() => send({ type: "SKIP_QUESTION" })} />
                   )}
-                  <div className="question-title-row"><h2 className={s.current?.open?.kind === "dots" ? "dotless" : s.current?.open?.kind === "plot" ? "story" : ""}>{s.current?.question}</h2></div>
+                  <div className="question-title-row"><h2 className={s.current?.open?.kind === "dots" ? "dotless" : s.current?.open?.kind === "plot" ? "story" : ""}>{s.current?.question}</h2>{s.current && !s.current.guess && !s.current.mime && <ReportButton question={s.current} />}</div>
                   <OpenArt open={s.current?.open} revealed={s.phase === "ANSWER" || s.phase === "RESOLUTION"} />
                   {s.phase === "MAIN" && s.current?.mime && (
                     <MimeStage

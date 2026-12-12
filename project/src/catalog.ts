@@ -111,6 +111,15 @@ export const lists: readonly CategoryList[] = [
     id: "list-saudi", name: "لستة السعودية", image: "./redesign/lists/list-saudi.png",
     members: ["c04", "c05", "c06", "c08", "c10", "c21", "c35", "c36", "c70", "c75", "c76", "c82", "c83"],
   },
+  {
+    id: "list-geography", name: "لستة الجغرافيا", image: "./redesign/lists/list-geography.png",
+    members: ["c01", "c13", "c17", "c25", "c33", "c34", "c18", "c28", "c19", "c77", "c78", "c79", "c80", "c81", "c85"],
+  },
+  // Its members are challenges, not bank categories: each cell is one of them.
+  {
+    id: "list-challenges", name: "لستة التحديات", image: "./redesign/lists/list-challenges.png",
+    members: ["guess", "mime-general", "dots", "zoom", "letters-ar", "letters-en", "table"],
+  },
 ];
 export const SOLO_DURATION_SECONDS = 180;
 export const SOLO_QUESTION_COUNT = 18;
@@ -131,6 +140,13 @@ export const choiceNamed = (name: string): Choice | undefined =>
   challenges.find((c) => c.name === name);
 export const isChoice = (id: unknown): boolean =>
   typeof id === "string" && choiceFor(id) !== undefined;
+/** A list of challenges mixes them on the board instead of mixing bank questions. */
+export const isChallengeList = (choice: Choice): choice is CategoryList =>
+  isList(choice) && choice.members.every((id) => challenges.some((c) => c.id === id));
+/** Whether any of the chosen ids is, or is a list holding, one of the wanted ids. */
+const holds = (ids: readonly string[], wanted: readonly string[]): boolean =>
+  ids.some((id) => wanted.includes(id) || lists.find((l) => l.id === id)?.members.some((m) => wanted.includes(m)));
+export const hasTable = (ids: readonly string[]): boolean => holds(ids, ["table"]);
 /** Whether a question belongs to a category, or to any category of a list. */
 export const questionInChoice = (q: { categoryId: string }, choice: Choice): boolean =>
   isList(choice) ? choice.members.includes(q.categoryId) : q.categoryId === choice.id;
@@ -143,7 +159,7 @@ export const isMimeGame = (ids: readonly unknown[]): boolean =>
 export const isMimeName = (name: string | undefined): boolean =>
   [mimeChallenge, mimeGeneral, ...mimeCategories].some((c) => c.name === name);
 export const hasMime = (ids: readonly string[]): boolean =>
-  [mimeChallenge, mimeGeneral, ...mimeCategories].some((c) => ids.includes(c.id));
+  holds(ids, [mimeChallenge, mimeGeneral, ...mimeCategories].map((c) => c.id));
 /** A match takes this many categories or lists. */
 export const MIN_CHOICES = 6;
 export const MAX_CHOICES = 16;
