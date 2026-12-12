@@ -27,21 +27,33 @@
       "database_id": "f6f5381f-80e6-4aca-9d93-903bc08ab279"
     }
   ],
+  "triggers": {
+    "crons": [
+      "17 3 * * *"
+    ]
+  },
   "ratelimits": [
     {
       "name": "CREATE_LIMITER",
       "namespace_id": "1001",
-      "simple": {
-        "limit": 10,
-        "period": 60
-      }
+      "simple": { "limit": 10, "period": 60 }
+    },
+    {
+      "name": "JOIN_LIMITER",
+      "namespace_id": "1002",
+      "simple": { "limit": 30, "period": 60 }
+    },
+    {
+      "name": "ACTION_LIMITER",
+      "namespace_id": "1003",
+      "simple": { "limit": 120, "period": 60 }
     }
   ],
   "vars": {
-    "ALLOWED_ORIGINS": "https://marwanywr3-lab.github.io,https://bulbul.marwanbarbood.com,https://ain-seen.marwanbarbood.com,https://ain-seen-recovery.marwanbarbood.com",
+    "ALLOWED_ORIGINS": "https://bulbul.marwanbarbood.com",
     "ACCESS_TEAM_DOMAIN": "round-snow-31ff.cloudflareaccess.com",
     "ACCESS_AUD": "66b18809ceaff27a8d8b9a353ef7aac73839c12828eec543208cfbff997e7465",
-    "ADMIN_SETUP_OPEN": "true"
+    "ADMIN_SETUP_OPEN": "false"
   },
   "account_id": "cce61ab85b01cefa97c4def39e73c5ff"
 }

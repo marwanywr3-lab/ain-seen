@@ -1,0 +1,99 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { createHmac } from "node:crypto";
+import { privacyRoutes, verifySvix, eraseUser, cleanupExpired } from "../worker/privacy.ts";
+import { POLICY_VERSION } from "../src/legal.ts";
+
+function makeDb() {
+  const db = new DatabaseSync(":memory:");
+  db.exec(`PRAGMA foreign_keys=ON;
+  CREATE TABLE user_library(user_id TEXT,kind TEXT,item_id TEXT,payload TEXT,updated_at INTEGER,PRIMARY KEY(user_id,kind,item_id));
+  CREATE TABLE account_consents(user_id TEXT NOT NULL,policy_version TEXT NOT NULL,accepted_at INTEGER NOT NULL,PRIMARY KEY(user_id,policy_version));
+  CREATE TABLE questions(id INTEGER PRIMARY KEY,status TEXT,created_at INTEGER,payload TEXT,submitter_name TEXT,submitter_email TEXT);
+  CREATE TABLE game_rooms(code TEXT PRIMARY KEY,expires_at INTEGER NOT NULL);
+  CREATE TABLE room_members(room_code TEXT NOT NULL REFERENCES game_rooms(code) ON DELETE CASCADE,name TEXT);
+  CREATE TABLE question_admin_sessions(token_hash TEXT PRIMARY KEY,created_at INTEGER,expires_at INTEGER);`);
+  const statement = (sql: string, params: unknown[] = []) => ({
+    bind: (...p: unknown[]) => statement(sql, p),
+    async all() { return { results: db.prepare(sql).all(...(params as never[])) }; },
+    async first() { return db.prepare(sql).get(...(params as never[])) ?? null; },
+    async run() { db.prepare(sql).run(...(params as never[])); },
+  });
+  const d1 = {
+    prepare: (sql: string) => statement(sql),
+    async batch(list: { run(): Promise<void> }[]) { for (const s of list) await s.run(); },
+  } as unknown as D1Database;
+  return { db, d1 };
+}
+const verify = async (token: string) => { if (!["a", "b"].includes(token)) throw Error(); return `user_${token}`; };
+const req = (path: string, token: string | null, method = "GET", body?: unknown) =>
+  new Request(`https://example.com${path}`, { method, headers: token ? { Authorization: `Bearer ${token}` } : {}, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+
+test("Clerk webhook signature is verified (svix scheme)", async () => {
+  const secret = "whsec_" + Buffer.from("test-secret-bytes").toString("base64");
+  const body = JSON.stringify({ type: "user.deleted", data: { id: "user_a" } });
+  const now = Date.now(), ts = String(Math.floor(now / 1000));
+  const sig = "v1," + createHmac("sha256", Buffer.from("test-secret-bytes")).update(`msg_1.${ts}.${body}`).digest("base64");
+  const headers = (s: string, t = ts) => new Headers({ "svix-id": "msg_1", "svix-timestamp": t, "svix-signature": s });
+  assert.equal(await verifySvix(body, headers(sig), secret, now), true);
+  assert.equal(await verifySvix(body + " ", headers(sig), secret, now), false);
+  assert.equal(await verifySvix(body, headers("v1,AAAA"), secret, now), false);
+  assert.equal(await verifySvix(body, headers(sig, String(Number(ts) - 3600)), secret, now), false);
+  assert.equal(await verifySvix(body, headers(`v1,bad ${sig}`), secret, now), true);
+});
+
+test("webhook user.deleted erases that user's data only; unsigned calls are refused", async () => {
+  const { db, d1 } = makeDb();
+  for (const u of ["user_a", "user_b"]) db.prepare("INSERT INTO user_library VALUES(?,?,?,?,?)").run(u, "favorite", "x", "{}", 1);
+  const secret = "whsec_" + Buffer.from("k").toString("base64");
+  const env = { DB: d1, CLERK_WEBHOOK_SECRET: secret };
+  const body = JSON.stringify({ type: "user.deleted", data: { id: "user_a" } });
+  const unsigned = await privacyRoutes(new Request("https://example.com/webhooks/clerk", { method: "POST", body }), env, verify);
+  assert.equal(unsigned!.status, 401);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM user_library").get()!.n, 2);
+  const ts = String(Math.floor(Date.now() / 1000));
+  const sig = "v1," + createHmac("sha256", Buffer.from("k")).update(`m.${ts}.${body}`).digest("base64");
+  const ok = await privacyRoutes(new Request("https://example.com/webhooks/clerk", { method: "POST", body, headers: { "svix-id": "m", "svix-timestamp": ts, "svix-signature": sig } }), env, verify);
+  assert.equal(ok!.status, 200);
+  assert.deepEqual(db.prepare("SELECT user_id FROM user_library").all().map((r) => r.user_id), ["user_b"]);
+});
+
+test("consent is recorded per user and policy version, and only for the current version", async () => {
+  const { db, d1 } = makeDb(), env = { DB: d1 };
+  assert.equal((await privacyRoutes(req("/account/consent", null), env, verify))!.status, 401);
+  assert.equal((await (await privacyRoutes(req("/account/consent", "a"), env, verify))!.json()).accepted, false);
+  assert.equal((await privacyRoutes(req("/account/consent", "a", "POST", { version: "old" }), env, verify))!.status, 400);
+  assert.equal((await privacyRoutes(req("/account/consent", "a", "POST", { version: POLICY_VERSION }), env, verify))!.status, 200);
+  assert.equal((await (await privacyRoutes(req("/account/consent", "a"), env, verify))!.json()).accepted, true);
+  assert.equal((await (await privacyRoutes(req("/account/consent", "b"), env, verify))!.json()).accepted, false);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM account_consents").get()!.n, 1);
+});
+
+test("export returns only the caller's data; delete removes it and scrubs suggestions", async () => {
+  const { db, d1 } = makeDb(), env = { DB: d1 };
+  for (const u of ["user_a", "user_b"]) db.prepare("INSERT INTO user_library VALUES(?,?,?,?,?)").run(u, "game", "g1", JSON.stringify({ owner: u }), 5);
+  db.prepare("INSERT INTO questions VALUES(1,'pending',1,'{}','Ali','ali@example.com')").run();
+  db.prepare("INSERT INTO questions VALUES(2,'pending',1,'{}','Sara','sara@example.com')").run();
+  const exported = await (await privacyRoutes(req("/account/export", "a"), env, verify))!.json();
+  assert.deepEqual(exported.library.map((x: { payload: { owner: string } }) => x.payload.owner), ["user_a"]);
+  assert.equal((await privacyRoutes(req("/account/delete", "a", "POST", {}), env, verify))!.status, 400);
+  const deleted = await privacyRoutes(req("/account/delete", "a", "POST", { confirm: true }), env, verify);
+  assert.equal(deleted!.status, 200);
+  assert.equal((await deleted!.json()).clerkDeleted, false);
+  assert.deepEqual(db.prepare("SELECT user_id FROM user_library").all().map((r) => r.user_id), ["user_b"]);
+  await eraseUser(d1, "user_b", ["SARA@example.com"]);
+  assert.equal(db.prepare("SELECT submitter_email e FROM questions WHERE id=2").get()!.e, null);
+  assert.equal(db.prepare("SELECT submitter_email e FROM questions WHERE id=1").get()!.e, "ali@example.com");
+});
+
+test("cleanup removes expired rooms with their members and expired admin sessions", async () => {
+  const { db, d1 } = makeDb();
+  db.prepare("INSERT INTO game_rooms VALUES('OLD',100),('NEW',9000)").run();
+  db.prepare("INSERT INTO room_members VALUES('OLD','x'),('NEW','y')").run();
+  db.prepare("INSERT INTO question_admin_sessions VALUES('t1',1,100),('t2',1,9000)").run();
+  await cleanupExpired(d1, 1000);
+  assert.deepEqual(db.prepare("SELECT code FROM game_rooms").all().map((r) => r.code), ["NEW"]);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM room_members").get()!.n, 1);
+  assert.deepEqual(db.prepare("SELECT token_hash t FROM question_admin_sessions").all().map((r) => r.t), ["t2"]);
+});

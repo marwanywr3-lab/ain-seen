@@ -3,6 +3,8 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 import { saveRoomToD1, removeRoomFromD1, type RoomEvent } from "./persistence";
 import { DurableObject } from "cloudflare:workers";
 import { userLibrary } from "./user-library";
+import { cleanupExpired, privacyRoutes } from "./privacy";
+import { cleanName } from "../src/name-rules";
 import { activeQuestions, questionRoutes } from "./questions";
 
 import {
@@ -40,7 +42,11 @@ interface Env {
   AI_PRECHECK_API_KEY?: string;
   AI_PRECHECK_URL?: string;
   AI_PRECHECK_MODEL?: string;
+  CLERK_SECRET_KEY?: string;
+  CLERK_WEBHOOK_SECRET?: string;
   CREATE_LIMITER: RateLimit;
+  JOIN_LIMITER?: RateLimit;
+  ACTION_LIMITER?: RateLimit;
 }
 interface Bank {
   schemaVersion: 3;
@@ -171,8 +177,10 @@ export default {
     try {
       if (url.pathname === "/health") res = json({ ok: true });
       else {
-        const questionsResponse = await questionRoutes(req, env, () => isAdmin(req, env));
-        if (questionsResponse) res = questionsResponse;
+        const privacyResponse = await privacyRoutes(req, env);
+        const questionsResponse = privacyResponse ? null : await questionRoutes(req, env, () => isAdmin(req, env));
+        if (privacyResponse) res = privacyResponse;
+        else if (questionsResponse) res = questionsResponse;
         else if (url.pathname === "/account/library") res = await userLibrary(req, env.DB);
       else if (url.pathname === "/rooms" && req.method === "POST") {
         const limit = await env.CREATE_LIMITER.limit({
@@ -181,15 +189,14 @@ export default {
         if (!limit.success)
           return json({ error: "طلبات كثيرة، حاول بعد قليل" }, 429);
         const b = (await body(req)) as Record<string, unknown>;
+        const teamNames = Array.isArray(b.names) && b.names.length === 2 ? b.names.map((n) => cleanName(n)) : [];
         if (
-          !Array.isArray(b.names) ||
-          b.names.length !== 2 ||
-          b.names.some(
-            (n) => typeof n !== "string" || !n.trim() || n.length > 32,
-          ) ||
+          teamNames.length !== 2 ||
+          teamNames.some((n) => !n) ||
           !["single", "phones"].includes(String(b.mode))
         )
           throw Error("أسماء الفريقين أو وضع اللعب غير صالح");
+        b.names = teamNames as [string, string];
         const data = await bank(env);
         const asked = Array.isArray(b.asked)
           ? b.asked.filter((id): id is number => Number.isInteger(id)).slice(-ASKED_LIMIT)
@@ -245,6 +252,13 @@ export default {
         if (res.ok) res = json({ code, keys: { host: keys.host } });
       } else if (/^\/rooms\/[A-Z0-9]{8}(\/(ws|join))?$/.test(url.pathname)) {
         const code = url.pathname.split("/")[2]!;
+        const ip = req.headers.get("CF-Connecting-IP") || "local";
+        const isJoin = url.pathname.endsWith("/join") || url.pathname.endsWith("/ws");
+        const limiter = isJoin ? env.JOIN_LIMITER : env.ACTION_LIMITER;
+        if (limiter && (isJoin || req.method === "POST")) {
+          const result = await limiter.limit({ key: `${isJoin ? "join" : "act"}:${ip}:${isJoin ? "" : code}` });
+          if (!result.success) return json({ error: "طلبات كثيرة، حاول بعد قليل" }, 429);
+        }
         res = await env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(req);
       } else if (["/bank", "/admin/bank"].includes(url.pathname)) {
         if (req.method === "GET")
@@ -290,7 +304,15 @@ export default {
     for (const [k, v] of Object.entries(cors)) headers.set(k, v);
     headers.set("Cache-Control", "no-store");
     headers.set("X-Content-Type-Options", "nosniff");
+    headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+    headers.set("Referrer-Policy", "no-referrer");
+    headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
+    headers.set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
     return new Response(res.body, { status: res.status, headers });
+  },
+  // Daily cleanup (Cron Trigger in wrangler.jsonc): expired rooms and admin sessions.
+  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(cleanupExpired(env.DB));
   },
 } satisfies ExportedHandler<Env>;
 export class GameRoom extends DurableObject<Env> {
@@ -463,12 +485,9 @@ export class GameRoom extends DurableObject<Env> {
         if (req.method !== "POST")
           return json({ error: "طريقة غير مدعومة" }, 405);
         const input = (await body(req)) as Record<string, unknown>;
-        if (
-          typeof input.name !== "string" ||
-          !input.name.trim() ||
-          input.name.trim().length > 32
-        )
-          return json({ error: "اكتب اسمًا من حرف إلى ٣٢ حرفًا" }, 400);
+        const memberName = cleanName(input.name);
+        if (!memberName)
+          return json({ error: "اكتب اسمًا لائقًا من حرف إلى ٣٢ حرفًا" }, 400);
         const members = (this.saved.members ??= []);
         if (members.length >= 40) return json({ error: "الغرفة ممتلئة" }, 409);
         // Without a host, a free captain seat can be filled again mid-match.
@@ -476,7 +495,7 @@ export class GameRoom extends DurableObject<Env> {
           return json({ error: "بدأت المباراة؛ يمكنك فتح شاشة العرض" }, 409);
         const m: Member = {
           id: crypto.randomUUID(),
-          name: input.name.trim(),
+          name: memberName,
           key: token(),
           role: "viewer",
         };
