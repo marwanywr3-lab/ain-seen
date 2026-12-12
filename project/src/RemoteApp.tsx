@@ -611,7 +611,7 @@ function Room({
   const [hideHost, setHideHost] = useState(false);
   const [helperDraft, setHelperDraft] = useState<Partial<Record<TeamId, JokerCard[]>>>({});
   const s = r?.game;
-  useArchiveGame(s ?? null, r ? `room_${r.code}_${r.createdAt ?? 0}` : undefined, "online", r?.createdAt);
+  useArchiveGame(s ?? null, r ? `room_${r.code}_${r.createdAt ?? 0}` : undefined, "online", r?.createdAt, r ? { categoryIds: r.categoryIds, roomMode: String(r.mode) } : undefined);
   useEffect(() => {
     if (r) noteRoom(r.code, r.game?.phase === "FINISHED");
   }, [r]);

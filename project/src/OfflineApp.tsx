@@ -30,12 +30,26 @@ const teamColors = [
 export function OfflineApp() {
   const { base, ready: serviceReady } = useServiceUrl();
   const { state: s, start, reset, dispatch, remaining } = useAinSeenEngine();
-  useArchiveGame(s, s?.archiveId, "offline", s?.startedAt);
   const [names, setNames] = useState<[string, string]>([
     "الفريق الأحمر",
     "الفريق الأزرق",
   ]);
   const [ids, setIds] = useState<string[]>(handedCategories);
+  useArchiveGame(s, s?.archiveId, "offline", s?.startedAt, { categoryIds: ids, roomMode: "offline" });
+  // A replay from «ألعابي» opens here with the same categories; it is free while they stay unchanged.
+  const [replayFrom, setReplayFrom] = useState<{ archiveId: string; categoryIds: string[] } | null>(null);
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem("bulbul-replay");
+      if (!raw) return;
+      sessionStorage.removeItem("bulbul-replay");
+      const next = JSON.parse(raw) as { archiveId: string; categoryIds: string[] };
+      if (typeof next.archiveId === "string" && Array.isArray(next.categoryIds)) {
+        setIds(next.categoryIds);
+        setReplayFrom(next);
+      }
+    } catch { /* no replay */ }
+  }, []);
   const [handed] = useState(() => validChoiceCount(handedCategories().length));
   useEffect(clearHandedCategories, []);
   const [colors, setColors] = useState<[string, string]>(["#bd3540", "#205cb5"]);
@@ -127,7 +141,8 @@ export function OfflineApp() {
           questionCount,
           tableSeconds,
         );
-      await useOneGame(base);
+      const sameAsReplay = replayFrom !== null && JSON.stringify(replayFrom.categoryIds) === JSON.stringify(ids);
+      await useOneGame(base, sameAsReplay ? replayFrom.archiveId : undefined);
       start(game);
     } catch (e) {
       setError((e as Error).message);

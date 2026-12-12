@@ -22,9 +22,9 @@ export const GAMES_CHANGED = "bulbul-games-changed";
  * Every game needs an activated code: this uses one game of the account before a game on this
  * device starts. Throws with the reason (not signed in, no code, games used up).
  */
-export async function useOneGame(base: string): Promise<void> {
+export async function useOneGame(base: string, replayOf?: string): Promise<void> {
   const token = await currentToken();
   if (!token) throw Error("سجّل الدخول وفعّل كودًا لتبدأ اللعب.");
-  await api(base, "/account/play", { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: "{}" });
+  await api(base, "/account/play", { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ replayOf }) });
   window.dispatchEvent(new Event(GAMES_CHANGED));
 }

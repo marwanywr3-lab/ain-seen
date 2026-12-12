@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
-import { useAuth } from "@clerk/react";
 import { api, useServiceUrl } from "./client";
-import { GAMES_CHANGED } from "./auth-token";
+import { currentToken, GAMES_CHANGED } from "./auth-token";
 
 type Pack = { package: string; games: number | null; used: number; granted_at: number };
 
@@ -10,7 +9,6 @@ type Pack = { package: string; games: number | null; used: number; granted_at: n
  * the unlimited code shows no counter at all.
  */
 export function GamesLeft() {
-  const { getToken } = useAuth();
   const { base } = useServiceUrl();
   const [packs, setPacks] = useState<Pack[] | null>(null);
   const [error, setError] = useState("");
@@ -19,7 +17,7 @@ export function GamesLeft() {
     let alive = true;
     const load = async () => {
       try {
-        const token = await getToken();
+        const token = await currentToken();
         if (!token) return;
         const data = await api<{ packages: Pack[] }>(base, "/account/entitlements", { headers: { Authorization: `Bearer ${token}` } });
         if (alive) { setPacks(data.packages); setError(""); }
@@ -30,7 +28,7 @@ export function GamesLeft() {
     void load();
     window.addEventListener(GAMES_CHANGED, load);
     return () => { alive = false; window.removeEventListener(GAMES_CHANGED, load); };
-  }, [base, getToken]);
+  }, [base]);
 
   if (error) return <p role="alert">{error}</p>;
   if (!packs) return <p role="status">جارٍ تحميل ألعابك المتبقية…</p>;
