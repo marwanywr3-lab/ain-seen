@@ -6,6 +6,7 @@ import { userLibrary } from "./user-library";
 import { cleanupExpired, privacyRoutes } from "./privacy";
 import { cleanName } from "../src/name-rules";
 import { activeQuestions, questionRoutes } from "./questions";
+import { accessRoutes } from "./access-codes";
 
 import {
   ASKED_LIMIT,
@@ -181,8 +182,10 @@ export default {
       else {
         const privacyResponse = await privacyRoutes(req, env);
         const questionsResponse = privacyResponse ? null : await questionRoutes(req, env, () => isAdmin(req, env));
+        const accessResponse = privacyResponse || questionsResponse ? null : await accessRoutes(req, env);
         if (privacyResponse) res = privacyResponse;
         else if (questionsResponse) res = questionsResponse;
+        else if (accessResponse) res = accessResponse;
         else if (url.pathname === "/account/library") res = await userLibrary(req, env.DB);
       else if (url.pathname === "/rooms" && req.method === "POST") {
         const limit = await env.CREATE_LIMITER.limit({
