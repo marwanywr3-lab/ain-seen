@@ -18,10 +18,11 @@ export function RedeemCode() {
         body: JSON.stringify({ code }),
         cache: "no-store",
       });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      const data = (await res.json().catch(() => ({}))) as { error?: string; games?: number | null };
       if (!res.ok) throw Error(data.error || "تعذّر تفعيل الكود الآن.");
       setCode("");
-      setMessage({ kind: "ok", text: "تم تفعيل الكود على حسابك." });
+      const games = data.games === null || data.games === undefined ? "لانهائي" : String(data.games);
+      setMessage({ kind: "ok", text: "تم تفعيل الكود على حسابك. عدد الألعاب: " + games + "." });
     } catch (e) {
       setMessage({ kind: "error", text: (e as Error).message || "تعذّر تفعيل الكود الآن." });
     } finally { setBusy(false); }
