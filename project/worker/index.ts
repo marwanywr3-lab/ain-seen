@@ -6,7 +6,7 @@ import { userLibrary } from "./user-library";
 import { cleanupExpired, privacyRoutes } from "./privacy";
 import { cleanName } from "../src/name-rules";
 import { activeQuestions, questionRoutes } from "./questions";
-import { accessRoutes, accountOf, takeGame } from "./access-codes";
+import { accessRoutes, accountOf, takeGame, NO_CODE, NO_GAMES, SIGN_IN } from "./access-codes";
 
 import {
   ASKED_LIMIT,
@@ -212,10 +212,11 @@ export default {
         );
         const pooled = new Set(questions.map((q) => q.id));
         const categoryIds = selection(b.categoryIds ?? defaultCategories);
-        // An account that holds codes plays with its games: one room uses one game.
+        // No play without an activated code: creating a room uses one game of the host's account.
         const account = await accountOf(req);
-        if (account && (await takeGame(env.DB, account)) === "empty")
-          return json({ error: "انتهت ألعابك. فعّل كودًا جديدًا لتكمل." }, 403);
+        if (!account) return json({ error: SIGN_IN }, 403);
+        const taken = await takeGame(env.DB, account);
+        if (taken !== "ok") return json({ error: taken === "none" ? NO_CODE : NO_GAMES }, 403);
         createGame(questions, b.names as [string, string], 1, categoryIds);
         const code = crypto
           .randomUUID()

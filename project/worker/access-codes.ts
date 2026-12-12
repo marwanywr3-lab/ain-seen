@@ -29,20 +29,31 @@ export async function redeemCode(db: D1Database, userId: string, input: unknown,
   return { ok: true, package: row.package, games: row.games };
 }
 
+/** What the account has left: null = unlimited, otherwise games left across all its codes. */
+export async function gamesLeft(db: D1Database, userId: string): Promise<{ any: boolean; left: number | null }> {
+  const rows = await db.prepare("SELECT games, used FROM user_entitlements WHERE user_id=?").bind(userId).all<{ games: number | null; used: number }>();
+  if (rows.results.some((r) => r.games === null)) return { any: true, left: null };
+  return { any: rows.results.length > 0, left: rows.results.reduce((n, r) => n + Math.max(0, Number(r.games) - Number(r.used || 0)), 0) };
+}
+
 /**
- * Called when a signed-in account creates an online room (one room = one game).
- * Accounts with no codes are not counted here. Unlimited codes never count down.
+ * Uses one game of the account (every game started uses one). Unlimited codes never count down.
+ * "none": the account never activated a code. "empty": its games are used up.
  */
-export async function takeGame(db: D1Database, userId: string): Promise<"free" | "ok" | "empty"> {
-  const rows = await db.prepare("SELECT games FROM user_entitlements WHERE user_id=?").bind(userId).all<{ games: number | null }>();
-  if (rows.results.length === 0) return "free";
-  if (rows.results.some((r) => r.games === null)) return "ok";
+export async function takeGame(db: D1Database, userId: string): Promise<"ok" | "none" | "empty"> {
+  const before = await gamesLeft(db, userId);
+  if (!before.any) return "none";
+  if (before.left === null) return "ok";
   const claimed = await db
-    .prepare("UPDATE user_entitlements SET used=used+1 WHERE user_id=? AND games IS NOT NULL AND used<games AND rowid=(SELECT rowid FROM user_entitlements WHERE user_id=? AND games IS NOT NULL AND used<games LIMIT 1)")
-    .bind(userId, userId)
+    .prepare("UPDATE user_entitlements SET used=used+1 WHERE rowid=(SELECT rowid FROM user_entitlements WHERE user_id=? AND games IS NOT NULL AND used<games ORDER BY granted_at LIMIT 1)")
+    .bind(userId)
     .run();
   return claimed.meta.changes === 1 ? "ok" : "empty";
 }
+
+export const NO_CODE = "فعّل كودًا لتبدأ اللعب. اضغط «تفعيل كود» أو اطّلع على «الباقات».";
+export const NO_GAMES = "انتهت ألعابك. فعّل كودًا جديدًا لتكمل.";
+export const SIGN_IN = "سجّل الدخول وفعّل كودًا لتبدأ اللعب.";
 
 /** The signed-in account behind a request, or null for guests and invalid sessions. */
 export async function accountOf(req: Request, verify: Verify = verifyUser): Promise<string | null> {
@@ -54,7 +65,7 @@ export async function accountOf(req: Request, verify: Verify = verifyUser): Prom
 /** Player routes: redeem a code and list what the signed-in account has. */
 export async function accessRoutes(req: Request, env: AccessEnv, verify: Verify = verifyUser): Promise<Response | null> {
   const url = new URL(req.url);
-  if (url.pathname !== "/access/redeem" && url.pathname !== "/account/entitlements") return null;
+  if (url.pathname !== "/access/redeem" && url.pathname !== "/account/entitlements" && url.pathname !== "/account/play") return null;
   const bearer = req.headers.get("Authorization")?.match(/^Bearer ([^ ]+)$/)?.[1];
   if (!bearer) return json({ error: "سجّل الدخول أولًا" }, 401);
   let userId: string;
@@ -62,8 +73,18 @@ export async function accessRoutes(req: Request, env: AccessEnv, verify: Verify 
 
   if (url.pathname === "/account/entitlements") {
     if (req.method !== "GET") return json({ error: "طريقة غير مدعومة" }, 405);
-    const rows = await env.DB.prepare("SELECT package,granted_at FROM user_entitlements WHERE user_id=? ORDER BY granted_at").bind(userId).all();
-    return json({ packages: rows.results });
+    const rows = await env.DB.prepare("SELECT package,games,used,granted_at FROM user_entitlements WHERE user_id=? ORDER BY granted_at").bind(userId).all();
+    const { left } = await gamesLeft(env.DB, userId);
+    return json({ packages: rows.results, left });
+  }
+
+  // Games played on this device (offline, guessing, mime, solo) use one game when they start.
+  if (url.pathname === "/account/play") {
+    if (req.method !== "POST") return json({ error: "طريقة غير مدعومة" }, 405);
+    const taken = await takeGame(env.DB, userId);
+    if (taken === "none") return json({ error: NO_CODE }, 403);
+    if (taken === "empty") return json({ error: NO_GAMES }, 403);
+    return json({ ok: true, left: (await gamesLeft(env.DB, userId)).left });
   }
 
   if (req.method !== "POST") return json({ error: "طريقة غير مدعومة" }, 405);
