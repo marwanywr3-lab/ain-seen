@@ -80,8 +80,9 @@ const SCRIPT = `
     var lockText = lockedUntil ? "محاولات كثيرة. حاول بعد " + Math.ceil((lockedUntil - Date.now()) / 60000) + " دقيقة." : "";
     app.replaceChildren(el("section", {}, [el("h1", {}, ["مولّد أكواد بلبل"]), lockText ? errorLine(lockText) : el("span"), form, out]));
   }
-  function download(codes, pkg) {
-    var csv = "code,package\\n" + codes.map(function (c) { return c + "," + pkg; }).join("\\n") + "\\n";
+  function download(codes, pkg, games) {
+    var gamesText = games === null ? "unlimited" : String(games);
+    var csv = "code,package,games\\n" + codes.map(function (c) { return c + "," + pkg + "," + gamesText; }).join("\\n") + "\\n";
     var a = document.createElement("a");
     var url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
     a.href = url;
@@ -94,22 +95,28 @@ const SCRIPT = `
   function renderGenerator(summary) {
     var pkg = el("input", { id: "pkg", value: "full", maxlength: "40", dir: "ltr" });
     var count = el("input", { id: "count", type: "number", min: "1", max: "100000", value: "100" });
+    var gamesInput = el("input", { id: "games", type: "number", min: "1", max: "100000", value: "10" });
+    var unlimited = el("input", { id: "unlimited", type: "checkbox" });
+    unlimited.addEventListener("change", function () { gamesInput.disabled = unlimited.checked; });
     var status = el("p", { role: "status" });
     var rows = summary.map(function (s) {
-      return el("tr", {}, [el("td", {}, [s.package]), el("td", {}, [String(s.total)]), el("td", {}, [String(s.redeemed)])]);
+      var gamesLabel = s.games === null ? "لانهائي" : String(s.games);
+      return el("tr", {}, [el("td", {}, [s.package]), el("td", {}, [gamesLabel]), el("td", {}, [String(s.total)]), el("td", {}, [String(s.redeemed)])]);
     });
     var button = el("button", { type: "button", "class": "primary" }, ["توليد وتنزيل CSV"]);
     button.addEventListener("click", function () {
       var name = pkg.value.trim().toLowerCase();
       var total = Math.floor(Number(count.value));
+      var games = unlimited.checked ? null : Math.floor(Number(gamesInput.value));
       if (!/^[a-z0-9-]{1,40}$/.test(name)) { status.className = "error"; status.textContent = "اسم الباقة: حروف إنجليزية صغيرة وأرقام وشرطة فقط."; return; }
       if (!(total >= 1 && total <= 100000)) { status.className = "error"; status.textContent = "اكتب عددًا من 1 إلى 100000."; return; }
+      if (games !== null && !(games >= 1 && games <= 100000)) { status.className = "error"; status.textContent = "عدد الألعاب من 1 إلى 100000، أو اختر لانهائي."; return; }
       button.disabled = true;
       var all = [], left = total, failure = "";
       function step() {
         if (left <= 0) return Promise.resolve();
         var batch = Math.min(left, 5000);
-        return api("/api/generate", { package: name, count: batch }).then(function (d) {
+        return api("/api/generate", { package: name, count: batch, games: games }).then(function (d) {
           d.codes.forEach(function (c) { all.push(c); });
           left -= batch;
           status.className = "";
@@ -119,7 +126,7 @@ const SCRIPT = `
       }
       step().catch(function (err) { failure = err.message; }).then(function () {
         // Whatever was made is downloaded, even after a failure, so no code is lost.
-        if (all.length) download(all, name);
+        if (all.length) download(all, name, games);
         status.className = failure ? "error" : "";
         status.textContent = failure ? "توقف التوليد بعد " + all.length + " كود: " + failure : "تم توليد " + all.length + " كود.";
         button.disabled = false;
@@ -133,11 +140,13 @@ const SCRIPT = `
         el("p", {}, ["كل كود يُستعمل مرة واحدة ولا تاريخ انتهاء له. الملف الذي تنزله هو النسخة الوحيدة من الأكواد، لأن الموقع يحفظ بصمتها فقط."]),
         el("label", { "for": "pkg" }, ["اسم الباقة"]), pkg,
         el("label", { "for": "count" }, ["عدد الأكواد (1 إلى 100000)"]), count,
+        el("label", { "for": "games" }, ["كم لعبة يعطي كل كود"]), gamesInput,
+        el("label", {}, [unlimited, " لانهائي"]),
         button, status,
       ]),
       el("section", {}, [
         el("h2", {}, ["ما تم توليده"]),
-        el("table", {}, [el("thead", {}, [el("tr", {}, [el("th", {}, ["الباقة"]), el("th", {}, ["المجموع"]), el("th", {}, ["المستعمل"])])]), el("tbody", {}, rows)]),
+        el("table", {}, [el("thead", {}, [el("tr", {}, [el("th", {}, ["الباقة"]), el("th", {}, ["الألعاب"]), el("th", {}, ["المجموع"]), el("th", {}, ["المستعمل"])])]), el("tbody", {}, rows)]),
         logout,
       ]),
     );
