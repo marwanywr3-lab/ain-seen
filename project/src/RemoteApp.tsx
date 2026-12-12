@@ -6,6 +6,7 @@ import { AccountControls } from "./AccountControls";
 import { MyData } from "./AccountPrivacy";
 import { MyGames, useArchiveGame } from "./GameArchive";
 import { OfflineApp } from "./OfflineApp";
+import { currentToken } from "./auth-token";
 import { CategoriesPage } from "./CategoriesPage";
 import { GuessGame } from "./GuessGame";
 import { GuessOffline } from "./GuessOffline";
@@ -323,10 +324,11 @@ export default function RemoteApp() {
   const create = async (ids: string[] = categoryIds, noHost = hostless) => {
     try {
       setCreating(true);
+      const token = await currentToken();
       const data = await api<{ code: string; keys: Record<string, string> }>(
         base,
         "/rooms",
-        { method: "POST", body: JSON.stringify({ names, mode: noHost ? "phones" : mode, hostless: noHost, categoryIds: ids, asked: askedQuestions() }) },
+        { method: "POST", headers: token ? { Authorization: `Bearer ${token}` } : {}, body: JSON.stringify({ names, mode: noHost ? "phones" : mode, hostless: noHost, categoryIds: ids, asked: askedQuestions() }) },
       );
 
       location.hash = `room=${data.code}&key=${data.keys.host}`;
