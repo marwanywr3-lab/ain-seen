@@ -1,0 +1,38 @@
+import { useState } from "react";
+import { useAuth } from "@clerk/react";
+import { useServiceUrl } from "./client";
+
+/** Signed-in players type a single-use code here; it is tied to their account. */
+export function RedeemCode() {
+  const { getToken } = useAuth();
+  const { base } = useServiceUrl();
+  const [code, setCode] = useState(""), [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const submit = async () => {
+    setBusy(true); setMessage(null);
+    try {
+      const token = await getToken();
+      const res = await fetch(`${base}/access/redeem`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ code }),
+        cache: "no-store",
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw Error(data.error || "تعذّر تفعيل الكود الآن.");
+      setCode("");
+      setMessage({ kind: "ok", text: "تم تفعيل الكود على حسابك." });
+    } catch (e) {
+      setMessage({ kind: "error", text: (e as Error).message || "تعذّر تفعيل الكود الآن." });
+    } finally { setBusy(false); }
+  };
+  return <section className="redeem-code">
+    <h2>تفعيل كود</h2>
+    <p>أدخل الكود الذي اشتريته. يُفعَّل مرة واحدة على حسابك.</p>
+    <form onSubmit={(e) => { e.preventDefault(); if (code.trim() && !busy) void submit(); }}>
+      <label>الكود <input value={code} onChange={(e) => setCode(e.target.value)} maxLength={40} dir="ltr" autoComplete="off" spellCheck={false} /></label>
+      <button type="submit" className="primary" disabled={busy || !code.trim()}>تفعيل</button>
+    </form>
+    {message && <p role={message.kind === "error" ? "alert" : "status"}>{message.text}</p>}
+  </section>;
+}

@@ -13,7 +13,9 @@ function makeDb() {
   CREATE TABLE questions(id INTEGER PRIMARY KEY,status TEXT,created_at INTEGER,payload TEXT,submitter_name TEXT,submitter_email TEXT);
   CREATE TABLE game_rooms(code TEXT PRIMARY KEY,expires_at INTEGER NOT NULL);
   CREATE TABLE room_members(room_code TEXT NOT NULL REFERENCES game_rooms(code) ON DELETE CASCADE,name TEXT);
-  CREATE TABLE question_admin_sessions(token_hash TEXT PRIMARY KEY,created_at INTEGER,expires_at INTEGER);`);
+  CREATE TABLE question_admin_sessions(token_hash TEXT PRIMARY KEY,created_at INTEGER,expires_at INTEGER);
+  CREATE TABLE user_entitlements(user_id TEXT NOT NULL,code_hash TEXT NOT NULL,package TEXT NOT NULL,granted_at INTEGER NOT NULL,PRIMARY KEY(user_id,code_hash));
+  CREATE TABLE access_codes(code_hash TEXT PRIMARY KEY,package TEXT NOT NULL,created_at INTEGER NOT NULL,redeemed_by TEXT,redeemed_at INTEGER);`);
   const statement = (sql: string, params: unknown[] = []) => ({
     bind: (...p: unknown[]) => statement(sql, p),
     async all() { return { results: db.prepare(sql).all(...(params as never[])) }; },

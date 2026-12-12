@@ -39,6 +39,9 @@ export async function eraseUser(db: D1Database, userId: string, emails: string[]
   const statements = [
     db.prepare("DELETE FROM user_library WHERE user_id=?").bind(userId),
     db.prepare("DELETE FROM account_consents WHERE user_id=?").bind(userId),
+    db.prepare("DELETE FROM user_entitlements WHERE user_id=?").bind(userId),
+    // The code stays used (so it cannot be sold twice) but no longer points at the account.
+    db.prepare("UPDATE access_codes SET redeemed_by='erased' WHERE redeemed_by=?").bind(userId),
     ...emails.map((email) => db.prepare("UPDATE questions SET submitter_name=NULL,submitter_email=NULL WHERE lower(submitter_email)=?").bind(email.toLowerCase())),
   ];
   await db.batch(statements);
@@ -114,6 +117,7 @@ export async function privacyRoutes(req: Request, env: PrivacyEnv, verify: Verif
     const emails = (clerk?.email_addresses ?? []).map((e) => e.email_address.toLowerCase());
     const library = await env.DB.prepare("SELECT kind,item_id,payload,updated_at FROM user_library WHERE user_id=? ORDER BY kind,item_id").bind(userId).all<{ kind: string; item_id: string; payload: string; updated_at: number }>();
     const consents = await env.DB.prepare("SELECT policy_version,accepted_at FROM account_consents WHERE user_id=?").bind(userId).all();
+    const entitlements = await env.DB.prepare("SELECT package,granted_at FROM user_entitlements WHERE user_id=?").bind(userId).all();
     const suggestions = emails.length
       ? await env.DB.prepare(`SELECT id,status,created_at,submitter_name,submitter_email,payload FROM questions WHERE lower(submitter_email) IN (${emails.map(() => "?").join(",")})`).bind(...emails).all<{ payload: string }>()
       : { results: [] };
@@ -133,6 +137,7 @@ export async function privacyRoutes(req: Request, env: PrivacyEnv, verify: Verif
       clerkNote: clerk ? undefined : "تعذّر جلب بيانات Clerk الآن؛ هي محفوظة لدى Clerk ويمكنك طلبها منّا.",
       library: library.results.map((r) => ({ kind: r.kind, id: r.item_id, payload: JSON.parse(r.payload), updatedAt: r.updated_at })),
       consents: consents.results,
+      entitlements: entitlements.results,
       suggestions: suggestions.results.map((r) => ({ ...r, payload: JSON.parse(r.payload) })),
     });
   }
