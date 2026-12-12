@@ -1,5 +1,5 @@
-import { COOKIE, SCHEMA, SESSION_MS, authState, cookieValue, endSession, isSignedIn, login, setup } from "./auth.ts";
-import { MAX_PER_REQUEST, codeSummary, generateCodes } from "./generate.ts";
+import { COOKIE, SESSION_MS, authState, cookieValue, endSession, ensureSchema, isSignedIn, login, setup } from "./auth.ts";
+import { MAX_GAMES, MAX_PER_REQUEST, codeSummary, generateCodes } from "./generate.ts";
 import { pageHtml } from "./page.ts";
 
 export interface Env {
@@ -32,7 +32,7 @@ export async function handle(req: Request, env: Env, now = Date.now()): Promise<
   const url = new URL(req.url);
   const headers = securityHeaders("");
   try {
-    for (const sql of SCHEMA) await env.DB.prepare(sql).run();
+    await ensureSchema(env.DB);
     const token = cookieValue(req, COOKIE);
 
     if (req.method === "GET" && url.pathname === "/") {
@@ -71,11 +71,14 @@ export async function handle(req: Request, env: Env, now = Date.now()): Promise<
       return json({ packages: await codeSummary(env.DB) }, 200, headers);
     }
     if (req.method === "POST" && url.pathname === "/api/generate") {
-      const body = (await req.json().catch(() => ({}))) as { package?: unknown; count?: unknown };
+      const body = (await req.json().catch(() => ({}))) as { package?: unknown; count?: unknown; games?: unknown };
       const count = Number(body.count);
+      // games: a whole number of games per code, or null for unlimited.
+      const games = body.games === null ? null : body.games;
       if (!validPackage(body.package)) return json({ error: "اسم الباقة: حروف إنجليزية صغيرة وأرقام وشرطة فقط." }, 400, headers);
       if (!Number.isInteger(count) || count < 1 || count > MAX_PER_REQUEST) return json({ error: `اختر عددًا من 1 إلى ${MAX_PER_REQUEST} في الطلب الواحد.` }, 400, headers);
-      return json({ package: body.package, codes: await generateCodes(env.DB, body.package as string, count, now) }, 200, headers);
+      if (games !== null && !(Number.isInteger(games) && (games as number) >= 1 && (games as number) <= MAX_GAMES)) return json({ error: `عدد الألعاب من 1 إلى ${MAX_GAMES}، أو لانهائي.` }, 400, headers);
+      return json({ package: body.package, games, codes: await generateCodes(env.DB, body.package as string, count, games as number | null, now) }, 200, headers);
     }
     return json({ error: "غير موجود" }, 404, headers);
   } catch {

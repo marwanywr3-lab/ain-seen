@@ -16,6 +16,13 @@ export const SCHEMA = [
 ];
 
 /** Returns the reason a passphrase is not allowed, or null when it is fine. */
+/** Creates the tables this site uses, and adds the games column to an access_codes table made before it existed. */
+export async function ensureSchema(db: D1Database): Promise<void> {
+  for (const sql of SCHEMA) await db.prepare(sql).run();
+  const columns = await db.prepare("SELECT name FROM pragma_table_info('access_codes')").all<{ name: string }>();
+  if (!columns.results.some((c) => c.name === "games")) await db.prepare("ALTER TABLE access_codes ADD COLUMN games INTEGER").run();
+}
+
 export function passphraseProblem(value: unknown): string | null {
   if (typeof value !== "string") return "اكتب الرمز";
   const length = [...value].length;
