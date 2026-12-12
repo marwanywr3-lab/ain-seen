@@ -9,7 +9,7 @@ test('account library requires a valid Clerk signature, issuer and authorized or
  const jwk=await exportJWK(publicKey);jwk.kid='test';jwk.alg='RS256';
  const keys=createLocalJWKSet({keys:[jwk]});
  const make=(issuer,azp,expiration='2h')=>new SignJWT({azp}).setProtectedHeader({alg:'RS256',kid:'test'}).setIssuer(issuer).setSubject('user_a').setIssuedAt().setExpirationTime(expiration).sign(privateKey);
- const issuer='https://clerk.marwanbarbood.com',origin='https://ain-seen.marwanbarbood.com';
+ const issuer='https://clerk.marwanbarbood.com',origin='https://bulbul.marwanbarbood.com';
  assert.equal(await verifyUser(await make(issuer,origin),keys),'user_a');
  await assert.rejects(verifyUser(await make(issuer,'https://other.example'),keys));
  await assert.rejects(verifyUser(await make('https://other.example',origin),keys));
