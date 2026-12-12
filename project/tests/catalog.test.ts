@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { parseQuestions, createGame } from "../src/engine.ts";
-import { categories, lists, selection } from "../src/catalog.ts";
+import { categories, lists, selection, challenges, isChallengeList, hasMime, hasTable } from "../src/catalog.ts";
 const read = (path: string) =>
   JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 const data = read("../src/data.json");
@@ -46,10 +46,10 @@ test("lists group existing categories and take one of the six places", () => {
     assert.ok(list.members.length >= 2);
     assert.equal(new Set(list.members).size, list.members.length);
     for (const id of list.members)
-      assert.ok(categories.some((c) => c.id === id));
+      assert.ok(isChallengeList(list) ? challenges.some((c) => c.id === id) : categories.some((c) => c.id === id));
     assert.ok(!categories.some((c) => c.id === list.id));
   }
-  assert.equal(lists.length, 5);
+  assert.equal(lists.length, 7);
   for (const list of lists)
     assert.ok(existsSync(new URL("../public/" + list.image.replace("./", ""), import.meta.url)));
   const ids = [lists[0]!.id, ...categories.slice(0, 5).map((c) => c.id)];
@@ -152,4 +152,26 @@ test("catalog migration archives the prior bank and rollback restores it without
     db.prepare("SELECT name FROM sqlite_master WHERE name='game_rooms'").get(),
   );
   db.close();
+});
+
+test("«لستة التحديات» fills its cells with different challenges under the list name", () => {
+  const ids = ["list-challenges", ...categories.slice(0, 5).map((c) => c.id)];
+  for (const count of [3, 6, 12]) {
+    const game = createGame(bank, ["أ", "ب"], 11, ids, 20, [], undefined, undefined, false, false, count, 180);
+    const cells = game.cells.filter((c) => c.categoryId === "list-challenges");
+    assert.equal(cells.length, count);
+    assert.equal(game.tableSeconds, 180);
+    assert.equal(new Set(game.cells.map((c) => c.id)).size, game.cells.length);
+    assert.ok(cells.every((c) => c.category === "لستة التحديات" && (c.question.guess || c.question.mime || c.question.open)));
+    const kinds = new Set(cells.map((c) => (c.question.guess ? "guess" : c.question.mime ? "mime" : c.question.open!.kind + (c.question.open!.letter ?? "").replace(/[^A-Z]/g, "").slice(0, 0))));
+    assert.ok(kinds.size >= Math.min(count, 5));
+  }
+  assert.ok(hasMime(["list-challenges"]) && hasTable(["list-challenges"]) && !hasTable(["list-geography"]));
+});
+
+test("«لستة الجغرافيا» draws from the geography categories", () => {
+  const game = createGame(bank, ["أ", "ب"], 3, ["list-geography", ...categories.slice(1, 6).map((c) => c.id)]);
+  const list = lists.find((l) => l.id === "list-geography")!;
+  for (const cell of game.cells.filter((c) => c.categoryId === list.id))
+    assert.ok(list.members.includes(bank.find((q) => q.id === cell.question.id)!.categoryId));
 });
