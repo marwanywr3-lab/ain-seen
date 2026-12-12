@@ -1630,7 +1630,7 @@ body:has(.new-categories) .resume-match { top:12px; bottom:auto; }
 .country-prompt > div { width:min(440px,100%); max-height:100%; overflow:auto; background:#fff; color:#0b2545; border-radius:20px; padding:22px; text-align:center; }
 .country-options { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
 /* Windows has no flag emoji of its own and shows two letters, so the flags come from Twemoji (CC BY 4.0). */
-@font-face { font-family:"Bulbul Flags"; src:url("https://cdn.jsdelivr.net/npm/country-flag-emoji-polyfill@0.1.8/dist/TwemojiCountryFlags.woff2") format("woff2"); unicode-range:U+1F1E6-1F1FF; font-display:swap; }
+@font-face { font-family:"Bulbul Flags"; src:url("/fonts/TwemojiCountryFlags.woff2") format("woff2"); unicode-range:U+1F1E6-1F1FF; font-display:swap; }
 .country-options button, .country-select select { font-family:"Bulbul Flags", Tajawal, Cairo, system-ui, sans-serif; }
 /* Selected covers: a column beside the cards on a computer, a side drawer on a phone */
 .picker-layout { display:grid; grid-template-columns:minmax(0,1fr) 200px; gap:16px; align-items:start; }
@@ -1690,3 +1690,12 @@ body:has(.new-categories) .resume-match { top:12px; bottom:auto; }
 .challenge-expand[aria-expanded="true"] { background: #dcecff; border-style: solid; }
 .challenge-nested { grid-column: 1 / -1; margin: 0 0 8px; padding: 10px; border-inline-start: 4px solid #2f80ed; border-radius: 12px; background: #f6faff; }
 .challenge-nested > p { margin: 0 0 8px; font-size: 13px; font-weight: 700; color: #1056ab; }
+
+/* Privacy: consent dialog, account data page, sign-up note. */
+.signup-consent{font-size:.75rem;opacity:.8}
+.consent-overlay{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:1rem;background:rgba(16,32,62,.6)}
+.consent-box{max-width:28rem;background:#fff;color:#10203e;border-radius:1rem;padding:1.5rem;line-height:1.9}
+.consent-check{display:flex;gap:.5rem;align-items:flex-start;margin:.75rem 0}
+.consent-actions{display:flex;gap:.75rem;flex-wrap:wrap}
+.account-data section{margin:1.25rem 0}
+.account-data .danger,.consent-actions .danger{background:#b3261e;color:#fff}
