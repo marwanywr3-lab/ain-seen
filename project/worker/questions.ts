@@ -1,5 +1,6 @@
 import { parseQuestions, type Question } from "../src/engine";
 import { categories, POINTS } from "../src/catalog";
+import { reportReasons, type ReportReason } from "../src/report-reasons";
 
 interface QuestionEnv {
   DB: D1Database;
@@ -137,6 +138,19 @@ export async function questionRoutes(req: Request, env: QuestionEnv, isAdmin: Ad
     await env.DB.prepare("UPDATE questions SET notification_status=? WHERE id=?").bind(emailStatus,id).run();
     return json({ ok: true, id, aiCheck: checked, emailNotification: emailStatus }, 201);
   }
+  // Anonymous: the report holds the question and the reason, nothing about the sender.
+  if (url.pathname === "/questions/report" && req.method === "POST") {
+    const limit = await env.CREATE_LIMITER?.limit({ key: "report:" + (req.headers.get("CF-Connecting-IP") || "local") });
+    if (limit && !limit.success) return json({ error: "بلاغات كثيرة، حاول بعد قليل." }, 429);
+    const input = await readBody(req);
+    const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
+    const questionId = Number(input.questionId), category = text(input.category, 80), question = text(input.question, 600), answer = text(input.answer, 300), reason = String(input.reason);
+    if (!Number.isSafeInteger(questionId) || !category || !question || !Object.hasOwn(reportReasons, reason)) throw Error("بيانات البلاغ غير صالحة");
+    await env.DB.prepare("INSERT INTO content_reports(question_id,category,question,answer,reason,created_at) VALUES(?,?,?,?,?,?)")
+      .bind(questionId, category, question, answer, reason, Date.now()).run();
+    await notifyOwner(env, "بلاغ عن سؤال في بلبل", `السبب: ${reportReasons[reason as ReportReason]}\nالفئة: ${category}\nرقم السؤال: ${questionId}\nالسؤال: ${question}\nالإجابة: ${answer || "غير معروضة للمبلّغ"}`);
+    return json({ ok: true }, 201);
+  }
   if (url.pathname === "/admin/auth/status" && req.method === "GET") {
     const row = await env.DB.prepare("SELECT value FROM question_settings WHERE key='admin_password_hash'").first<{value:string}>();
     return json({ initialized: Boolean(row) });
@@ -211,6 +225,15 @@ export async function questionRoutes(req: Request, env: QuestionEnv, isAdmin: Ad
       if (value) await env.DB.prepare("INSERT INTO question_settings(key,value,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at").bind(key,value,now).run();
     }
     return json({ ok: true, configured: Boolean(apiKey || env.AI_PRECHECK_API_KEY), mailConfigured: Boolean(mailApiKey || env.RESEND_API_KEY) });
+  }
+  if (url.pathname === "/admin/questions/reports" && req.method === "GET") {
+    const rows = await env.DB.prepare("SELECT id,question_id,category,question,answer,reason,created_at FROM content_reports WHERE status='open' ORDER BY created_at DESC LIMIT 200").all();
+    return json({ reports: rows.results });
+  }
+  const reportMatch = url.pathname.match(/^\/admin\/questions\/reports\/(\d+)\/close$/);
+  if (reportMatch && req.method === "PUT") {
+    await env.DB.prepare("UPDATE content_reports SET status='closed' WHERE id=?").bind(Number(reportMatch[1])).run();
+    return json({ ok: true });
   }
   if (url.pathname === "/admin/questions/summary" && req.method === "GET") {
     const grouped = await env.DB.prepare("SELECT status,source,COUNT(*) AS total FROM questions GROUP BY status,source").all<{status:string;source:string;total:number}>();
