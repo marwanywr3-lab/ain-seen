@@ -215,7 +215,7 @@ export default {
         // No play without an activated code: creating a room uses one game of the host's account.
         const account = await accountOf(req);
         if (!account) return json({ error: SIGN_IN }, 403);
-        const taken = await takeGame(env.DB, account);
+        const taken = await takeGame(env.DB, account, typeof b.replayOf === "string" ? b.replayOf.slice(0, 200) : undefined);
         if (taken !== "ok") return json({ error: taken === "none" ? NO_CODE : NO_GAMES }, 403);
         createGame(questions, b.names as [string, string], 1, categoryIds);
         const code = crypto

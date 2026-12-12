@@ -40,10 +40,12 @@ export async function gamesLeft(db: D1Database, userId: string): Promise<{ any: 
  * Uses one game of the account (every game started uses one). Unlimited codes never count down.
  * "none": the account never activated a code. "empty": its games are used up.
  */
-export async function takeGame(db: D1Database, userId: string): Promise<"ok" | "none" | "empty"> {
+export async function takeGame(db: D1Database, userId: string, replayOf?: string): Promise<"ok" | "none" | "empty"> {
   const before = await gamesLeft(db, userId);
   if (!before.any) return "none";
   if (before.left === null) return "ok";
+  // Replaying a game already in «ألعابي» (same categories) is free: that game was already paid for.
+  if (replayOf && (await db.prepare("SELECT 1 AS x FROM user_library WHERE user_id=? AND kind='game' AND item_id=?").bind(userId, replayOf).first())) return "ok";
   const claimed = await db
     .prepare("UPDATE user_entitlements SET used=used+1 WHERE rowid=(SELECT rowid FROM user_entitlements WHERE user_id=? AND games IS NOT NULL AND used<games ORDER BY granted_at LIMIT 1)")
     .bind(userId)
@@ -81,7 +83,12 @@ export async function accessRoutes(req: Request, env: AccessEnv, verify: Verify 
   // Games played on this device (offline, guessing, mime, solo) use one game when they start.
   if (url.pathname === "/account/play") {
     if (req.method !== "POST") return json({ error: "طريقة غير مدعومة" }, 405);
-    const taken = await takeGame(env.DB, userId);
+    let replayOf: string | undefined;
+    try {
+      const v = JSON.parse(await req.text()) as { replayOf?: unknown };
+      if (typeof v?.replayOf === "string") replayOf = v.replayOf.slice(0, 200);
+    } catch { /* no body: a normal game */ }
+    const taken = await takeGame(env.DB, userId, replayOf);
     if (taken === "none") return json({ error: NO_CODE }, 403);
     if (taken === "empty") return json({ error: NO_GAMES }, 403);
     return json({ ok: true, left: (await gamesLeft(env.DB, userId)).left });
