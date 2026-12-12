@@ -1,0 +1,33 @@
+name: Deploy bulbul code generator
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - project/codes-site/**
+      - project/src/access-codes.ts
+permissions:
+  contents: read
+concurrency:
+  group: cloudflare-codes-site
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: project
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: project/package-lock.json
+      - run: npm ci
+      - run: npx tsc -p codes-site/tsconfig.json
+      - name: Deploy the code generator Worker
+        run: npx wrangler deploy -c codes-site/wrangler.jsonc
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
