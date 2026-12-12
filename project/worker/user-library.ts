@@ -2,7 +2,7 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 
 const issuer = "https://clerk.marwanbarbood.com";
 const jwks = createRemoteJWKSet(new URL(`${issuer}/.well-known/jwks.json`));
-const allowedOrigins = new Set(["https://bulbul.marwanbarbood.com", "https://ain-seen.marwanbarbood.com", "https://marwanywr3-lab.github.io"]);
+const allowedOrigins = new Set(["https://bulbul.marwanbarbood.com"]);
 
 export async function verifyUser(bearer: string, keys: Parameters<typeof jwtVerify>[1] = jwks): Promise<string> {
     const { payload } = await jwtVerify(bearer, keys, { issuer, algorithms: ["RS256"], requiredClaims: ["sub", "exp", "iat", "azp"] });
