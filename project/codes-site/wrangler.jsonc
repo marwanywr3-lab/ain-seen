@@ -1,0 +1,15 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "bulbul-codes",
+  "main": "index.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "ain-seen",
+      "database_id": "f6f5381f-80e6-4aca-9d93-903bc08ab279"
+    }
+  ],
+  "account_id": "cce61ab85b01cefa97c4def39e73c5ff"
+}
