@@ -16,6 +16,7 @@ import { FinishScreen } from "./FinishScreen";
 import { ScoreCorrection } from "./ScoreCorrection";
 import { useArchiveGame } from "./GameArchive";
 import { api, useServiceUrl } from "./client";
+import { useOneGame } from "./auth-token";
 
 const teamColors = [
   { name: "أحمر", value: "#bd3540" },
@@ -105,11 +106,14 @@ export function OfflineApp() {
       alive = false;
     };
   }, []);
+  const [starting, setStarting] = useState(false);
   const begin = async () => {
+    if (starting) return;
+    setStarting(true);
     try {
       if (!availableQuestions) throw Error("بنك الأسئلة غير جاهز على هذا الجهاز.");
-      start(
-        createGame(
+      // Build the match first so a game is only used when the match can really start.
+      const game = createGame(
           availableQuestions,
           names,
           crypto.getRandomValues(new Uint32Array(1))[0]!,
@@ -122,10 +126,13 @@ export function OfflineApp() {
           choices,
           questionCount,
           tableSeconds,
-        ),
-      );
+        );
+      await useOneGame(base);
+      start(game);
     } catch (e) {
       setError((e as Error).message);
+    } finally {
+      setStarting(false);
     }
   };
   const send = (a: GameAction) => dispatch(a);
@@ -220,7 +227,7 @@ export function OfflineApp() {
           <CategoryPicker value={ids} onChange={setIds}>
             <button
               disabled={
-                !ready || !validChoiceCount(ids.length) || names.some((n) => !n.trim()) || !validHelpers(helpers.red) || !validHelpers(helpers.blue)
+                starting || !ready || !validChoiceCount(ids.length) || names.some((n) => !n.trim()) || !validHelpers(helpers.red) || !validHelpers(helpers.blue)
               }
               onClick={() => void begin()}
             >

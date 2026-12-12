@@ -1371,6 +1371,11 @@ main { max-width:1500px; }
 .favorites-controls label input, .favorites-controls label select { display:block; width:100%; margin-top:4px; }
 .favorites-controls p { width:100%; margin:0; }
 .my-games { max-width:1000px; margin:30px auto; }
+.games-left { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:12px; margin:16px 0; }
+.games-card { display:flex; flex-direction:column; align-items:center; gap:4px; padding:18px 12px; border-radius:16px; background:#f2f8ff; border:1px solid #cfe2ff; text-align:center; }
+.games-card strong { font-size:2.2rem; line-height:1.1; }
+.games-card small { color:#657080; }
+.games-card.empty { background:#f6f6f7; border-color:#e2e5eb; opacity:.75; }
 .saved-game { margin:14px 0; padding:16px; border:1px solid #e2e5eb; border-radius:16px; background:#fff; }
 .saved-game > summary { cursor:pointer; display:flex; gap:12px; justify-content:space-between; flex-wrap:wrap; }
 .saved-game > summary small { color:#657080; }

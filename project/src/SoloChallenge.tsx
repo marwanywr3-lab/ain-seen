@@ -4,6 +4,7 @@ import { categories, POINTS, SOLO_DURATION_SECONDS, SOLO_QUESTION_COUNT } from "
 import { askedAges, freshest, parseQuestions, type Question } from "./engine";
 import { askedQuestions, noteAsked } from "./asked";
 import { api } from "./client";
+import { useOneGame } from "./auth-token";
 import { CategorySections } from "./CategoryGroups";
 import { clearHandedCategories, handedCategories } from "./picked";
 
@@ -47,6 +48,7 @@ function timeText(seconds: number) {
 export function SoloChallenge({base}:{base:string}) {
   const [bank, setBank] = useState<Question[] | null>(null);
   const [loadError, setLoadError] = useState("");
+  const starting = useRef(false);
   const [stage, setStage] = useState<Stage>("loading");
   const [selectedIds, setSelectedIds] = useState<string[]>(handedCategories);
   useEffect(clearHandedCategories, []);
@@ -87,10 +89,15 @@ export function SoloChallenge({base}:{base:string}) {
     return () => window.clearInterval(timer);
   }, [stage]);
 
-  const start = () => {
-    if (!bank || selectedIds.length !== 6) return;
+  const start = async () => {
+    if (!bank || selectedIds.length !== 6 || starting.current) return;
+    starting.current = true;
     try {
-      setDeck(buildDeck(bank, selectedIds));
+      // Build the deck first so a game is only used when the challenge can really start.
+      const next = buildDeck(bank, selectedIds);
+      await useOneGame(base);
+      setLoadError("");
+      setDeck(next);
       setIndex(0);
       setChosen(null);
       setScore(0);
@@ -101,6 +108,9 @@ export function SoloChallenge({base}:{base:string}) {
       setStage("playing");
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : "تعذّر بدء التحدي");
+      setStage("selecting");
+    } finally {
+      starting.current = false;
     }
   };
   const question = deck[index];

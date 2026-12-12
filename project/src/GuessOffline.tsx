@@ -1,4 +1,6 @@
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useServiceUrl } from "./client";
+import { useOneGame } from "./auth-token";
 import { askedQuestions, noteAsked } from "./asked";
 import { createGuessGame } from "./engine";
 import { FinishScreen } from "./FinishScreen";
@@ -13,8 +15,17 @@ export function GuessOffline({ names }: { names: [string, string] }) {
   useEffect(() => {
     s?.current?.wordIds?.forEach(noteAsked);
   }, [s?.current?.id]);
-  const pick = (topic: number | null) => {
-    if (!s) start(createGuessGame(names, crypto.getRandomValues(new Uint32Array(1))[0]!, askedQuestions()));
+  const { base } = useServiceUrl();
+  const [error, setError] = useState("");
+  const busy = useRef(false);
+  const pick = async (topic: number | null) => {
+    if (!s) {
+      // A new match uses one game of the account; rounds inside the match do not.
+      if (busy.current) return;
+      busy.current = true;
+      try { await useOneGame(base); setError(""); } catch (e) { setError((e as Error).message); return; } finally { busy.current = false; }
+      start(createGuessGame(names, crypto.getRandomValues(new Uint32Array(1))[0]!, askedQuestions()));
+    }
     dispatch({ type: "GUESS_ROUND", topic });
   };
   const teamNames = { red: s?.teams.red.name ?? names[0], blue: s?.teams.blue.name ?? names[1] };
@@ -25,6 +36,7 @@ export function GuessOffline({ names }: { names: [string, string] }) {
         <h1>تحدي التخمين · أوفلاين</h1>
         <a href="#guess">رجوع</a>
       </div>
+      {error && <p className="error" role="alert">{error}</p>}
       {s?.phase === "FINISHED" ? (
         <FinishScreen game={s} onReplay={reset} />
       ) : (
