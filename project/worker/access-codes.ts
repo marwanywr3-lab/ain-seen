@@ -29,6 +29,28 @@ export async function redeemCode(db: D1Database, userId: string, input: unknown,
   return { ok: true, package: row.package, games: row.games };
 }
 
+/**
+ * Called when a signed-in account creates an online room (one room = one game).
+ * Accounts with no codes are not counted here. Unlimited codes never count down.
+ */
+export async function takeGame(db: D1Database, userId: string): Promise<"free" | "ok" | "empty"> {
+  const rows = await db.prepare("SELECT games FROM user_entitlements WHERE user_id=?").bind(userId).all<{ games: number | null }>();
+  if (rows.results.length === 0) return "free";
+  if (rows.results.some((r) => r.games === null)) return "ok";
+  const claimed = await db
+    .prepare("UPDATE user_entitlements SET used=used+1 WHERE user_id=? AND games IS NOT NULL AND used<games AND rowid=(SELECT rowid FROM user_entitlements WHERE user_id=? AND games IS NOT NULL AND used<games LIMIT 1)")
+    .bind(userId, userId)
+    .run();
+  return claimed.meta.changes === 1 ? "ok" : "empty";
+}
+
+/** The signed-in account behind a request, or null for guests and invalid sessions. */
+export async function accountOf(req: Request, verify: Verify = verifyUser): Promise<string | null> {
+  const bearer = req.headers.get("Authorization")?.match(/^Bearer ([^ ]+)$/)?.[1];
+  if (!bearer) return null;
+  try { return await verify(bearer); } catch { return null; }
+}
+
 /** Player routes: redeem a code and list what the signed-in account has. */
 export async function accessRoutes(req: Request, env: AccessEnv, verify: Verify = verifyUser): Promise<Response | null> {
   const url = new URL(req.url);

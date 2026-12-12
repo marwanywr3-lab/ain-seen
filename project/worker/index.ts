@@ -6,7 +6,7 @@ import { userLibrary } from "./user-library";
 import { cleanupExpired, privacyRoutes } from "./privacy";
 import { cleanName } from "../src/name-rules";
 import { activeQuestions, questionRoutes } from "./questions";
-import { accessRoutes } from "./access-codes";
+import { accessRoutes, accountOf, takeGame } from "./access-codes";
 
 import {
   ASKED_LIMIT,
@@ -212,6 +212,10 @@ export default {
         );
         const pooled = new Set(questions.map((q) => q.id));
         const categoryIds = selection(b.categoryIds ?? defaultCategories);
+        // An account that holds codes plays with its games: one room uses one game.
+        const account = await accountOf(req);
+        if (account && (await takeGame(env.DB, account)) === "empty")
+          return json({ error: "انتهت ألعابك. فعّل كودًا جديدًا لتكمل." }, 403);
         createGame(questions, b.names as [string, string], 1, categoryIds);
         const code = crypto
           .randomUUID()
