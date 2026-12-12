@@ -1,7 +1,7 @@
 import { selection, validQuestionCount } from "./catalog.ts";
 import { guessTopics } from "./guess-words.ts";
 import { mimeTypes } from "./mime-words.ts";
-import { GUESS_SECONDS, MIME_SECONDS, helperCards,validHelpers, type JokerCard, type GameState, type Question, type TeamId, type GameAction } from "./engine.ts";
+import { GUESS_SECONDS, MIME_SECONDS, TABLE_SECONDS_OPTIONS, helperCards,validHelpers, type JokerCard, type GameState, type Question, type TeamId, type GameAction } from "./engine.ts";
 export type Role = "host" | "red" | "blue" | "viewer";
 export type Mode = "single" | "phones";
 export type PublicQuestion = Omit<Question, "answer" | "hint"> &
@@ -21,6 +21,8 @@ export type PublicGame = Omit<
     category: string;
     points: 200 | 400 | 600;
     status: "available" | "active" | "exhausted";
+    /** Guessing and acting cells have their own screens, whatever category or list name they carry. */
+    kind?: "guess" | "mime";
   }[];
   current: PublicQuestion | null;
 };
@@ -35,6 +37,7 @@ export interface RoomView {
   turnSeconds?: number;
   helpers?: Record<TeamId, JokerCard[]>;
   mimeSeconds?: number;
+  tableSeconds?: number;
   categoryIds: string[];
   hostTeam: TeamId | null;
   participants: ParticipantView[];
@@ -59,6 +62,7 @@ export type RoomCommand =
   | { type: "SET_TURN_SECONDS"; seconds: number }
   | { type: "SET_HELPERS"; team: TeamId; cards: JokerCard[] }
   | { type: "SET_MIME_SECONDS"; seconds: number }
+  | { type: "SET_TABLE_SECONDS"; seconds: number }
   | { type: "SET_ALLOW_NEGATIVE"; allow: boolean }
   | { type: "SET_CHOICES"; allow: boolean }
   | { type: "SET_QUESTION_COUNT"; count: number }
@@ -89,6 +93,7 @@ export function allowed(
       "SET_TURN_SECONDS",
       "SET_HELPERS",
       "SET_MIME_SECONDS",
+      "SET_TABLE_SECONDS",
       "SET_ALLOW_NEGATIVE",
       "SET_CHOICES",
       "SET_QUESTION_COUNT",
@@ -148,11 +153,12 @@ export function project(
   return {
     ...rest,
     ...(game.phase === "FINISHED" ? { history: history ?? [] } : {}),
-    cells: cells.map(({ id, category, points, status }) => ({
+    cells: cells.map(({ id, category, points, status, question }) => ({
       id,
       category,
       points,
       status,
+      ...(question.guess ? { kind: "guess" as const } : question.mime ? { kind: "mime" as const } : {}),
     })),
     current: question,
   };
@@ -197,6 +203,8 @@ export function validCommand(v: unknown): v is RoomCommand {
       return a.topic === null || (Number.isInteger(a.topic) && Number(a.topic) >= 0 && Number(a.topic) < Math.max(guessTopics.length, mimeTypes.length));
     case "SET_MIME_SECONDS":
       return (MIME_SECONDS as readonly unknown[]).includes(a.seconds);
+    case "SET_TABLE_SECONDS":
+      return (TABLE_SECONDS_OPTIONS as readonly unknown[]).includes(a.seconds);
     case "MIME_START":
       return team;
     case "GUESS_RESULT":
