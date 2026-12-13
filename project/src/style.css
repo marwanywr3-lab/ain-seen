@@ -1711,3 +1711,8 @@ body:has(.new-categories) .resume-match { top:12px; bottom:auto; }
 .question-report-reasons button { padding:7px 10px; color:#0b2545; background:#fff; border:1px solid #b3cded; box-shadow:none; }
 .question-report-box p { margin:0; font-size:.85rem; color:#2b4e78; }
 .report-item { display:grid; gap:6px; margin-bottom:12px; }
+
+.qr-scan{display:block;margin-top:.75rem;padding:.7rem 1rem;border:1px solid #dde1e9;border-radius:14px;text-align:center;font-weight:800;cursor:pointer}
+.qr-scan.busy{opacity:.5;cursor:default}
+.qr-scan input{position:absolute;width:1px;height:1px;opacity:0}
+.qr-scan:focus-within{outline:3px solid #2f8dff}
