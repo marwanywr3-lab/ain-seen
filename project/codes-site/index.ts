@@ -1,6 +1,8 @@
 import { COOKIE, SESSION_MS, authState, cookieValue, endSession, ensureSchema, isSignedIn, login, setup } from "./auth.ts";
 import { MAX_GAMES, MAX_PER_REQUEST, codeSummary, generateCodes } from "./generate.ts";
 import { pageHtml } from "./page.ts";
+import { MAX_QR_PER_REQUEST, qrSquare } from "./qr.ts";
+import { isValidCode, normalizeCode } from "../src/access-codes.ts";
 
 export interface Env {
   DB: D1Database;
@@ -79,6 +81,16 @@ export async function handle(req: Request, env: Env, now = Date.now()): Promise<
       if (!Number.isInteger(count) || count < 1 || count > MAX_PER_REQUEST) return json({ error: `اختر عددًا من 1 إلى ${MAX_PER_REQUEST} في الطلب الواحد.` }, 400, headers);
       if (games !== null && !(Number.isInteger(games) && (games as number) >= 1 && (games as number) <= MAX_GAMES)) return json({ error: `عدد الألعاب من 1 إلى ${MAX_GAMES}، أو لانهائي.` }, 400, headers);
       return json({ package: body.package, games, codes: await generateCodes(env.DB, body.package as string, count, games as number | null, now) }, 200, headers);
+    }
+    // Draws nothing and stores nothing: turns codes the page already holds into QR squares, a few
+    // at a time so one request stays within the Worker's CPU limit.
+    if (req.method === "POST" && url.pathname === "/api/qr") {
+      const body = (await req.json().catch(() => ({}))) as { codes?: unknown };
+      const codes = body.codes;
+      if (!Array.isArray(codes) || codes.length < 1 || codes.length > MAX_QR_PER_REQUEST || !codes.every((c) => typeof c === "string" && isValidCode(normalizeCode(c)))) {
+        return json({ error: "أكواد غير صالحة." }, 400, headers);
+      }
+      return json({ qr: (codes as string[]).map(qrSquare) }, 200, headers);
     }
     return json({ error: "غير موجود" }, 404, headers);
   } catch {
