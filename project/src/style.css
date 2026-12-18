@@ -1716,3 +1716,9 @@ body:has(.new-categories) .resume-match { top:12px; bottom:auto; }
 .qr-scan.busy{opacity:.5;cursor:default}
 .qr-scan input{position:absolute;width:1px;height:1px;opacity:0}
 .qr-scan:focus-within{outline:3px solid #2f8dff}
+
+/* The report reasons used to squeeze the question into one letter per line on phones. */
+.question-title-row { flex-wrap:wrap; }
+.question-title-row > h2, .question-title-row > .solo-question { flex:1 1 12rem; }
+.question-report-box { max-width:100%; }
+.question-report-reasons { max-width:100%; }
