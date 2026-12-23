@@ -5,9 +5,9 @@ import "./welcome.css";
 type Banner = { id: number; image: string; link: string; active: number };
 
 /** Shrinks the picture in the browser so it stays light for phones and fits the database. */
-async function shrink(file: File): Promise<string> {
+export async function shrink(file: File, widest = 1600): Promise<string> {
   const bitmap = await createImageBitmap(file);
-  let width = Math.min(1600, bitmap.width);
+  let width = Math.min(widest, bitmap.width);
   for (let quality = 0.85; ; quality -= 0.1) {
     const canvas = document.createElement("canvas");
     canvas.width = width;

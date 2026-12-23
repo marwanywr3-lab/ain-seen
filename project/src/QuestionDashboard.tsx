@@ -1,63 +1,135 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { categories } from "./catalog";
+import { AdminCategories, dateText, num, type AdminProps, type Overview } from "./AdminCategories";
+import { CreatePage } from "./AdminCreate";
+import { SettingsPage } from "./AdminSettings";
+import { CategoryWork, ReportNote } from "./AdminWork";
 import { api } from "./client";
-import type { Question } from "./engine";
-import { CategoryIdeas, ReportList } from "./ReportList";
-import { BannerAdmin } from "./BannerAdmin";
-import { questionsToExcel, questionsToJson, saveFile } from "./question-export";
+import "./admin.css";
 
-type Row = { payload: string; status: string; source: string; ai_check?: string; notification_status?: string; submitter_name?: string; submitter_email?: string; show_name?: number };
-const labels = ["قيد المراجعة", "تمت المراجعة", "اقتراحات اللاعبين", "إضافة سؤال جديد","البلاغات","اقتراحات الفئات"];
-const points = [200, 400, 600] as const;
-const blank = (): Question => ({ id: 0, category: categories[0]!.name, categoryId: categories[0]!.id, points: 200, difficulty: "سهل", question: "", options: ["", "", "", ""], answer: "", hint: "" });
-const parsePayload = (p: unknown): Question => typeof p === "string" ? JSON.parse(p) : p as Question;
 function AdminEntry({base,mode,onReady}:{base:string;mode:"setup"|"login";onReady:()=>void}) {
  const [apiKey,setApiKey]=useState(""),[url,setUrl]=useState("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"),[model,setModel]=useState("gemini-3.8-flash"),[error,setError]=useState(""),[busy,setBusy]=useState(false);
  const submit=async(e:FormEvent)=>{e.preventDefault();setBusy(true);setError("");try{if(mode==="setup"){if(!apiKey.trim())throw Error("أدخل مفتاح API الخاص بفحص الأسئلة");const session=await api<{token:string}>(base,"/admin/auth/setup",{method:"POST",body:JSON.stringify({apiKey,url,model})});sessionStorage.setItem("ain-seen-admin-session",session.token);setApiKey("");onReady();return;}if(!apiKey.trim())throw Error("أدخل مفتاح API");const session=await api<{token:string}>(base,"/admin/auth/login",{method:"POST",body:JSON.stringify({password:apiKey})});sessionStorage.setItem("ain-seen-admin-session",session.token);setApiKey("");onReady();}catch(err){setError((err as Error).message);}finally{setBusy(false);}};
  return <main className="admin-entry" dir="rtl"><img src="./redesign/brand/wordmark-nav.svg" alt="عين سين"/><h1>{mode==="setup"?"إعداد فحص الأسئلة":"دخول الإدارة"}</h1>{mode==="setup"?<p>أدخل مفتاح Gemini ليُحفظ في الخادم ويُستخدم لفحص الأسئلة المقترحة. لا تكتبه في المحادثة.</p>:<p>أدخل مفتاح API للوصول إلى لوحة الإدارة.</p>}<form className="admin-entry-form" onSubmit={submit}>{mode==="setup"?<><label>مفتاح Gemini API<input type="password" required autoComplete="off" value={apiKey} onChange={e=>setApiKey(e.target.value)}/></label><label>رابط API<input type="url" required value={url} onChange={e=>setUrl(e.target.value)}/></label><label>النموذج<input required value={model} onChange={e=>setModel(e.target.value)}/></label></>:<label>مفتاح API<input type="text" required autoComplete="off" value={apiKey} onChange={e=>setApiKey(e.target.value)}/></label>}<button className="primary" disabled={busy}>{busy?"جارٍ الحفظ…":mode==="setup"?"حفظ مفتاح Gemini وفتح اللوحة":"دخول"}</button></form>{error&&<p className="error" role="alert">{error}</p>}</main>;
 }
-function QuestionEditor({ value, onSave, onCancel }: {value:Question;onSave:(q:Question)=>void;onCancel:()=>void}) {
- const [q,setQ]=useState<Question>({...value,options:[0,1,2,3].map(i=>value.options[i]??"")});
- return <form className="question-editor" onSubmit={e=>{e.preventDefault();onSave(q);}}>
-  <label>الفئة<select value={q.categoryId} onChange={e=>{const c=categories.find(x=>x.id===e.target.value)!;setQ({...q,categoryId:c.id,category:c.name});}}>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-  <label>النقاط<select value={q.points} onChange={e=>setQ({...q,points:Number(e.target.value) as Question["points"]})}>{points.map(p=><option key={p}>{p}</option>)}</select></label>
-  <label className="wide">السؤال<textarea required value={q.question} onChange={e=>setQ({...q,question:e.target.value})}/></label>
-  {q.options.map((o,i)=><label key={i}>الخيار {i+1}<input required value={o} onChange={e=>{const options=[...q.options];options[i]=e.target.value;setQ({...q,options});}}/></label>)}
-  <label className="wide">الإجابة الصحيحة<select required value={q.answer} onChange={e=>setQ({...q,answer:e.target.value})}><option value="">اختر الإجابة الصحيحة</option>{q.options.filter(Boolean).map(o=><option key={o}>{o}</option>)}</select></label>
-  <div className="toolbar wide"><button className="primary" type="submit">حفظ</button><button type="button" onClick={onCancel}>إلغاء</button></div>
- </form>;
+type Page = "review" | "reports" | "create" | "settings";
+const pages: { id: Page; icon: string; name: string; about: string }[] = [
+  { id: "review", icon: "🔎", name: "المراجعة", about: "أسئلة كل فئة، وتعديلها، واختيار السؤال التجريبي" },
+  { id: "reports", icon: "🚩", name: "البلاغات", about: "ما بلّغ عنه اللاعبون" },
+  { id: "create", icon: "✍️", name: "الإنشاء والاقتراحات", about: "أسئلة وفئات ولستات جديدة، واقتراحات اللاعبين" },
+  { id: "settings", icon: "⚙️", name: "الإعدادات", about: "الفحص والتنبيهات والبنرات والتصدير" },
+];
+export function QuestionDashboard({ base }: { base: string }) {
+  const [auth, setAuth] = useState<"loading" | "setup" | "login" | "ready">("loading");
+  const [data, setData] = useState<Overview | null>(null);
+  const [page, setPage] = useState<Page | null>(null);
+  const [error, setError] = useState("");
+  const read = () => api<Overview>(base, "/admin/content/overview");
+  const refresh = async () => {
+    try { setData(await read()); setError(""); } catch (e) { setError((e as Error).message); }
+  };
+  useEffect(() => {
+    if (!base) return;
+    let live = true;
+    const enter = async () => {
+      try {
+        const state = await api<{ initialized: boolean }>(base, "/admin/auth/status");
+        if (!state.initialized) return live && setAuth("setup");
+      } catch (e) {
+        if (live) { setError((e as Error).message); setAuth("login"); }
+        return;
+      }
+      // Either a saved session or Cloudflare Access opens the panel.
+      try {
+        const sent = await read();
+        if (live) { setData(sent); setAuth("ready"); }
+      } catch {
+        sessionStorage.removeItem("ain-seen-admin-session");
+        if (live) setAuth("login");
+      }
+    };
+    void enter();
+    return () => { live = false; };
+  }, [base]);
+  useEffect(() => { window.scrollTo(0, 0); }, [page]);
+  if (auth === "loading") return <main className="admin-entry" dir="rtl"><p>جارٍ فتح لوحة الإدارة…</p></main>;
+  if (auth !== "ready") return <AdminEntry base={base} mode={auth} onReady={() => { setAuth("ready"); void refresh(); }} />;
+  const logout = async () => {
+    try { await api(base, "/admin/auth/logout", { method: "POST" }); } catch { /* The session on this device ends either way. */ }
+    sessionStorage.removeItem("ain-seen-admin-session");
+    setPage(null);
+    setData(null);
+    setAuth("login");
+  };
+  const props = data && { base, data, refresh };
+  return (
+    <main className="question-dashboard" dir="rtl">
+      {page ? (
+        <div className="toolbar admin-bar">
+          <button type="button" className="admin-home-button" onClick={() => { setPage(null); void refresh(); }}>🏠 الواجهة الرئيسية</button>
+          <b>{pages.find((p) => p.id === page)!.name}</b>
+        </div>
+      ) : <h1>لوحة الإدارة</h1>}
+      {error && <p className="error" role="alert">{error}</p>}
+      {!props && !error && <p role="status">جارٍ التحميل…</p>}
+      {!page && data && (
+        <nav className="admin-home" aria-label="صفحات الإدارة">
+          {pages.map((p) => (
+            <button type="button" key={p.id} className={p.id === "reports" && data.openReports > 0 ? "alert" : ""} onClick={() => setPage(p.id)}>
+              <span aria-hidden="true">{p.icon}</span>
+              <b>{p.name}{p.id === "reports" && data.openReports > 0 && ` (${num(data.openReports)})`}</b>
+              <small>{p.about}</small>
+            </button>
+          ))}
+        </nav>
+      )}
+      {props && page === "review" && <ReviewPage {...props} />}
+      {props && page === "reports" && <ReportsPage {...props} />}
+      {props && page === "create" && <CreatePage {...props} />}
+      {page === "settings" && <SettingsPage base={base} onLogout={() => void logout()} />}
+    </main>
+  );
 }
-function ExportAll({base}:{base:string}) {
- const [busy,setBusy]=useState(false),[note,setNote]=useState("");
- const run=async(kind:"xlsx"|"json")=>{setBusy(true);setNote("");try{const {questions}=await api<{questions:Question[]}>(base,"/questions?v=2");if(!questions.length)throw Error("لا توجد أسئلة للتصدير");saveFile(kind==="xlsx"?await questionsToExcel(questions):questionsToJson(questions),`bulbul-questions-${new Date().toISOString().slice(0,10)}.${kind}`);setNote(`جُهّز ملف فيه ${questions.length.toLocaleString("ar-SA")} سؤال.`);}catch(e){setNote("تعذّر التصدير: "+(e as Error).message);}finally{setBusy(false);}};
- return <section className="panel"><h2>تصدير كل الأسئلة</h2><p>كل الأسئلة المتاحة حاليًا في اللعبة بخياراتها وإجاباتها، من كل الفئات.</p><div className="toolbar"><button className="primary" disabled={busy} onClick={()=>void run("xlsx")}>{busy?"جارٍ التجهيز…":"تنزيل Excel"}</button><button disabled={busy} onClick={()=>void run("json")}>تنزيل JSON</button></div>{note&&<p role="status">{note}</p>}</section>;
+
+function ReviewPage(props: AdminProps) {
+  const [category, setCategory] = useState("");
+  if (category) return <CategoryWork {...props} categoryId={category} mode="review" onBack={() => setCategory("")} />;
+  return (
+    <AdminCategories
+      data={props.data}
+      note={(id) => {
+        const c = props.data.counts[id];
+        return <>{num(c?.total ?? 0)} سؤال{c && c.unreviewed > 0 && <i className="red-text">{num(c.unreviewed)} لم تُراجع</i>}</>;
+      }}
+      onPick={(c) => setCategory(c.id)}
+    />
+  );
 }
-export function QuestionDashboard({base}:{base:string}) {
- const [tab,setTab]=useState(0),[rows,setRows]=useState<Row[]>([]),[pos,setPos]=useState(0),[edit,setEdit]=useState<Question|null>(null),[error,setError]=useState(""),[busy,setBusy]=useState(false),[authMode,setAuthMode]=useState<"loading"|"setup"|"login"|"ready">("loading"),[summary,setSummary]=useState<{counts:Record<string,number>;approvedTotal:number;requiredTotal:number;coverage:{id:string;name:string;approved:number;byPoints:Record<number,number>}[]}>({counts:{},approvedTotal:0,requiredTotal:categories.length*10,coverage:[]}),[aiConfigured,setAiConfigured]=useState(false),[aiKey,setAiKey]=useState(""),[aiUrl,setAiUrl]=useState("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"),[aiModel,setAiModel]=useState("gemini-3.8-flash"),[mailConfigured,setMailConfigured]=useState(false),[mailKey,setMailKey]=useState(""),[mailFrom,setMailFrom]=useState(""),[aiMessage,setAiMessage]=useState("");
- const route="/admin/questions?status="+(tab===1?"approved":"pending")+"&source="+(tab===2?"player":tab===1?"all":"bank");
- useEffect(()=>{if(!base)return;let live=true;void api<{initialized:boolean}>(base,"/admin/auth/status").then(async state=>{if(!live)return;if(!state.initialized){setAuthMode("setup");return;}const token=sessionStorage.getItem("ain-seen-admin-session");if(token){try{await api(base,"/admin/questions/summary");if(live){setAuthMode("ready");return;}}catch{sessionStorage.removeItem("ain-seen-admin-session");}}try{await api(base,"/admin/auth/access-check");if(live){setAuthMode("ready");return;}}catch{}if(live)setAuthMode("login");}).catch(e=>{if(live){setError((e as Error).message);setAuthMode("login");}});return()=>{live=false;};},[base]);
- const load=async()=>{try{const totals=await api<typeof summary>(base,"/admin/questions/summary");setSummary(totals);const config=await api<{configured:boolean;url:string;model:string;mailConfigured:boolean;mailFrom:string}>(base,"/admin/settings/ai");setAiConfigured(config.configured);setAiUrl(config.url);setAiModel(config.model);setMailConfigured(config.mailConfigured);setMailFrom(config.mailFrom);const result=await api<{questions:Row[]}>(base,route);setRows(result.questions);setPos(0);setError("");}catch(e){setError((e as Error).message);}};
- const saveAi=async(e:FormEvent)=>{e.preventDefault();setBusy(true);try{const result=await api<{configured:boolean;mailConfigured:boolean}>(base,"/admin/settings/ai",{method:"PUT",body:JSON.stringify({apiKey:aiKey,url:aiUrl,model:aiModel,mailApiKey:mailKey,mailFrom})});setAiConfigured(result.configured);setMailConfigured(result.mailConfigured);setAiKey("");setMailKey("");setAiMessage("حُفظت الإعدادات على الخادم. مفاتيح API لا تظهر بعد الحفظ.");}catch(e){setAiMessage((e as Error).message);}finally{setBusy(false);}};
- useEffect(()=>{if(authMode==="ready")void load();},[base,tab,authMode]);
- const row=rows[pos], q=row?parsePayload(row.payload):null;
- const save=async(question:Question,status?:string)=>{setBusy(true);try{if(question.id){await api(base,"/admin/questions/"+question.id,{method:"PUT",body:JSON.stringify({question,status})});}else{await api(base,"/admin/questions",{method:"POST",body:JSON.stringify({question})});}setEdit(null);await load();}catch(e){setError((e as Error).message);}finally{setBusy(false);}};
- const setStatus=async(status:string)=>{if(!q)return;try{await api(base,"/admin/questions/"+q.id+"/status",{method:"PUT",body:JSON.stringify({status})});await load();}catch(e){setError((e as Error).message);}};
- const key=(e:KeyboardEvent)=>{if(tab!==0||edit||!q||document.activeElement instanceof HTMLInputElement||document.activeElement instanceof HTMLTextAreaElement)return;if(e.key.toLowerCase()==="e")setEdit(q);if(e.key==="Enter"||e.key===" "){e.preventDefault();void setStatus("approved");}};
- useEffect(()=>{window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key);});
- if(authMode==="loading")return <main className="admin-entry" dir="rtl"><p>جارٍ فتح لوحة المراجعة…</p></main>;
- if(authMode==="setup"||authMode==="login")return <AdminEntry base={base} mode={authMode} onReady={()=>setAuthMode("ready")}/>;
- return <main className="question-dashboard" dir="rtl"><h1>لوحة مراجعة الأسئلة</h1><p>اعتماد السؤال يضيفه للمباريات الجديدة، والدخول محمي عبر بوابة الإدارة.</p><button className="admin-logout" onClick={async()=>{try{await api(base,"/admin/auth/logout",{method:"POST"});}catch{}sessionStorage.removeItem("ain-seen-admin-session");setAuthMode("login");}}>تسجيل الخروج</button>
-  <details className="ai-settings"><summary>إعداد الفحص والتنبيهات · AI {aiConfigured?"متصل":"غير مهيأ"} · البريد {mailConfigured?"متصل":"غير مهيأ"}</summary><p>مفاتيح الخدمات تُحفظ في الخادم ولا تظهر للاعبين أو بعد الحفظ. لا تُرسل أسئلة اللاعبين وبريدهم إلا إلى عنوان الإدارة المضبوط داخل الخادم.</p><form className="ai-settings-form" onSubmit={saveAi}><label>مفتاح فحص الأسئلة<input type="password" autoComplete="new-password" placeholder={aiConfigured?"اتركه فارغًا للإبقاء على المفتاح الحالي":"مفتاح مزود الذكاء الاصطناعي"} value={aiKey} onChange={e=>setAiKey(e.target.value)}/></label><label>رابط فحص API<input type="url" required value={aiUrl} onChange={e=>setAiUrl(e.target.value)}/></label><label>اسم نموذج الفحص<input required value={aiModel} onChange={e=>setAiModel(e.target.value)}/></label><label>مفتاح Resend لإرسال التنبيهات<input type="password" autoComplete="new-password" placeholder={mailConfigured?"اتركه فارغًا للإبقاء على المفتاح الحالي":"مفتاح Resend API"} value={mailKey} onChange={e=>setMailKey(e.target.value)}/></label><label>بريد الإرسال الموثق لدى Resend<input type="email" required value={mailFrom} onChange={e=>setMailFrom(e.target.value)}/></label><button className="primary" disabled={busy||(!aiConfigured&&!mailConfigured&&!aiKey.trim()&&!mailKey.trim())}>حفظ الإعدادات</button></form>{aiMessage&&<p role="status">{aiMessage}</p>}<small>رسائل البلاغات والاقتراحات تذهب إلى بريد الإدارة المحدد على الخادم. يلزم مفتاح Resend وبريد إرسال موثّق.</small></details>
-  <section className="approval-progress"><b>كل سؤال يبقى في اللعبة لين ترفضه أنت، راجعته أو لا.</b><p>المعتمد: {summary.approvedTotal.toLocaleString("ar-SA")} سؤال.</p><progress value={summary.coverage.reduce((n,c)=>n+Math.min(c.approved,10),0)} max={summary.requiredTotal}/><details><summary>تفاصيل اعتماد الفئات</summary><div className="approval-category-grid">{summary.coverage.map(c=><div key={c.id}><b>{c.name}</b><span>{c.approved}/10</span><small>٢٠٠: {c.byPoints[200]||0} · ٤٠٠: {c.byPoints[400]||0} · ٦٠٠: {c.byPoints[600]||0}</small></div>)}</div></details></section>
-  <BannerAdmin base={base}/>
-  <ExportAll base={base}/>
-  <nav className="question-tabs">{labels.map((name,i)=><button key={name} className={tab===i?"active":""} onClick={()=>{setTab(i);setEdit(null);}}>{name}{i===0?" · "+(summary.counts.pending||0).toLocaleString("ar-SA"):i===1?" · "+(summary.counts.approved||0).toLocaleString("ar-SA"):i===2?" · "+(summary.counts.suggestions||0).toLocaleString("ar-SA"):""}</button>)}</nav>
-  {error&&<p className="error" role="alert">{error}</p>}
-  {tab===4&&<ReportList base={base}/>}
-  {tab===5&&<CategoryIdeas base={base}/>}
-  {tab===3&&<section className="panel"><QuestionEditor value={blank()} onSave={q=>void save(q)} onCancel={()=>{}}/></section>}
-  {tab<3 ? q&&<article className="moderation-card">{edit?<QuestionEditor value={edit} onSave={v=>void save(v,tab===2?"approved":undefined)} onCancel={()=>setEdit(null)}/>:<><div className="toolbar"><b>{q.category}</b><span>{q.points} نقطة</span></div>{tab===2&&<><p>مقترح من: {row.submitter_name||"غير مسجل"} · {row.submitter_email||"لا يوجد بريد"} · {row.show_name?"يسمح بعرض اسمه":"لا يسمح بعرض اسمه"}</p><small>التنبيه: {row.notification_status==="sent"?"أُرسل":"لم يصل البريد؛ الطلب محفوظ هنا للمراجعة"}</small></>}<h2>{q.question}</h2>{q.options.map(o=><p className={o===q.answer?"answer-correct":""} key={o}>{o===q.answer?"✓ ":""}{o}</p>)}{tab===2&&<details><summary>فحص الذكاء الاصطناعي</summary><pre>{row.ai_check||"لا توجد نتيجة فحص"}</pre></details>}<div className="toolbar"><button onClick={()=>setEdit(q)}>تعديل (E)</button>{tab===0?<button className="primary" disabled={busy} onClick={()=>void setStatus("approved")}>تمت المراجعة (Enter / Space)</button>:tab===1?<button onClick={()=>void setStatus("pending")}>إعادة للمراجعة</button>:<><button className="primary" onClick={()=>void setStatus("approved")}>اعتماد السؤال</button><button onClick={()=>void setStatus("rejected")}>رفض</button></>}<button disabled={pos===0} onClick={()=>setPos(pos-1)}>السابق</button><button disabled={pos+1>=rows.length} onClick={()=>setPos(pos+1)}>التالي</button></div></>}</article>:null}
-  {tab<3&&rows.length===0&&<section className="panel">لا توجد عناصر في هذا القسم.</section>}
-  {tab===1&&<button onClick={()=>{const blob=new Blob([JSON.stringify(rows.map(r=>parsePayload(r.payload)),null,2)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="ain-seen-approved.json";a.click();URL.revokeObjectURL(a.href);}}>تصدير نسخة JSON</button>}
-  <button onClick={()=>void load()}>تحديث القائمة</button></main>;
+
+function ReportsPage(props: AdminProps) {
+  const { base, data, refresh } = props;
+  const [category, setCategory] = useState("");
+  const [error, setError] = useState("");
+  if (category) return <CategoryWork {...props} categoryId={category} mode="reports" onBack={() => setCategory("")} />;
+  const reported = (id: string) => data.counts[id]?.reports ?? 0;
+  return (
+    <>
+      {error && <p className="error" role="alert">{error}</p>}
+      {Object.keys(data.counts).some(reported)
+        ? <AdminCategories data={data} only={(id) => reported(id) > 0} note={(id) => <i className="red-text">{num(reported(id))} سؤال عليه بلاغ</i>} onPick={(c) => setCategory(c.id)} />
+        : <p className="panel" role="status">ما فيه أسئلة عليها بلاغات.</p>}
+      {data.orphans.length > 0 && (
+        <section>
+          <h2>بلاغات على أسئلة ما عادت في اللعبة</h2>
+          {data.orphans.map((r) => (
+            <article className="panel report-item" key={r.id}>
+              <small>{r.category} · {dateText(r.created_at)}</small>
+              <p>{r.question}</p>
+              <ReportNote report={r} />
+              <button type="button" onClick={() => void api(base, `/admin/content/reports/${r.id}/close`, { method: "POST" }).then(refresh).catch((e: Error) => setError(e.message))}>تمت المعالجة</button>
+            </article>
+          ))}
+        </section>
+      )}
+    </>
+  );
 }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useUser } from "@clerk/react";
 import { useAccountLibrary } from "./account";
-import { categories, type Category } from "./catalog";
+import { categories, choiceImage, type Category } from "./catalog";
 import { CategorySections } from "./CategoryGroups";
 import { api } from "./client";
 import { Dialog } from "./Dialog";
@@ -27,7 +27,7 @@ export function CategoryDialog({ value, onPick, onClose }: { value: string; onPi
         gridClass="category-choices"
         renderCard={(c) => (
           <button type="button" key={c.id} className={`category-choice ${c.id === value ? "chosen" : ""}`} aria-pressed={c.id === value} onClick={() => onPick(c)}>
-            <img src={`./redesign/categories/${c.id}.webp`} alt="" loading="lazy" width="100" height="100" />
+            <img src={choiceImage(c)} alt="" loading="lazy" width="100" height="100" />
             <span>{c.name}</span>
             <b aria-hidden="true">{c.id === value ? "✓" : "+"}</b>
           </button>
@@ -115,7 +115,7 @@ function QuestionForm({ base, person, onPerson }: FormProps) {
         <div className="wide pick-one">
           <b>الفئة *</b>
           <button type="button" className="pick-category" onClick={() => setPicking(true)}>
-            {category ? <><img src={`./redesign/categories/${category.id}.webp`} alt="" width="48" height="48" />{category.name}</> : "اختر الفئة"}
+            {category ? <><img src={choiceImage(category)} alt="" width="48" height="48" />{category.name}</> : "اختر الفئة"}
           </button>
         </div>
         <div className="wide pick-one">

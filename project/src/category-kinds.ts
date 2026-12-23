@@ -1,5 +1,5 @@
 /** Categories about one particular country, region, title, game, club or brand. The rest are primary. */
-export const subcategoryIds: ReadonlySet<string> = new Set([
+export const builtInSubcategories: ReadonlySet<string> = new Set([
   // Countries and regions
   "c04", "c05", "c06", "c08", "c10", "c09", "c29", "c31", "c73", "c74", "c75", "c77", "c78", "c79", "c80", "c81",
   // One country's things
@@ -11,9 +11,11 @@ export const subcategoryIds: ReadonlySet<string> = new Set([
   // The specialised «بدون صوت» categories nested under the general one
   "mime-series", "mime-anime", "mime-football", "mime-movies", "mime-games",
 ]);
+/** The same, after what the admin changed. */
+export const subcategoryIds = new Set(builtInSubcategories);
 export type CategoryKind = "all" | "primary" | "sub";
-export const ofKind = (id: string, kind: CategoryKind): boolean =>
-  kind === "all" || subcategoryIds.has(id) === (kind === "sub");
+export const ofKind = (id: string, kind: CategoryKind, subs: ReadonlySet<string> = subcategoryIds): boolean =>
+  kind === "all" || subs.has(id) === (kind === "sub");
 
 /** Arabic spelling variants and letter case do not matter when searching by name. */
 export const searchKey = (text: string): string =>

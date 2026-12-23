@@ -3,7 +3,7 @@ import { isExplained, other, questionTitle, type GameAction, type TeamId } from 
 import type { ParticipantView, PublicGame } from "./protocol";
 import { AnswerArea } from "./AnswerInput";
 import { ExplainPlay, ExplainPrepare, ExplainWord } from "./ExplainRound";
-import { AwardControls, BackButton, HelperNotices, HelperTrays, OpenArt } from "./MatchExtras";
+import { AwardControls, BackButton, HelperNotices, HelperTrays, OpenArt, QuestionNotes } from "./MatchExtras";
 import { ReportButton } from "./ReportButton";
 import { ScoreCorrection } from "./ScoreCorrection";
 
@@ -139,6 +139,7 @@ export function QuestionStage(props: StageProps & { extra?: ReactNode }) {
       {shown && (
         <p className="shown-answer"><b>{explained ? "الكلمة:" : "الإجابة:"}</b> {q?.answer}</p>
       )}
+      {q && (!explained || shown) && <QuestionNotes question={q} shown={shown} />}
       {s.phase === "ANSWER" && (host
         ? (
           <AwardControls

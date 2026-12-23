@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { categories, challengeList, choiceFor, choiceImage, type Choice } from "./catalog";
+import { challengeList, choiceFor, choiceImage, type Choice } from "./catalog";
 import { CategorySections } from "./CategoryGroups";
 import { api } from "./client";
 import { Dialog } from "./Dialog";
 import { isExplained, questionTitle, type Question } from "./engine";
-import { OpenArt } from "./MatchExtras";
+import { OpenArt, QuestionNotes } from "./MatchExtras";
+import { isSpecial } from "./special-content";
 import { localTrial } from "./trial";
 
 /** «تجربة فئة»: one fixed question of every category, free and without an account. */
@@ -34,7 +35,7 @@ export function TrialPage({ base }: { base: string }) {
             const shown = challenges.filter((c) => shows(c.id, c.name));
             return shown.length > 0 && section({ id: "challenges", icon: "🎯", name: "التحديات" }, <div className="category-choices list-choices">{shown.map((c) => card(c, choiceImage(c)))}</div>);
           }}
-          renderCard={(c) => card(c, `./redesign/categories/${c.id}.webp`)}
+          renderCard={(c) => card(c, choiceImage(c))}
           renderOpen={(c) => card(c, choiceImage(c))}
           renderSoon={() => null}
         />
@@ -49,16 +50,19 @@ function TrialDialog({ base, choice, onClose }: { base: string; choice: Choice; 
   const [error, setError] = useState("");
   const [chosen, setChosen] = useState<string | null>(null);
   const [shown, setShown] = useState(false);
-  const banked = categories.some((c) => c.id === choice.id);
   useEffect(() => {
-    if (!banked) { setQuestion(localTrial(choice.id)); return; }
     if (!base) return;
     let live = true;
     api<{ question: Question }>(base, `/questions/trial?category=${choice.id}`)
       .then((r) => { if (live) setQuestion(r.question); })
-      .catch((e: Error) => { if (live) setError(e.message); });
+      .catch((e: Error) => {
+        if (!live) return;
+        // Words, pictures and letters come with the game, so they can be tried without the server.
+        if (isSpecial(choice.id)) setQuestion(localTrial(choice.id));
+        else setError(e.message);
+      });
     return () => { live = false; };
-  }, [base, choice.id, banked]);
+  }, [base, choice.id]);
   const explained = isExplained(question);
   const tapping = question !== null && !question.open && !explained && question.options.length === 4;
   return (
@@ -81,6 +85,7 @@ function TrialDialog({ base, choice, onClose }: { base: string; choice: Choice; 
           )}
           {!tapping && !shown && <button type="button" className="primary" onClick={() => setShown(true)}>{explained ? "عرض الكلمة" : "كشف الإجابة"}</button>}
           {shown && <p className="shown-answer" role="status">{chosen !== null && (chosen === question.answer ? "✅ صح! " : "❌ ")}<b>{explained ? "الكلمة:" : "الإجابة:"}</b> {question.answer}</p>}
+          <QuestionNotes question={question} shown={shown} />
           {shown && <button type="button" className="primary dialog-done" onClick={onClose}>جرّب فئة ثانية</button>}
         </div>
       )}

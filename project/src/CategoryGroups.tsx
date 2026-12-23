@@ -1,7 +1,6 @@
-import { useState, type ReactNode } from "react";
-import { categories, openCategories, type Category, type OpenCategory } from "./catalog";
-import { upcomingCategories } from "./upcoming";
-import { nameMatches, ofKind, type CategoryKind } from "./category-kinds";
+import { Fragment, useState, type ReactNode } from "react";
+import { categories, openCategories, upcomingChoices, type Category, type CatalogView, type OpenCategory, type Upcoming } from "./catalog";
+import { nameMatches, ofKind, subcategoryIds, type CategoryKind } from "./category-kinds";
 import { layout } from "./category-layout";
 
 export interface CategoryGroup {
@@ -12,23 +11,25 @@ export interface CategoryGroup {
   open: OpenCategory[];
   soon: Upcoming[];
 }
-type Upcoming = (typeof upcomingCategories)[number];
-
-const placed = new Set(layout.flatMap((group) => group.ids));
-export const categoryGroups: CategoryGroup[] = [
-  ...layout.map(({ ids, open = [], ...group }) => ({
-    ...group,
-    items: ids.flatMap((id) => categories.filter((c) => c.id === id)),
-    open: open.flatMap((id) => openCategories.filter((c) => c.id === id)),
-    soon: ids.flatMap((id) => upcomingCategories.filter((c) => c.id === id)),
-  })),
-  {
-    id: "other", name: "أخرى", icon: "✨",
-    items: categories.filter((c) => !placed.has(c.id)),
-    open: [],
-    soon: upcomingCategories.filter((c) => !placed.has(c.id)),
-  },
-].filter((group) => group.items.length + group.open.length + group.soon.length > 0);
+export type CategorySource = Pick<CatalogView, "categories" | "upcoming" | "subs">;
+const live: CategorySource = { categories, upcoming: upcomingChoices, subs: subcategoryIds };
+/** The classifications with what is in each now: the bundled order first, then what the admin added. */
+export function categoryGroups({ categories, upcoming }: CategorySource = live): CategoryGroup[] {
+  const soon = upcoming.filter((c) => c.kind === "category");
+  const inside = <T extends { id: string; group?: string }>(items: readonly T[], id: string, order: readonly string[]) => {
+    const place = (c: T) => (order.includes(c.id) ? order.indexOf(c.id) : order.length);
+    return items.filter((c) => c.group === id).sort((a, b) => place(a) - place(b));
+  };
+  return [
+    ...layout.map(({ ids, open = [], ...group }) => ({
+      ...group,
+      items: inside(categories, group.id, ids),
+      open: open.flatMap((id) => openCategories.filter((c) => c.id === id)),
+      soon: inside(soon, group.id, ids),
+    })),
+    { id: "other", name: "أخرى", icon: "✨", items: categories.filter((c) => !layout.some((g) => g.id === c.group)), open: [], soon: soon.filter((c) => !layout.some((g) => g.id === c.group)) },
+  ].filter((group) => group.items.length + group.open.length + group.soon.length > 0);
+}
 
 const chosenIn = (group: CategoryGroup, selected: string[]) =>
   [...group.items, ...group.open].filter((c) => selected.includes(c.id)).length;
@@ -58,7 +59,11 @@ function storedGrouped(): boolean {
 export type CardFilter = (id: string, name: string) => boolean;
 
 /** The category cards, either under their groups or as one list, as the player prefers. */
-export function CategorySections({ selected, gridClass, wrapperClass, renderCard, renderOpen, renderSoon, before, first }: {
+export function CategorySections({ source: all = live, only, selected, gridClass, wrapperClass, renderCard, renderOpen, renderSoon, before, first }: {
+  /** Another catalog than the players' one: the admin's, with drafts. */
+  source?: CategorySource;
+  /** Leaves out every category it refuses. */
+  only?: (id: string) => boolean;
   selected: string[];
   gridClass: string;
   wrapperClass?: string;
@@ -76,6 +81,11 @@ export function CategorySections({ selected, gridClass, wrapperClass, renderCard
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<CategoryKind>("all");
   const [folded, setFolded] = useState(storedFolded);
+  // General categories whose secondary ones are on show.
+  const [expanded, setExpanded] = useState<string[]>([]);
+  const keep = <T extends { id: string }>(items: T[]) => (only ? items.filter((c) => only(c.id)) : items);
+  const source: CategorySource = { ...all, categories: keep(all.categories), upcoming: keep(all.upcoming) };
+  const groups = categoryGroups(source).map((g) => ({ ...g, open: keep(g.open) })).filter((g) => g.items.length + g.open.length + g.soon.length > 0);
   const fold = (next: string[]) => {
     setFolded(next);
     try {
@@ -110,19 +120,46 @@ export function CategorySections({ selected, gridClass, wrapperClass, renderCard
       </div>
     );
   };
-  const every = ["challenges", "lists", ...categoryGroups.map((group) => group.id)];
+  const every = ["challenges", "lists", ...groups.map((group) => group.id)];
   const allFolded = every.every((id) => folded.includes(id));
-  const shows: CardFilter = (id, name) => ofKind(id, kind) && (!searching || nameMatches(name, query));
+  const shows: CardFilter = (id, name) => ofKind(id, kind, source.subs) && (!searching || nameMatches(name, query));
   const pass = <T extends { id: string; name: string }>(items: T[]) => items.filter((c) => shows(c.id, c.name));
-  const visible = categoryGroups
+  // A secondary category shows inside its general one; when that one is not on show, it stands by itself.
+  const top = (items: Category[]) => {
+    const passed = pass(items);
+    return passed.filter((c) => searching || !c.parent || !shown(c.parent));
+  };
+  const shown = (id: string) => source.categories.some((c) => c.id === id && shows(c.id, c.name));
+  const withKids = (c: Category) => {
+    const kids = searching ? [] : pass(source.categories.filter((k) => k.parent === c.id));
+    if (!kids.length) return renderCard(c);
+    const isOpen = expanded.includes(c.id) || kids.some((k) => selected.includes(k.id));
+    return (
+      <Fragment key={c.id}>
+        <div className="challenge-cell">
+          {renderCard(c)}
+          <button type="button" className="challenge-expand" aria-expanded={isOpen} onClick={() => setExpanded(isOpen ? expanded.filter((x) => x !== c.id) : [...expanded, c.id])}>
+            {isOpen ? "▴ إخفاء" : "▾ الفئات"} الثانوية ({kids.length.toLocaleString("ar-SA")})
+          </button>
+        </div>
+        {isOpen && (
+          <div className="challenge-nested">
+            <p>{c.name} · الفئات الثانوية</p>
+            <div className={gridClass}>{kids.map(renderCard)}</div>
+          </div>
+        )}
+      </Fragment>
+    );
+  };
+  const visible = groups
     // A search looks everywhere, whichever classification is open.
     .filter((group) => searching || active === "all" || group.id === active)
-    .map((group) => ({ ...group, items: pass(group.items), open: renderOpen ? pass(group.open) : [], soon: pass(group.soon) }))
+    .map((group) => ({ ...group, items: top(group.items), open: renderOpen ? pass(group.open) : [], soon: pass(group.soon) }))
     .filter((group) => group.items.length + group.open.length + group.soon.length > 0);
-  const flat = pass([...categories]);
-  const flatOpen = renderOpen ? pass(openCategories.filter((c) => categoryGroups.some((g) => g.open.includes(c)))) : [];
-  const flatSoon = pass([...upcomingCategories]);
-  const mine = first ? pass(first.ids.flatMap((id) => categories.filter((c) => c.id === id))) : [];
+  const flat = top(source.categories);
+  const flatOpen = renderOpen ? pass(groups.flatMap((g) => g.open)) : [];
+  const flatSoon = pass(source.upcoming.filter((c) => c.kind === "category"));
+  const mine = first ? pass(first.ids.flatMap((id) => source.categories.filter((c) => c.id === id))) : [];
   return (
     <>
       <div className="category-filters">
@@ -150,7 +187,7 @@ export function CategorySections({ selected, gridClass, wrapperClass, renderCard
       {grouped && !searching && (
         <button type="button" className="fold-all" onClick={() => fold(allFolded ? [] : every)}>{allFolded ? "▾ إظهار كل التصنيفات" : "▴ إخفاء كل التصنيفات"}</button>
       )}
-      {grouped && !searching && <GroupTabs active={active} onChange={setActive} selected={selected} />}
+      {grouped && !searching && <GroupTabs groups={groups} active={active} onChange={setActive} selected={selected} />}
       <div className={wrapperClass}>
         {grouped ? (
           <>
@@ -158,7 +195,7 @@ export function CategorySections({ selected, gridClass, wrapperClass, renderCard
               section(
                 { id: group.id, icon: group.icon, name: group.name, note: groupNote(group, selected) },
                 <div className={gridClass}>
-                  {group.items.map(renderCard)}
+                  {group.items.map(withKids)}
                   {renderOpen && group.open.map(renderOpen)}
                   {group.soon.map(renderSoon)}
                 </div>,
@@ -167,7 +204,7 @@ export function CategorySections({ selected, gridClass, wrapperClass, renderCard
           </>
         ) : (
           <div className={`${gridClass} flat-categories`}>
-            {flat.map(renderCard)}
+            {flat.map(withKids)}
             {renderOpen && flatOpen.map(renderOpen)}
             {flatSoon.map(renderSoon)}
           </div>
@@ -178,11 +215,11 @@ export function CategorySections({ selected, gridClass, wrapperClass, renderCard
   );
 }
 
-function GroupTabs({ active, onChange, selected }: { active: string; onChange: (id: string) => void; selected: string[] }) {
+function GroupTabs({ groups, active, onChange, selected }: { groups: CategoryGroup[]; active: string; onChange: (id: string) => void; selected: string[] }) {
   return (
     <div className="group-tabs" role="group" aria-label="تصنيفات الفئات">
       <button type="button" aria-pressed={active === "all"} onClick={() => onChange("all")}>الكل</button>
-      {categoryGroups.map((group) => {
+      {groups.map((group) => {
         const count = chosenIn(group, selected);
         return (
           <button type="button" key={group.id} aria-pressed={active === group.id} onClick={() => onChange(group.id)}>

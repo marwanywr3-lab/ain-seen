@@ -1,10 +1,10 @@
 import { ReportButton } from "./ReportButton";
 import { useEffect, useRef, useState } from "react";
-import { categories, DEFAULT_CHOICES, DEFAULT_QUESTION_COUNT, MAX_CHOICES, MIN_CHOICES, perTier, POINTS, QUESTION_COUNTS, SOLO_SECONDS_PER_QUESTION } from "./catalog";
-import { askedAges, freshest, parseQuestions, type Question, questionTitle } from "./engine";
-import { OpenArt } from "./MatchExtras";
+import { categories, DEFAULT_CHOICES, DEFAULT_QUESTION_COUNT, MAX_CHOICES, MIN_CHOICES, choiceImage, perTier, poolIds, POINTS, QUESTION_COUNTS, SOLO_SECONDS_PER_QUESTION } from "./catalog";
+import { askedAges, freshest, type Question, questionTitle } from "./engine";
+import { OpenArt, QuestionNotes } from "./MatchExtras";
 import { askedQuestions, noteAsked } from "./asked";
-import { api } from "./client";
+import { loadPool } from "./question-pool";
 import { useOneGame } from "./auth-token";
 import { CategorySections } from "./CategoryGroups";
 import { Slider } from "./MatchSettings";
@@ -28,7 +28,9 @@ function buildDeck(bank: Question[], selectedIds: string[], count: number): Ques
   const taken = new Set<string>();
   const deck = selected.flatMap((category) =>
     POINTS.flatMap((points) => {
-      const open = bank.filter((q) => q.categoryId === category.id && q.points === points);
+      const ids = poolIds(category);
+      const open = bank.filter((q) => ids.includes(q.categoryId) && q.points === points)
+        .map((q) => (q.categoryId === category.id ? q : { ...q, category: category.name, section: q.category }));
       if (open.length < perTier(count)) throw new Error(`فئة «${category.name}» تحتاج أسئلة أكثر، قلل عدد الأسئلة أو غيّر الفئة`);
       const left = [...open];
       return Array.from({ length: perTier(count) }, () => {
@@ -72,9 +74,9 @@ export function SoloChallenge({base}:{base:string}) {
 
   useEffect(() => {
     let live = true;
-    void api<{questions:Question[]}>(base,"/questions?v=2").then((module) => {
+    void loadPool(base).then(({ questions }) => {
       if (live) {
-        setBank(parseQuestions(module.questions));
+        setBank(questions);
         setStage("selecting");
       }
     }).catch((error: unknown) => {
@@ -175,7 +177,7 @@ export function SoloChallenge({base}:{base:string}) {
                   disabled={!selected && missing <= 0}
                   onClick={() => setSelectedIds((current) => selected ? current.filter((id) => id !== category.id) : [...current, category.id])}
                 >
-                  <img src={"./redesign/categories/" + category.id + ".webp"} alt="" loading="lazy" width="96" height="96" />
+                  <img src={choiceImage(category)} alt="" loading="lazy" width="96" height="96" />
                   <span>{category.name.replace(/ \([A-Za-z0-9 ]+\)$/, "")}</span>
                   <b aria-hidden="true">{selected ? "✓" : "+"}</b>
                 </button>
@@ -218,6 +220,7 @@ export function SoloChallenge({base}:{base:string}) {
               </button>
             ))}
           </div>
+          <QuestionNotes question={question} shown={chosen !== null} />
           <div className="solo-actions">
             {chosen === null ? (
               <button onClick={advance}>تخطي السؤال ←</button>

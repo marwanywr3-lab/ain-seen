@@ -54,7 +54,17 @@ export function HelperNotices({ game }: { game: Pick<GameState, "phase" | "turn"
 }
 
 /** What comes with the question: a career table, a chess position, a letter or a picture. */
-export function OpenArt({ question, revealed, hint }: { question: Pick<Question, "open" | "career" | "chess">; revealed: boolean; hint?: string }) {
+export function OpenArt(props: { question: Pick<Question, "open" | "career" | "chess" | "image" | "section">; revealed: boolean; hint?: string }) {
+  const { image, section } = props.question;
+  return (
+    <>
+      {section && <p className="section-mark">📂 {section}</p>}
+      {image && <div className="question-image"><img src={image} alt="صورة السؤال" /></div>}
+      <OwnArt {...props} />
+    </>
+  );
+}
+function OwnArt({ question, revealed, hint }: { question: Pick<Question, "open" | "career" | "chess">; revealed: boolean; hint?: string }) {
   const { open, career, chess } = question;
   if (career)
     return (
@@ -104,6 +114,17 @@ export function OpenArt({ question, revealed, hint }: { question: Pick<Question,
     );
   if (open?.kind === "dots" && !revealed) return <p>اقرأوا البيت أو المثل اللي بدون نقاط بصوت عالي.</p>;
   return null;
+}
+
+/** Under a question: who suggested it and, with the answer, why it is right. */
+export function QuestionNotes({ question, shown }: { question: Pick<Question, "suggester" | "explanation">; shown: boolean }) {
+  const { suggester, explanation } = question;
+  return (
+    <>
+      {shown && explanation && <p className="answer-explanation"><b>الشرح:</b> {explanation}</p>}
+      {suggester !== undefined && <small className="suggester-note">{suggester ? `هذا السؤال من اقتراح صديقنا ${suggester}❤️` : "هذا السؤال من اقتراح احد اصدقاء بلبل❤️"}</small>}
+    </>
+  );
 }
 
 /** Above the question: leave it and go back to the board. */

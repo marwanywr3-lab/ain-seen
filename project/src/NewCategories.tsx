@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { categories } from "./catalog";
+import { categories, choiceImage } from "./catalog";
 
 // Each batch is announced by itself once its categories are in the catalog, so a batch listed here
 // while still upcoming needs no further change when its questions arrive.
@@ -11,13 +11,18 @@ const batches = [
   ["c61", "c62", "c89", "c90", "c91", "c92", "c93"],
   ["c95"],
 ];
-const announced =
-  batches.map((batch) => categories.filter((c) => batch.includes(c.id))).filter((list) => list.length > 0).pop() ?? [];
-// Batches after c60 may be released a few categories at a time, so their size is part of the key.
-const size = announced.some((c) => c.id > "c60") ? `-${announced.length}` : "";
-const seenKey = `ain-seen-new-categories-${announced[0]?.id}-${announced[announced.length - 1]?.id}${size}`;
+const bundled = new Set(batches.flat().filter((id) => id !== "c61" && id !== "c62"));
+/** What the admin opened comes before the batches that shipped with the game. */
+function news() {
+  const opened = categories.filter((c) => c.id.startsWith("u-") || (!bundled.has(c.id) && ["c61", "c62"].includes(c.id))).slice(-6);
+  const announced = opened.length ? opened : (batches.map((batch) => categories.filter((c) => batch.includes(c.id))).filter((list) => list.length > 0).pop() ?? []);
+  // Batches after c60 may be released a few categories at a time, so their size is part of the key.
+  const size = announced.some((c) => c.id > "c60") ? `-${announced.length}` : "";
+  return { announced, seenKey: `ain-seen-new-categories-${announced[0]?.id}-${announced[announced.length - 1]?.id}${size}` };
+}
 
 function unseen(): boolean {
+  const { announced, seenKey } = news();
   if (announced.length === 0) return false;
   try {
     return localStorage.getItem(seenKey) === null;
@@ -30,6 +35,7 @@ let pending = unseen();
 
 export function NewCategories() {
   const [open, setOpen] = useState(pending);
+  const [{ announced, seenKey }] = useState(news);
   const close = () => {
     pending = false;
     setOpen(false);
@@ -55,7 +61,7 @@ export function NewCategories() {
       <ul>
         {announced.map((c) => (
           <li key={c.id}>
-            <img src={`./redesign/categories/${c.id}.webp`} alt="" width="120" height="120" />
+            <img src={choiceImage(c)} alt="" width="120" height="120" />
             <span>{c.name.replace(/ \([A-Za-z0-9 ]+\)$/, "")}</span>
           </li>
         ))}

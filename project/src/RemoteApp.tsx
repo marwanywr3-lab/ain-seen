@@ -40,6 +40,7 @@ import { Admin } from "./admin";
 import { create as createQR } from "qrcode";
 import { roomJoinUrl, readJoinCode } from "./room-links";
 import { askedQuestions, noteAsked } from "./asked";
+import { useCatalog } from "./question-pool";
 const wordmark = "./redesign/brand/bulbul-head.png";
 const ReducedMotion = createContext(false);
 function initialReducedMotion() {
@@ -226,6 +227,7 @@ export default function RemoteApp() {
     if (reducedMotion) setIntro(false);
   }, [reducedMotion]);
   const { base, ready: serviceReady } = useServiceUrl();
+  useCatalog(base);
   const [route, setRoute] = useState(location.hash);
   // Signed-out visitors see the welcome page. If sign-in itself never loads, the game still opens.
   const account = useAccountLibrary();

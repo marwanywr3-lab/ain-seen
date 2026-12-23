@@ -35,7 +35,7 @@ export function GameBoard({
         const rows = cells.filter((c) => c.category === name);
         const cat = categoryFor(name);
         const choice = choiceNamed(name);
-        const color = cat?.accent ?? colors[Number(cat?.id.slice(1) ?? i) % colors.length];
+        const color = cat?.accent ?? colors[(Number(cat?.id.slice(1)) || i) % colors.length];
         // Each category has the same number of cells at 200, 400 and 600; each slot is one column.
         const slots = Math.max(1, Math.round(rows.length / 3));
         const left = Math.ceil(slots / 2);

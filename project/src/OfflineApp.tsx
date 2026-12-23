@@ -3,7 +3,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { CategoryPicker } from "./CategoryPicker";
 import { DEFAULT_CHOICES, totalQuestions, validChoiceCount } from "./catalog";
 import { clearHandedCategories, handedCategories } from "./picked";
-import { createGame, parseQuestions, type GameAction } from "./engine";
+import { createGame, type GameAction, type Question } from "./engine";
 import { Dialog } from "./Dialog";
 import { defaultOptions, withOptions, type MatchOptions } from "./match-options";
 import { ColorPicker, HelperPicker, MatchSettings } from "./MatchSettings";
@@ -13,7 +13,8 @@ import { askedQuestions, noteAsked } from "./asked";
 import { useAinSeenEngine } from "./useAinSeenEngine";
 import { FinishScreen } from "./FinishScreen";
 import { useArchiveGame } from "./GameArchive";
-import { api, useServiceUrl } from "./client";
+import { useServiceUrl } from "./client";
+import { loadPool } from "./question-pool";
 import { useOneGame } from "./auth-token";
 
 const ar = (n: number) => n.toLocaleString("ar-SA");
@@ -51,48 +52,17 @@ export function OfflineApp() {
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
   const [cached, setCached] = useState(false);
-  const [availableQuestions, setAvailableQuestions] = useState<ReturnType<typeof parseQuestions> | null>(null);
+  const [availableQuestions, setAvailableQuestions] = useState<Question[] | null>(null);
   useEffect(() => {
     if (!serviceReady) return;
     let live = true;
-    const prepare = async () => {
-      try {
-        if (base) {
-          const active = await api<{ questions: unknown[] }>(base, "/questions?v=2");
-          const parsed = parseQuestions(active.questions);
-          if (live) {
-            localStorage.setItem("ain-seen-active-question-pool-v2", JSON.stringify(parsed));
-            setAvailableQuestions(parsed);
-            setReady(true);
-            return;
-          }
-        }
-      } catch {
-        // Use the last synchronized pool when the device is offline.
-      }
-      try {
-        const saved = localStorage.getItem("ain-seen-active-question-pool-v2");
-        if (saved) {
-          const parsed = parseQuestions(JSON.parse(saved));
-          if (live) {
-            setAvailableQuestions(parsed);
-            setReady(true);
-            setError("تعذر الاتصال؛ سيُستخدم آخر بنك أسئلة تمت مزامنته على هذا الجهاز.");
-          }
-          return;
-        }
-        const bank = await import("./questions.json");
-        if (live) {
-          const parsed = parseQuestions(bank.default);
-          setAvailableQuestions(parsed);
-          setReady(true);
-          if (!base) setError("وضع الأوفلاين يستخدم البنك المضمّن إلى أن تتم مزامنته مع الخادم.");
-        }
-      } catch {
-        if (live) setError("حمّل ملفات وضع الأوفلاين أثناء الاتصال أولًا.");
-      }
-    };
-    void prepare();
+    void loadPool(base).then(({ questions, from }) => {
+      if (!live) return;
+      setAvailableQuestions(questions);
+      setReady(true);
+      if (from === "device") setError("تعذر الاتصال؛ سيُستخدم آخر بنك أسئلة تمت مزامنته على هذا الجهاز.");
+      else if (from === "game" && !base) setError("وضع الأوفلاين يستخدم البنك المضمّن إلى أن تتم مزامنته مع الخادم.");
+    }).catch(() => { if (live) setError("حمّل ملفات وضع الأوفلاين أثناء الاتصال أولًا."); });
     return () => { live = false; };
   }, [base, serviceReady]);
   useEffect(() => {
@@ -125,6 +95,8 @@ export function OfflineApp() {
       const sameAsReplay = replayFrom !== null && JSON.stringify(replayFrom.categoryIds) === JSON.stringify(ids);
       await useOneGame(base, sameAsReplay ? replayFrom.archiveId : undefined);
       start(game);
+      // The pictures of this match are fetched now, so a weak connection does not hold a question back.
+      for (const cell of game.cells) for (const src of [cell.question.image, cell.question.open?.image]) if (src) new Image().src = src;
     } catch (e) {
       setError((e as Error).message);
     } finally {

@@ -1,5 +1,5 @@
 import { Fragment, useState, type ReactNode } from "react";
-import { categories, challengeList, choiceFor, choiceImage, currentIds, DEFAULT_CHOICES, isChoice, isList, lists, validChoiceCount, type ListOptions } from "./catalog";
+import { categories, challengeList, choiceFor, choiceImage, currentIds, DEFAULT_CHOICES, isChoice, isList, lists, upcomingChoices, validChoiceCount, type ListOptions } from "./catalog";
 import { useCountry } from "./Country";
 import { countries } from "./category-kinds";
 import { useAccountLibrary } from "./account";
@@ -147,6 +147,7 @@ export function CategoryPicker({
                 }))
                 .filter((e) => e.parentShown || e.shownChildren.length > 0);
               const shownLists = lists.filter((c) => shows(c.id, c.name));
+              const soonLists = upcomingChoices.filter((c) => c.kind === "list" && shows(c.id, c.name));
               return (
                 <>
                   {entries.length > 0 &&
@@ -163,7 +164,7 @@ export function CategoryPicker({
                             <Fragment key={choice.id}>
                               {e.parentShown ? (
                                 <div className="challenge-cell">
-                                  {card(choice.id, choice.name, choice.image, "list-choice", kids.length ? "تمثيل بدون صوت من كلمات الحياة اليومية" : undefined)}
+                                  {card(choice.id, choice.name, choice.image, "list-choice", kids.length ? "كلمات من الحياة اليومية، ومعها كلمات كل تصنيفات بدون صوت" : undefined)}
                                   {kids.length > 0 && (
                                     <button type="button" className="challenge-expand" aria-expanded={isOpen} onClick={toggle}>
                                       {isOpen ? "▴ إخفاء" : "▾ تصنيفات"} بدون صوت ({kids.length.toLocaleString("ar-SA")})
@@ -183,7 +184,7 @@ export function CategoryPicker({
                           );
                         })}
                       </div>)}
-                  {shownLists.length > 0 &&
+                  {shownLists.length + soonLists.length > 0 &&
                     section({ id: "lists", icon: "📋", name: "لستات", note: "أسئلة من عدة فئات تُخلط معًا" },
                       <div className="category-choices list-choices">
                         {shownLists.map((c) => (
@@ -192,20 +193,16 @@ export function CategoryPicker({
                             {customize(c.id, c.members.length)}
                           </div>
                         ))}
+                        {soonLists.map(soonCard)}
                       </div>)}
                 </>
               );
             }}
             renderCard={(c) =>
-              card(c.id, c.name.replace(/ \([A-Za-z0-9 ]+\)$/, ""), `./redesign/categories/${c.id}.webp`, "", "سؤال أو أكثر لكل قيمة ٢٠٠ و٤٠٠ و٦٠٠ حسب عدد الأسئلة")
+              card(c.id, c.name.replace(/ \([A-Za-z0-9 ]+\)$/, ""), choiceImage(c), "", "سؤال أو أكثر لكل قيمة ٢٠٠ و٤٠٠ و٦٠٠ حسب عدد الأسئلة")
             }
-            renderOpen={(c) => card(c.id, c.name, c.image, "", "الإجابة يحكم عليها المقدم")}            renderSoon={(c) => (
-              <button type="button" key={c.id} className="category-choice upcoming" disabled title="تُفتح هذه الفئة بعد إضافة أسئلتها">
-                <img src={c.image} alt="" loading="lazy" width="100" height="100" />
-                <span>{c.name}</span>
-                <b>قريبًا</b>
-              </button>
-            )}
+            renderOpen={(c) => card(c.id, c.name, c.image, "", "الإجابة يحكم عليها المقدم")}
+            renderSoon={soonCard}
           />
         </div>
         <aside className={`picked-rail ${drawer ? "open" : ""}`} aria-label="الفئات المختارة">
@@ -257,6 +254,16 @@ export function CategoryPicker({
     return (
       <button type="button" className="challenge-expand" disabled={disabled} onClick={() => setCustomizing(id)}>
         ⚙ تخصيص{left < all || asked > listSettings.questionCount ? ` · ${left.toLocaleString("ar-SA")} فئة، ${asked.toLocaleString("ar-SA")} سؤال` : ""}
+      </button>
+    );
+  }
+
+  function soonCard(c: { id: string; name: string; image: string }) {
+    return (
+      <button type="button" key={c.id} className="category-choice upcoming" disabled title="تُفتح بعد اكتمالها">
+        <img src={c.image} alt="" loading="lazy" width="100" height="100" />
+        <span>{c.name}</span>
+        <b>قريبًا</b>
       </button>
     );
   }

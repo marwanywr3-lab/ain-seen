@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { askedQuestions, noteAsked } from "./asked";
 import { useOneGame } from "./auth-token";
 import { useServiceUrl } from "./client";
+import { loadSpecials } from "./question-pool";
 import { createGuessGame, createMimeGame } from "./engine";
 import { FinishScreen } from "./FinishScreen";
 import { useArchiveGame } from "./GameArchive";
@@ -16,7 +17,7 @@ const games = {
   guess: { title: "تحدي التخمين", key: "bulbul-guess-match-v3", create: createGuessGame },
   mime: { title: "بدون صوت", key: "bulbul-mime-match-v2", create: createMimeGame },
 };
-/** «تحدي التخمين» and «بدون صوت» on one shared screen. They need no question bank, so they start at once. */
+/** «تحدي التخمين» and «بدون صوت» on one shared screen. The words that come with the game do until the server's arrive. */
 export function ExplainOffline({ kind, names }: { kind: keyof typeof games; names: [string, string] }) {
   const page = games[kind];
   const { state: s, start, reset, dispatch, remaining } = useAinSeenEngine(page.key);
@@ -27,6 +28,7 @@ export function ExplainOffline({ kind, names }: { kind: keyof typeof games; name
     if (s?.phase !== "PREPARE") s?.current?.wordIds?.forEach(noteAsked);
   }, [s?.current?.id, s?.phase]);
   const { base } = useServiceUrl();
+  useEffect(() => { if (base) void loadSpecials(base).catch(() => {}); }, [base]);
   const [error, setError] = useState("");
   const busy = useRef(false);
   const pick = async (topic: number | null) => {

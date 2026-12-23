@@ -1,6 +1,6 @@
 import { guessChallenge, mimeChallenge } from "./catalog";
 import { guessTopics } from "./guess-words";
-import { mimeTypes } from "./mime-words";
+import { mimeTopics } from "./special-content";
 import type { Mode } from "./protocol";
 
 const pages = {
@@ -25,7 +25,7 @@ export function TopicPick({ kind, disabled = false, onPick }: { kind: "guess" | 
       <h2>{kind === "mime" ? "اختاروا النوع" : "اختاروا الموضوع"}</h2>
       <button className="primary" disabled={disabled} onClick={() => onPick(null)}>🎲 عشوائي</button>
       <div className="guess-topics">
-        {(kind === "mime" ? mimeTypes : guessTopics).map((topic, i) => (
+        {(kind === "mime" ? mimeTopics() : guessTopics).map((topic, i) => (
           <button key={topic.name} disabled={disabled} onClick={() => onPick(i)}>{topic.name}</button>
         ))}
       </div>
