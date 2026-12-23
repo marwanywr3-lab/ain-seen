@@ -1,6 +1,6 @@
-import { parseQuestions, type Question } from "../src/engine";
-import { categories, POINTS } from "../src/catalog";
-import { reportReasons, type ReportReason } from "../src/report-reasons";
+import { parseQuestions, type Question } from "../src/engine.ts";
+import { categories, POINTS, currentId } from "../src/catalog.ts";
+import { REPORT_DETAILS, reportReasons, type ReportReason } from "../src/report-reasons.ts";
 
 interface QuestionEnv {
   DB: D1Database;
@@ -27,24 +27,57 @@ export async function activeQuestions(db: D1Database) {
     const byPoints = counts.get(c.id)!;
     return { id: c.id, name: c.name, approved: [...byPoints.values()].reduce((a,b)=>a+b,0), byPoints: Object.fromEntries(byPoints) };
   });
-  const exclusiveApproved = coverage.every((c) => c.approved >= 10 && POINTS.every((p) => c.byPoints[p] >= 2));
   return {
-    exclusiveApproved,
     coverage,
-    questions: rows.results.filter((row) => exclusiveApproved ? row.status === "approved" : ["legacy","approved"].includes(row.status)).map((row) => JSON.parse(row.payload) as Question),
+    // A question stays in play until the owner rejects it, reviewed or not, reported or not.
+    questions: rows.results.filter((row) => ["legacy", "approved"].includes(row.status)).flatMap((row) => {
+      const category = categories.find((c) => c.id === currentId(row.category_id));
+      return category ? [{ ...(JSON.parse(row.payload) as Question), categoryId: category.id, category: category.name }] : [];
+    }),
   };
+}
+/** Apps from before the geography categories were joined refuse a bank with names they do not know, so they get the old ones. */
+export function forOlderApps(questions: Question[]): Question[] {
+  return questions.filter((q) => q.categoryId !== "c95").map((q) => {
+    if (q.categoryId === "c18") return { ...q, category: "رؤساء الدول" };
+    if (q.categoryId === "c17" && q.id >= 303961 && q.id <= 304160) return { ...q, categoryId: "c25", category: "عواصم" };
+    if (q.categoryId === "c85" && q.id >= 303111 && q.id <= 303240) return { ...q, categoryId: "c19", category: "سياحة وسفر" };
+    return q;
+  });
 }
 async function readBody(request: Request): Promise<Record<string, unknown>> {
   const value = await request.json();
   if (!value || typeof value !== "object" || Array.isArray(value)) throw Error("بيانات الطلب غير صالحة");
   return value as Record<string, unknown>;
 }
-function validContact(input: Record<string, unknown>) {
-  const name = typeof input.name === "string" ? input.name.trim() : "";
-  const email = typeof input.email === "string" ? input.email.trim().toLowerCase() : "";
-  if (name.length < 2 || name.length > 60) throw Error("اكتب اسمًا من حرفين إلى ٦٠ حرفًا");
-  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw Error("اكتب بريدًا إلكترونيًا صحيحًا");
+const field = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
+function contactOf(input: Record<string, unknown>, nameRequired: boolean) {
+  const name = field(input.name, 61), email = field(input.email, 255).toLowerCase();
+  if ((nameRequired || name) && (name.length < 2 || name.length > 60)) throw Error("اكتب اسمًا من حرفين إلى ٦٠ حرفًا");
+  if (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) throw Error("اكتب بريدًا إلكترونيًا صحيحًا أو اتركه فارغًا");
   return { name, email };
+}
+/** What a player may send: the right answer alone, or all four choices with the right one first. */
+function suggestedQuestion(input: Record<string, unknown>, id: number): Question {
+  const category = categories.find((c) => c.id === input.categoryId);
+  const text = field(input.question, 600);
+  const options = Array.isArray(input.options) ? input.options.map((o) => field(o, 300)).filter(Boolean) : [];
+  if (!category || !text || ![200, 400, 600].includes(Number(input.points))) throw Error("اختر الفئة ومستوى الصعوبة واكتب نص السؤال");
+  if (![1, 4].includes(options.length) || new Set(options).size !== options.length) throw Error("اكتب الإجابة الصحيحة وحدها أو أربعة خيارات مختلفة");
+  const points = Number(input.points) as Question["points"];
+  return { id, categoryId: category.id, category: category.name, points, difficulty: points === 200 ? "سهل" : points === 400 ? "متوسط" : "صعب", question: text, options, answer: options[0]!, hint: field(input.hint, 500) };
+}
+/** The fixed trial question of a category; a random active one is chosen the first time, or when the chosen one leaves the game. */
+async function trialQuestion(db: D1Database, categoryId: string): Promise<Question | null> {
+  const chosen = () => db.prepare("SELECT q.payload FROM category_trials t JOIN questions q ON q.id=t.question_id WHERE t.category_id=? AND q.category_id=t.category_id AND q.status IN ('legacy','approved')").bind(categoryId).first<{ payload: string }>();
+  let row = await chosen();
+  if (!row) {
+    await db.prepare("DELETE FROM category_trials WHERE category_id=?1 AND NOT EXISTS (SELECT 1 FROM questions q WHERE q.id=category_trials.question_id AND q.category_id=?1 AND q.status IN ('legacy','approved'))").bind(categoryId).run();
+    // Two first visitors at once still end with one question.
+    await db.prepare("INSERT OR IGNORE INTO category_trials(category_id,question_id,updated_at) SELECT ?1,id,?2 FROM questions WHERE category_id=?1 AND status IN ('legacy','approved') ORDER BY RANDOM() LIMIT 1").bind(categoryId, Date.now()).run();
+    row = await chosen();
+  }
+  return row ? (JSON.parse(row.payload) as Question) : null;
 }
 async function notifyOwner(env: QuestionEnv, subject: string, message: string): Promise<"sent" | "failed" | "not_configured"> {
   const settings = await env.DB.prepare("SELECT key,value FROM question_settings WHERE key IN ('notification_api_key','notification_from')").all<{key:string;value:string}>();
@@ -122,19 +155,38 @@ function validPassword(value: unknown): value is string { return typeof value ==
 export async function questionRoutes(req: Request, env: QuestionEnv, isAdmin: AdminCheck): Promise<Response | null> {
   const url = new URL(req.url);
   if (url.pathname === "/questions" && req.method === "GET") {
-    return json(await activeQuestions(env.DB));
+    const active = await activeQuestions(env.DB);
+    return json(url.searchParams.get("v") === "2" ? active : { ...active, questions: forOlderApps(active.questions) });
+  }
+  if (url.pathname === "/questions/trial" && req.method === "GET") {
+    const category = url.searchParams.get("category") || "";
+    if (!categories.some((c) => c.id === category)) throw Error("الفئة غير معروفة");
+    const question = await trialQuestion(env.DB, category);
+    return question ? json({ question }) : json({ error: "ما فيه سؤال تجربة لهذه الفئة للحين" }, 404);
+  }
+  if (url.pathname === "/questions/category-suggestions" && req.method === "POST") {
+    const limit = await env.CREATE_LIMITER?.limit({ key: "suggestion:" + (req.headers.get("CF-Connecting-IP") || "local") });
+    if (limit && !limit.success) return json({ error: "وصلت إلى حد الاقتراحات الآن، حاول بعد قليل." }, 429);
+    const input = await readBody(req);
+    const contact = contactOf(input, true), description = field(input.description, 1000), example = field(input.example, 1000);
+    if (description.length < 5) throw Error("اكتب شرح الفئة");
+    await env.DB.prepare("INSERT INTO category_suggestions(name,email,description,example,created_at) VALUES(?,?,?,?,?)").bind(contact.name, contact.email, description, example, Date.now()).run();
+    await notifyOwner(env, "اقتراح فئة جديدة في بلبل", `الاسم: ${contact.name}\nالبريد: ${contact.email || "لم يُكتب"}\nالشرح: ${description}\nمثال: ${example || "لم يُكتب"}`);
+    return json({ ok: true }, 201);
   }
   if (url.pathname === "/questions/suggestions" && req.method === "POST") {
     const limit = await env.CREATE_LIMITER?.limit({ key: "suggestion:" + (req.headers.get("CF-Connecting-IP") || "local") });
     if (limit && !limit.success) return json({ error: "وصلت إلى حد الاقتراحات الآن، حاول بعد قليل." }, 429);
     const input = await readBody(req);
-    const contact = validContact(input);
+    // A player who agrees to be named has to give a name; one who does not may leave it out.
+    const showName = input.showName !== false;
+    const contact = contactOf(input, showName);
     const id = Date.now() * 100 + Math.floor(Math.random() * 100);
-    const question = parsedQuestion(input.question, id);
-    const checked = await precheck(question, env);
-    await env.DB.prepare("INSERT INTO questions(id,category_id,category,points,payload,status,source,ai_check,submitter_name,submitter_email,created_at,updated_at) VALUES(?,?,?,?,?,'pending','player',?,?,?,?,?)")
-      .bind(id, question.categoryId, question.category, question.points, JSON.stringify(question), JSON.stringify(checked), contact.name, contact.email, Date.now(), Date.now()).run();
-    const emailStatus = await notifyOwner(env, "اقتراح سؤال جديد في عين سين", `الاسم: ${contact.name}\nالبريد: ${contact.email}\nالفئة: ${question.category}\nالنقاط: ${question.points}\nالسؤال: ${question.question}\nالخيارات:\n${question.options.map((option,index)=>`${index+1}. ${option}`).join("\n")}\nالإجابة المقترحة: ${question.answer}\nنتيجة فحص AI: ${JSON.stringify(checked)}`);
+    const question = suggestedQuestion(input, id);
+    const checked = question.options.length === 4 ? await precheck(question, env) : { status: "incomplete", notes: "الاقتراح فيه الإجابة الصحيحة فقط، ويحتاج إكمال الخيارات." };
+    await env.DB.prepare("INSERT INTO questions(id,category_id,category,points,payload,status,source,ai_check,submitter_name,submitter_email,show_name,created_at,updated_at) VALUES(?,?,?,?,?,'pending','player',?,?,?,?,?,?)")
+      .bind(id, question.categoryId, question.category, question.points, JSON.stringify(question), JSON.stringify(checked), contact.name || null, contact.email || null, showName ? 1 : 0, Date.now(), Date.now()).run();
+    const emailStatus = await notifyOwner(env, "اقتراح سؤال جديد في بلبل", `الاسم: ${contact.name || "لم يُكتب"}${showName ? "" : " (لا يريد ظهور اسمه)"}\nالبريد: ${contact.email || "لم يُكتب"}\nالفئة: ${question.category}\nالنقاط: ${question.points}\nالسؤال: ${question.question}\nالخيارات:\n${question.options.map((option,index)=>`${index+1}. ${option}`).join("\n")}\nالإجابة المقترحة: ${question.answer}\nنتيجة فحص AI: ${JSON.stringify(checked)}`);
     await env.DB.prepare("UPDATE questions SET notification_status=? WHERE id=?").bind(emailStatus,id).run();
     return json({ ok: true, id, aiCheck: checked, emailNotification: emailStatus }, 201);
   }
@@ -144,11 +196,12 @@ export async function questionRoutes(req: Request, env: QuestionEnv, isAdmin: Ad
     if (limit && !limit.success) return json({ error: "بلاغات كثيرة، حاول بعد قليل." }, 429);
     const input = await readBody(req);
     const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
-    const questionId = Number(input.questionId), category = text(input.category, 80), question = text(input.question, 600), answer = text(input.answer, 300), reason = String(input.reason);
+    const questionId = Number(input.questionId), category = text(input.category, 80), question = text(input.question, 600), answer = text(input.answer, 300), reason = String(input.reason), details = text(input.details, REPORT_DETAILS);
     if (!Number.isSafeInteger(questionId) || !category || !question || !Object.hasOwn(reportReasons, reason)) throw Error("بيانات البلاغ غير صالحة");
-    await env.DB.prepare("INSERT INTO content_reports(question_id,category,question,answer,reason,created_at) VALUES(?,?,?,?,?,?)")
-      .bind(questionId, category, question, answer, reason, Date.now()).run();
-    await notifyOwner(env, "بلاغ عن سؤال في بلبل", `السبب: ${reportReasons[reason as ReportReason]}\nالفئة: ${category}\nرقم السؤال: ${questionId}\nالسؤال: ${question}\nالإجابة: ${answer || "غير معروضة للمبلّغ"}`);
+    if (reason === "other" && !details) throw Error("اكتب تفاصيل البلاغ");
+    await env.DB.prepare("INSERT INTO content_reports(question_id,category,question,answer,reason,details,created_at) VALUES(?,?,?,?,?,?,?)")
+      .bind(questionId, category, question, answer, reason, details, Date.now()).run();
+    await notifyOwner(env, "بلاغ عن سؤال في بلبل", `السبب: ${reportReasons[reason as ReportReason]}\nالتفاصيل: ${details || "لم تُكتب"}\nالفئة: ${category}\nرقم السؤال: ${questionId}\nالسؤال: ${question}\nالإجابة: ${answer || "غير معروضة للمبلّغ"}`);
     return json({ ok: true }, 201);
   }
   if (url.pathname === "/admin/auth/status" && req.method === "GET") {
@@ -227,12 +280,21 @@ export async function questionRoutes(req: Request, env: QuestionEnv, isAdmin: Ad
     return json({ ok: true, configured: Boolean(apiKey || env.AI_PRECHECK_API_KEY), mailConfigured: Boolean(mailApiKey || env.RESEND_API_KEY) });
   }
   if (url.pathname === "/admin/questions/reports" && req.method === "GET") {
-    const rows = await env.DB.prepare("SELECT id,question_id,category,question,answer,reason,created_at FROM content_reports WHERE status='open' ORDER BY created_at DESC LIMIT 200").all();
+    const rows = await env.DB.prepare("SELECT id,question_id,category,question,answer,reason,details,created_at FROM content_reports WHERE status='open' ORDER BY created_at DESC LIMIT 200").all();
     return json({ reports: rows.results });
   }
   const reportMatch = url.pathname.match(/^\/admin\/questions\/reports\/(\d+)\/close$/);
   if (reportMatch && req.method === "PUT") {
     await env.DB.prepare("UPDATE content_reports SET status='closed' WHERE id=?").bind(Number(reportMatch[1])).run();
+    return json({ ok: true });
+  }
+  if (url.pathname === "/admin/questions/category-suggestions" && req.method === "GET") {
+    const rows = await env.DB.prepare("SELECT id,name,email,description,example,created_at FROM category_suggestions WHERE status='open' ORDER BY created_at DESC LIMIT 200").all();
+    return json({ suggestions: rows.results });
+  }
+  const ideaMatch = url.pathname.match(/^\/admin\/questions\/category-suggestions\/(\d+)\/close$/);
+  if (ideaMatch && req.method === "PUT") {
+    await env.DB.prepare("UPDATE category_suggestions SET status='closed' WHERE id=?").bind(Number(ideaMatch[1])).run();
     return json({ ok: true });
   }
   if (url.pathname === "/admin/questions/summary" && req.method === "GET") {
@@ -241,11 +303,11 @@ export async function questionRoutes(req: Request, env: QuestionEnv, isAdmin: Ad
     const suggestions = grouped.results.filter((r) => r.source === "player" && r.status === "pending").reduce((n,r)=>n+r.total,0);
     const approved = grouped.results.filter((r) => r.status === "approved").reduce((n,r)=>n+r.total,0);
     const active = await activeQuestions(env.DB);
-    return json({ counts: { pending, approved, suggestions }, exclusiveApproved: active.exclusiveApproved, approvedTotal: active.coverage.reduce((n,c)=>n+c.approved,0), requiredTotal: categories.length * 10, coverage: active.coverage });
+    return json({ counts: { pending, approved, suggestions }, approvedTotal: active.coverage.reduce((n,c)=>n+c.approved,0), requiredTotal: categories.length * 10, coverage: active.coverage });
   }
   if (url.pathname === "/admin/questions/coverage" && req.method === "GET") {
     const active = await activeQuestions(env.DB);
-    return json({ exclusiveApproved: active.exclusiveApproved, coverage: active.coverage, approvedTotal: active.coverage.reduce((n,c)=>n+c.approved,0), requiredTotal: categories.length * 10 });
+    return json({ coverage: active.coverage, approvedTotal: active.coverage.reduce((n,c)=>n+c.approved,0), requiredTotal: categories.length * 10 });
   }
   if (url.pathname === "/admin/questions" && req.method === "GET") {
     const status = url.searchParams.get("status") || "pending";
@@ -280,6 +342,11 @@ export async function questionRoutes(req: Request, env: QuestionEnv, isAdmin: Ad
   if (statusUpdate && req.method === "PUT") {
     const input = await readBody(req);
     if (!["pending", "approved", "rejected"].includes(String(input.status))) throw Error("حالة السؤال غير صالحة");
+    if (input.status === "approved") {
+      // A suggestion may arrive with its answer only; it cannot be played until its choices are complete.
+      const row = await env.DB.prepare("SELECT payload FROM questions WHERE id=?").bind(Number(statusUpdate[1])).first<{ payload: string }>();
+      if (row && (JSON.parse(row.payload) as Question).options.length !== 4) return json({ error: "السؤال ناقص خيارات. اضغط «تعديل» وكمّل الخيارات الأربعة ثم احفظ." }, 409);
+    }
     await env.DB.prepare("UPDATE questions SET status=?,updated_at=? WHERE id=?").bind(input.status, Date.now(), Number(statusUpdate[1])).run();
     return json({ ok: true });
   }

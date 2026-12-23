@@ -1,4 +1,5 @@
-import { DEFAULT_QUESTION_COUNT, defaultCategories, selection } from "../src/catalog";
+import { DEFAULT_QUESTION_COUNT, hasExplainer, isGuessGame, isMimeGame, selection } from "../src/catalog";
+import { defaultOptions, validOptions, withOptions, type MatchOptions } from "../src/match-options";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { saveRoomToD1, removeRoomFromD1, type RoomEvent } from "./persistence";
 import { DurableObject } from "cloudflare:workers";
@@ -15,19 +16,14 @@ import {
   createGame,
   parseQuestions,
   transition,
+  isExplained,
   type GameState,
-  type JokerCard,
-  defaultHelpers,
-  fitHelpers,
-  helpersFor,
-  DEFAULT_MIME_SECONDS,
-  TABLE_SECONDS,
-  DEFAULT_TURN_SECONDS,
   type Question,
 } from "../src/engine";
 import {
   allowed,
   project,
+  scoresItself,
   validCommand,
   type Role,
   type Mode,
@@ -64,14 +60,8 @@ interface Member {
   role: "red" | "blue" | "viewer";
 }
 interface Saved {
-  turnSeconds?: number;
-  helpers?: Record<"red" | "blue", JokerCard[]>;
-  mimeSeconds?: number;
-  tableSeconds?: number;
+  options?: MatchOptions;
   hostless?: boolean;
-  allowNegative?: boolean;
-  choices?: boolean;
-  questionCount?: number;
   schemaVersion: 3;
   categoryIds: string[];
   hostTeam?: "red" | "blue" | null;
@@ -127,6 +117,28 @@ function roomPool(questions: Question[], asked: readonly number[] = []): Questio
     for (const q of picked) taken.add(q.question);
     return picked;
   });
+}
+/** Rooms opened before the settings became one object, and before the word game had one word, go on under the new rules. */
+function upgraded(room: Saved): Saved {
+  if (room.options) return room;
+  const old = room as unknown as Record<string, unknown>;
+  const known = Object.fromEntries(
+    ["turnSeconds", "mimeSeconds", "tableSeconds", "questionCount", "allowNegative", "choices"].filter((key) => validOptions({ [key]: old[key] })).map((key) => [key, old[key]]),
+  );
+  const game = room.game;
+  if (game) {
+    for (const q of [game.current, ...game.cells.flatMap((c) => [c.question, c.fallback, ...(c.spares ?? [])])])
+      if (q?.guess && typeof q.guess !== "string") {
+        q.answer = (q.guess as { red: string }).red;
+        q.guess = "عشوائي";
+      }
+    if (["STEAL_BUZZ", "STEAL_ANSWER"].includes(game.phase)) {
+      game.phase = "RESOLUTION";
+      game.deadline = null;
+      game.result = "بدون نقاط";
+    }
+  }
+  return { ...room, options: withOptions(defaultOptions, known) };
 }
 async function bank(env: Env): Promise<Bank> {
   const active = await activeQuestions(env.DB);
@@ -214,13 +226,14 @@ export default {
           asked,
         );
         const pooled = new Set(questions.map((q) => q.id));
-        const categoryIds = selection(b.categoryIds ?? defaultCategories);
+        // The categories are chosen inside the room; a replay and the separate games bring theirs along.
+        const categoryIds = Array.isArray(b.categoryIds) && b.categoryIds.length ? selection(b.categoryIds) : [];
         // No play without an activated code: creating a room uses one game of the host's account.
         const account = await accountOf(req);
         if (!account) return json({ error: SIGN_IN }, 403);
         const taken = await takeGame(env.DB, account, typeof b.replayOf === "string" ? b.replayOf.slice(0, 200) : undefined);
         if (taken !== "ok") return json({ error: taken === "none" ? NO_CODE : NO_GAMES }, 403);
-        createGame(questions, b.names as [string, string], 1, categoryIds);
+        if (categoryIds.length) createGame(questions, b.names as [string, string], 1, { categoryIds });
         const code = crypto
           .randomUUID()
           .replaceAll("-", "")
@@ -230,6 +243,7 @@ export default {
         const room: Saved = {
           schemaVersion: 3,
           categoryIds,
+          options: defaultOptions,
           members: [],
           createdAt: Date.now(),
           events: [
@@ -335,7 +349,8 @@ export class GameRoom extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     ctx.blockConcurrencyWhile(async () => {
-      this.saved = (await ctx.storage.get<Saved>("room")) || null;
+      const room = await ctx.storage.get<Saved>("room");
+      this.saved = room ? upgraded(room) : null;
     });
   }
   private role(key: string): Role {
@@ -361,6 +376,9 @@ export class GameRoom extends DurableObject<Env> {
       }
     }
   }
+  private connected(id: string) {
+    return this.ctx.getWebSockets().some((ws) => (ws.deserializeAttachment() as { memberId?: string } | null)?.memberId === id);
+  }
   private presence(): Record<Role, number> {
     const count = { host: 0, red: 0, blue: 0, viewer: 0 };
     for (const ws of this.ctx.getWebSockets()) {
@@ -370,28 +388,27 @@ export class GameRoom extends DurableObject<Env> {
     if (this.saved?.hostTeam) count[this.saved.hostTeam] += count.host;
     return count;
   }
-  private view(role: Role): RoomView {
+  /** The host is one device, so it needs no member id of its own. */
+  private who(role: Role, memberId?: string) {
+    return role === "host" ? "host" : memberId;
+  }
+  private auto() {
     const s = this.saved!;
+    return scoresItself(s.mode, s.hostTeam, s.hostless);
+  }
+  private view(role: Role, memberId?: string): RoomView {
+    const s = this.saved!;
+    const you = this.who(role, memberId);
     return {
-      turnSeconds: s.turnSeconds ?? DEFAULT_TURN_SECONDS,
+      options: s.options ?? defaultOptions,
       hostless: Boolean(s.hostless),
-      allowNegative: Boolean(s.allowNegative),
-      choices: Boolean(s.choices),
-      questionCount: s.questionCount ?? DEFAULT_QUESTION_COUNT,
-      helpers: s.helpers ?? { red: [...defaultHelpers], blue: [...defaultHelpers] },
-      mimeSeconds: s.mimeSeconds ?? DEFAULT_MIME_SECONDS,
-      tableSeconds: s.tableSeconds ?? TABLE_SECONDS,
+      auto: this.auto(),
+      ...(you ? { you } : {}),
       participants: (s.members ?? []).map((m) => ({
         id: m.id,
         name: m.name,
         role: m.role,
-        connected: this.ctx
-          .getWebSockets()
-          .some(
-            (ws) =>
-              (ws.deserializeAttachment() as { memberId?: string } | null)
-                ?.memberId === m.id,
-          ),
+        connected: this.connected(m.id),
       })),
       categoryIds: [...s.categoryIds],
       hostTeam: s.hostTeam ?? null,
@@ -401,7 +418,7 @@ export class GameRoom extends DurableObject<Env> {
       mode: s.mode,
       names: s.names,
       role,
-      game: project(s.game, role, s.hostTeam),
+      game: project(s.game, role, s.hostTeam, you),
       paused: s.paused,
       serverTime: Date.now(),
       presence: this.presence(),
@@ -409,10 +426,10 @@ export class GameRoom extends DurableObject<Env> {
   }
   private broadcast() {
     for (const ws of this.ctx.getWebSockets()) {
-      const a = ws.deserializeAttachment() as { role?: Role } | null;
+      const a = ws.deserializeAttachment() as { role?: Role; memberId?: string } | null;
       if (a?.role)
         try {
-          ws.send(JSON.stringify({ type: "STATE", ...this.view(a.role) }));
+          ws.send(JSON.stringify({ type: "STATE", ...this.view(a.role, a.memberId) }));
         } catch {
           ws.close(1011, "connection closed");
         }
@@ -538,19 +555,19 @@ export class GameRoom extends DurableObject<Env> {
       const key =
         req.headers.get("Authorization")?.replace(/^Bearer /, "") || "";
       const role = this.role(key);
-      if (req.method === "GET") return json(this.view(role));
+      if (req.method === "GET") return json(this.view(role, this.memberId(key)));
       if (req.method !== "POST")
         return json({ error: "طريقة غير مدعومة" }, 405);
       const msg = (await body(req)) as Record<string, unknown>;
-      const result = await this.command(role, msg);
+      const result = await this.command(role, msg, this.memberId(key));
       return result;
     });
   }
-  private async command(role: Role, msg: Record<string, unknown>) {
+  private async command(role: Role, msg: Record<string, unknown>, memberId?: string) {
     const s = this.saved!;
     if (
       !validCommand(msg.action) ||
-      !allowed(role, s.mode, msg.action, s.hostTeam, s.hostless)
+      !allowed(role, s.mode, msg.action, s.hostTeam, s.hostless, { id: this.who(role, memberId), game: s.game })
     )
       return json({ error: "الإجراء غير مسموح" }, 403);
     if (
@@ -560,28 +577,16 @@ export class GameRoom extends DurableObject<Env> {
     )
       return json({ error: "طلب غير صالح" }, 400);
     this.expire();
-    if (s.recent.includes(msg.id)) return json(this.view(role));
+    if (s.recent.includes(msg.id)) return json(this.view(role, memberId));
     if (msg.revision !== s.revision)
       return json(
-        { error: "تحدثت المباراة، حاول مرة أخرى", state: this.view(role) },
+        { error: "تحدثت المباراة، حاول مرة أخرى", state: this.view(role, memberId) },
         409,
       );
     const action = msg.action as RoomCommand;
-    if (action.type === "SET_TURN_SECONDS") {
-      if (s.game) return json({ error: "حدد مدة الدور قبل بدء المباراة" }, 409);
-      s.turnSeconds = action.seconds;
-    } else if (action.type === "SET_ALLOW_NEGATIVE") {
-      if (s.game) return json({ error: "حدد الخيار قبل بدء المباراة" }, 409);
-      s.allowNegative = action.allow;
-    } else if (action.type === "SET_QUESTION_COUNT") {
-      if (s.game) return json({ error: "حدد عدد الأسئلة قبل بدء المباراة" }, 409);
-      s.questionCount = action.count;
-    } else if (action.type === "SET_CHOICES") {
-      if (s.game) return json({ error: "حدد الخيار قبل بدء المباراة" }, 409);
-      s.choices = action.allow;
-      // Without choices their two helpers go, and each team gets default ones in their place.
-      if (s.helpers)
-        s.helpers = { red: fitHelpers(s.helpers.red, s.choices), blue: fitHelpers(s.helpers.blue, s.choices) };
+    if (action.type === "SET_OPTIONS") {
+      if (s.game) return json({ error: "الإعدادات تتغير قبل بدء المباراة فقط" }, 409);
+      s.options = withOptions(s.options ?? defaultOptions, action.options);
     } else if (action.type === "KICK") {
       const members = s.members ?? [];
       const member = members.find((m) => m.id === action.memberId);
@@ -594,29 +599,19 @@ export class GameRoom extends DurableObject<Env> {
           ws.serializeAttachment({ joined: Date.now() });
           ws.close(1000, "removed");
         }
-    } else if (action.type === "SET_MIME_SECONDS") {
-      if (s.game) return json({ error: "حدد المؤقت قبل بدء المباراة" }, 409);
-      s.mimeSeconds = action.seconds;
-    } else if (action.type === "SET_TABLE_SECONDS") {
-      if (s.game) return json({ error: "حدد المؤقت قبل بدء المباراة" }, 409);
-      s.tableSeconds = action.seconds;
-    } else if (action.type === "SET_HELPERS") {
-      if (s.game) return json({ error: "اختيار المساعدات قبل المباراة فقط" }, 409);
-      if (action.cards.some((card) => !helpersFor(s.choices).includes(card)))
-        return json({ error: "هذي الوسيلة تحتاج تفعيل الخيارات" }, 409);
-      s.helpers = {
-        red: [...(s.helpers?.red ?? defaultHelpers)],
-        blue: [...(s.helpers?.blue ?? defaultHelpers)],
-        [action.team]: action.cards,
-      };
     } else if (action.type === "SET_CATEGORIES") {
       if (s.game)
         return json({ error: "اختيار الفئات متاح قبل المباراة فقط" }, 409);
       const categoryIds = selection(action.categoryIds);
-      createGame(s.questions, s.names, 1, categoryIds);
+      try {
+        createGame(s.questions, s.names, 1, { categoryIds, auto: this.auto() });
+      } catch (e) {
+        return json({ error: (e as Error).message }, 409);
+      }
       s.categoryIds = categoryIds;
     } else if (action.type === "SET_HOST_TEAM") {
       if (s.hostless) return json({ error: "هذه الجلسة بدون مقدم" }, 409);
+      if (s.mode === "single" && action.team) return json({ error: "في الشاشة الواحدة المقدم يحكم فقط" }, 409);
       if (s.game)
         return json({ error: "حدد مشاركة المقدم قبل بداية المباراة" }, 409);
       s.hostTeam = action.team;
@@ -631,10 +626,7 @@ export class GameRoom extends DurableObject<Env> {
         return json({ error: "المقدم هو قائد هذا الفريق" }, 409);
       if (
         s.mode !== "phones" ||
-        (s.game &&
-          !(["BOARD", "RESOLUTION"].includes(s.game.phase) ||
-            // The player of a guessing or mime round is picked after its cell is chosen.
-            (s.game.phase === "PREPARE" && (s.game.current?.guess || s.game.current?.mime))))
+        (s.game && !["BOARD", "RESOLUTION"].includes(s.game.phase))
       )
         return json(
           { error: "تعيين القادة متاح قبل البداية وبين الجولات" },
@@ -649,28 +641,28 @@ export class GameRoom extends DurableObject<Env> {
       this.refreshRoles();
     } else if (action.type === "START") {
       if (s.game) return json({ error: "بدأت المباراة بالفعل" }, 409);
+      if (!s.categoryIds.length) return json({ error: "اختاروا الفئات أول" }, 409);
       if (s.mode === "phones") {
         const p = this.presence();
         if (!p.red || !p.blue)
           return json({ error: "انتظر اتصال القائدين" }, 409);
+        // The captain types the guesses, so somebody else has to explain.
+        if (this.auto() && (hasExplainer(s.categoryIds) || isGuessGame(s.categoryIds) || isMimeGame(s.categoryIds)) && p.red + p.blue + p.viewer < 3)
+          return json({ error: "تحدي التخمين وبدون صوت يحتاجون لاعب ثالث على الأقل يدخل بالرمز: واحد يشرح وواحد يكتب" }, 409);
       }
-      // A room keeps six questions per level to stay small; nine or twelve questions a category need the whole bank.
-      const wanted = s.questionCount ?? DEFAULT_QUESTION_COUNT;
-      const pool = wanted > 6 ? (await bank(this.env)).questions : s.questions;
-      s.game = createGame(
-        pool,
-        s.names,
-        crypto.getRandomValues(new Uint32Array(1))[0]!,
-        s.categoryIds,
-        s.turnSeconds ?? DEFAULT_TURN_SECONDS,
-        s.asked ?? [],
-        s.helpers ?? { red: defaultHelpers, blue: defaultHelpers },
-        s.mimeSeconds ?? DEFAULT_MIME_SECONDS,
-        s.allowNegative ?? false,
-        s.choices ?? false,
-        s.questionCount ?? DEFAULT_QUESTION_COUNT,
-        s.tableSeconds ?? TABLE_SECONDS,
-      );
+      const options = s.options ?? defaultOptions;
+      // A room keeps six questions per level to stay small; longer categories and customised lists need the whole bank.
+      const whole = options.questionCount > DEFAULT_QUESTION_COUNT || Object.keys(options.listOptions).some((id) => s.categoryIds.includes(id));
+      try {
+        s.game = createGame(
+          whole ? (await bank(this.env)).questions : s.questions,
+          s.names,
+          crypto.getRandomValues(new Uint32Array(1))[0]!,
+          { ...options, categoryIds: s.categoryIds, asked: s.asked ?? [], auto: this.auto(), phones: s.mode === "phones" },
+        );
+      } catch (e) {
+        return json({ error: (e as Error).message }, 409);
+      }
     } else if (action.type === "PAUSE") {
       if (s.game && s.game.phase !== "BOARD" && s.game.phase !== "RESOLUTION")
         return json({ error: "الإيقاف بين الجولات فقط" }, 409);
@@ -678,6 +670,19 @@ export class GameRoom extends DurableObject<Env> {
     } else {
       if (!s.game || s.paused)
         return json({ error: "المباراة غير جاهزة" }, 409);
+      if (action.type === "NOMINATE" && isExplained(s.game.current)) {
+        const player = (id: string) => {
+          if (id === "host") return s.hostTeam ?? null;
+          const member = s.members?.find((m) => m.id === id);
+          return member && this.connected(id) ? member.role : null;
+        };
+        const roles = [action.explainer, ...(action.writer ? [action.writer] : [])].map(player);
+        // Anyone present may be picked except the other team's captain.
+        if (roles.some((r) => !r || (r !== "viewer" && r !== action.team)))
+          return json({ error: "اختاروا لاعب متصل من فريقكم" }, 409);
+        if (s.game.auto && roles[0] === action.team && !action.writer)
+          return json({ error: "القائد يشرح، فاختاروا لاعب ثاني يكتب الإجابات" }, 409);
+      }
       const next = transition(s.game, action, Date.now());
       if (next === s.game) return json({ error: "الإجراء غير متاح الآن" }, 409);
       s.game = next;
@@ -688,7 +693,7 @@ export class GameRoom extends DurableObject<Env> {
     s.expires = Date.now() + 86400000;
     await this.persist();
     this.broadcast();
-    return json(this.view(role));
+    return json(this.view(role, memberId));
   }
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer) {
     await this.ctx.blockConcurrencyWhile(async () => {

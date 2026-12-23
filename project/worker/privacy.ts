@@ -42,7 +42,8 @@ export async function eraseUser(db: D1Database, userId: string, emails: string[]
     db.prepare("DELETE FROM user_entitlements WHERE user_id=?").bind(userId),
     // The code stays used (so it cannot be sold twice) but no longer points at the account.
     db.prepare("UPDATE access_codes SET redeemed_by='erased' WHERE redeemed_by=?").bind(userId),
-    ...emails.map((email) => db.prepare("UPDATE questions SET submitter_name=NULL,submitter_email=NULL WHERE lower(submitter_email)=?").bind(email.toLowerCase())),
+    ...emails.map((email) => db.prepare("UPDATE questions SET submitter_name=NULL,submitter_email=NULL,show_name=0 WHERE lower(submitter_email)=?").bind(email.toLowerCase())),
+    ...emails.map((email) => db.prepare("DELETE FROM category_suggestions WHERE lower(email)=?").bind(email.toLowerCase())),
   ];
   await db.batch(statements);
 }
@@ -121,10 +122,14 @@ export async function privacyRoutes(req: Request, env: PrivacyEnv, verify: Verif
     const suggestions = emails.length
       ? await env.DB.prepare(`SELECT id,status,created_at,submitter_name,submitter_email,payload FROM questions WHERE lower(submitter_email) IN (${emails.map(() => "?").join(",")})`).bind(...emails).all<{ payload: string }>()
       : { results: [] };
+    const categoryIdeas = emails.length
+      ? await env.DB.prepare(`SELECT name,email,description,example,created_at FROM category_suggestions WHERE lower(email) IN (${emails.map(() => "?").join(",")})`).bind(...emails).all()
+      : { results: [] };
     return json({
       exportedAt: Date.now(),
       policyVersion: POLICY_VERSION,
       userId,
+      categorySuggestions: categoryIdeas.results,
       clerk: clerk && {
         id: clerk.id,
         emails,
