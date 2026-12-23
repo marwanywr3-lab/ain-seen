@@ -7,6 +7,7 @@ import { userLibrary } from "./user-library";
 import { cleanupExpired, privacyRoutes } from "./privacy";
 import { cleanName } from "../src/name-rules";
 import { activeQuestions, questionRoutes, sessionCheck } from "./questions";
+import { imageResponse, loadCatalog, loadSpecials, setOrigin } from "./catalog-store";
 import { bannerRoutes } from "./banners";
 import { accessRoutes, accountOf, takeGame, NO_CODE, NO_GAMES, SIGN_IN } from "./access-codes";
 
@@ -177,6 +178,9 @@ async function isAdmin(req: Request, env: Env) {
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
+    setOrigin(url.origin);
+    // Pictures load from an image tag, on any page, and are kept by the device.
+    if (url.pathname.startsWith("/images/") && req.method === "GET") return imageResponse(env.DB, url.pathname);
     const origin = req.headers.get("Origin");
     const origins = (env.ALLOWED_ORIGINS || "").split(",").map((x) => x.trim());
     if (origin && !origins.includes(origin))
@@ -498,6 +502,7 @@ export class GameRoom extends DurableObject<Env> {
   async fetch(req: Request) {
     return this.ctx.blockConcurrencyWhile(async () => {
       const url = new URL(req.url);
+      setOrigin(url.origin);
       if (url.pathname === "/internal" && req.method === "POST") {
         if (this.saved) return json({ error: "غرفة موجودة" }, 409);
         this.saved = (await req.json()) as Saved;
@@ -565,6 +570,13 @@ export class GameRoom extends DurableObject<Env> {
   }
   private async command(role: Role, msg: Record<string, unknown>, memberId?: string) {
     const s = this.saved!;
+    // The admin's categories and words live in the database; a room looks at most every half minute, and plays on without them.
+    try {
+      await loadCatalog(this.env.DB, 30_000);
+      if (["SET_CATEGORIES", "START", "GUESS_ROUND"].includes(String((msg.action as { type?: unknown } | undefined)?.type))) await loadSpecials(this.env.DB, 30_000);
+    } catch {
+      console.error("catalog not refreshed", s.code);
+    }
     if (
       !validCommand(msg.action) ||
       !allowed(role, s.mode, msg.action, s.hostTeam, s.hostless, { id: this.who(role, memberId), game: s.game })
