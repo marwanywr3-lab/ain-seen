@@ -22,6 +22,8 @@ test("offline completes all 36 rounds with unique questions", async () => {
     assert.equal(project(s, "viewer")!.current?.answer, undefined);
     assert.ok(!seen.has(s.current!.id));
     seen.add(s.current!.id);
+    s = transition(s, { type: "LOCK_ANSWER", team: s.turn }, i * 1000 + 3);
+    s = transition(s, { type: "LOCK_ANSWER", team: s.answerTeam! }, i * 1000 + 4);
     s = transition(s, { type: "REVEAL_ANSWER" }, i * 1000 + 5);
     s = transition(s, { type: "AWARD", winner: s.turn }, i * 1000 + 10);
     assert.equal(s.phase, "RESOLUTION");

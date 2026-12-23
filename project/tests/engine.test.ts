@@ -7,6 +7,7 @@ import {
   other,
   type Question,
   type GameState,
+  type MatchSettings,
   type TeamId,
 } from "../src/engine.ts";
 import { readFileSync } from "node:fs";
@@ -17,39 +18,54 @@ const questions = parseQuestions(
   ),
 );
 const game = () => createGame(questions, ["أحمر", "أزرق"], 42);
-/** Shows the answer and gives the question to a team, or to nobody. */
-const settle = (s: GameState, winner: TeamId | null, at = 100) =>
-  transition(transition(s, { type: "REVEAL_ANSWER" }, at), { type: "AWARD", winner }, at + 1);
-test("custom turn duration controls server deadline and survives freeze and swap", () => {
-  assert.equal(createGame(questions, ["a", "b"], 42).turnSeconds, 60);
-  for (const seconds of [20, 65, 120]) {
-    let s = createGame(questions, ["أحمر", "أزرق"], 42, undefined, seconds);
-    s = transition(s, { type: "SELECT_CELL", team: s.turn, cellId: s.cells[0]!.id }, 1000);
-    s = transition(s, { type: "REVEAL_QUESTION" }, 1000);
-    assert.equal(s.deadline, 1000 + seconds * 1000);
-    s = transition(s, { type: "USE_JOKER", team: s.turn, card: "SWAP" }, 2000);
-    assert.equal(s.deadline, 1000 + seconds * 1000);
-    s = transition(s, { type: "USE_JOKER", team: other(s.turn), card: "FREEZE" }, 3000);
-    assert.equal(s.deadline, 3000 + (seconds * 1000 - 2000) / 2);
-    s = transition(s, { type: "EXPIRE_TIMER", timerId: s.timerId }, s.deadline!);
-    assert.equal(s.phase, "MAIN");
-    assert.equal(s.deadline, null);
-    assert.equal(s.result, "انتهى الوقت");
-  }
-  for (const seconds of [19, 121, 30.5, NaN])
-    assert.throws(() => createGame(questions, ["a", "b"], 42, undefined, seconds));
-});
-function main(allowNegative = false) {
-  let s = createGame(questions, ["أحمر", "أزرق"], 42, undefined, 20, [], undefined, undefined, allowNegative);
+/** Both teams answer, the answer shows, and the host gives the question to a team or to nobody. */
+const settle = (s: GameState, winner: TeamId | null, at = 100) => {
+  if (s.phase === "MAIN" && !s.suddenDeath) s = transition(s, { type: "LOCK_ANSWER", team: s.turn }, at);
+  if (s.phase === "REBOUND") s = transition(s, { type: "LOCK_ANSWER", team: s.answerTeam! }, at);
+  return transition(transition(s, { type: "REVEAL_ANSWER" }, at), { type: "AWARD", winner }, at + 1);
+};
+function main(settings: Partial<MatchSettings> = {}) {
+  let s = createGame(questions, ["أحمر", "أزرق"], 42, { turnSeconds: 20, ...settings });
   s = transition(s, { type: "SELECT_CELL", team: s.turn, cellId: s.cells[0]!.id }, 0);
   return transition(s, { type: "REVEAL_QUESTION" }, 0);
 }
+const expire = (s: GameState) => transition(s, { type: "EXPIRE_TIMER", timerId: s.timerId }, s.deadline!);
+test("the owners' time, then the rebound, then the host shows the answer", () => {
+  assert.equal(createGame(questions, ["a", "b"], 42).turnSeconds, 60);
+  for (const [turnSeconds, reboundSeconds] of [[20, 10], [65, 20], [120, 60]] as const) {
+    let s = main({ turnSeconds, reboundSeconds });
+    const owner = s.turn;
+    assert.equal(s.deadline, turnSeconds * 1000);
+    s = transition(s, { type: "USE_JOKER", team: owner, card: "SWAP" }, 2000);
+    assert.equal(s.deadline, turnSeconds * 1000);
+    s = transition(s, { type: "USE_JOKER", team: other(owner), card: "FREEZE" }, 3000);
+    const end = 3000 + (turnSeconds * 1000 - 3000) / 2;
+    assert.equal(s.deadline, end);
+    assert.strictEqual(transition(s, { type: "LOCK_ANSWER", team: other(owner) }, 3001), s);
+    s = expire(s);
+    assert.equal(s.phase, "REBOUND");
+    assert.equal(s.answerTeam, other(owner));
+    assert.equal(s.deadline, end + reboundSeconds * 1000);
+    assert.ok(s.result.includes("انتهى وقت"));
+    assert.strictEqual(transition(s, { type: "REVEAL_ANSWER" }, end + 1), s);
+    s = expire(s);
+    assert.equal(s.phase, "REVIEW");
+    assert.equal(s.deadline, null);
+    assert.equal(s.teams.red.score + s.teams.blue.score, 0);
+  }
+  for (const turnSeconds of [19, 121, 30.5, NaN]) assert.throws(() => main({ turnSeconds }));
+  for (const reboundSeconds of [5, 12, 65]) assert.throws(() => main({ reboundSeconds }));
+});
 test("points are given only after the answer is shown, to a team or to nobody", () => {
-  const s = main();
+  let s = main();
   assert.strictEqual(transition(s, { type: "AWARD", winner: s.turn }, 1), s);
+  assert.strictEqual(transition(s, { type: "REVEAL_ANSWER" }, 1), s);
+  s = transition(s, { type: "LOCK_ANSWER", team: s.turn }, 90);
+  assert.equal(s.phase, "REBOUND");
+  s = transition(s, { type: "LOCK_ANSWER", team: s.answerTeam! }, 95);
+  assert.equal(s.phase, "REVIEW");
   const shown = transition(s, { type: "REVEAL_ANSWER" }, 100);
   assert.equal(shown.phase, "ANSWER");
-  assert.equal(shown.deadline, null);
   for (const winner of ["red", "blue"] as const) {
     const n = transition(shown, { type: "AWARD", winner }, 101);
     assert.equal(n.phase, "RESOLUTION");
@@ -60,7 +76,7 @@ test("points are given only after the answer is shown, to a team or to nobody", 
   assert.equal(none.result, "بدون نقاط");
   assert.equal(none.teams.red.score + none.teams.blue.score, 0);
 });
-test("score correction is restricted to the resolution, recorded and floored", () => {
+test("the score is corrected from the board or after a question, recorded and floored", () => {
   let s = main();
   assert.strictEqual(transition(s, { type: "CORRECT_SCORE", team: "red", score: 200 }, 1), s);
   s = settle(s, s.turn);
@@ -68,19 +84,64 @@ test("score correction is restricted to the resolution, recorded and floored", (
   assert.equal(s.teams.red.score, 450);
   assert.equal(s.audit.at(-1)?.reason, "تصحيح المقدم");
   assert.equal(transition(s, { type: "CORRECT_SCORE", team: "red", score: -50 }, 103).teams.red.score, 0);
-  const free = settle(main(true), null);
+  assert.equal(transition(game(), { type: "CORRECT_SCORE", team: "blue", score: 300 }, 1).teams.blue.score, 300);
+  const free = settle(main({ allowNegative: true }), null);
   assert.equal(transition(free, { type: "CORRECT_SCORE", team: "red", score: -50 }, 103).teams.red.score, -50);
 });
-test("completed question history records the winner and remains unavailable before game end", () => {
+test("undoing an answered question returns its points, double and helpers, and asks another one", () => {
+  let s = createGame(questions, ["أ", "ب"], 42, { turnSeconds: 20 });
+  const owner = s.turn, cellId = s.cells[0]!.id;
+  s = transition(s, { type: "CORRECT_SCORE", team: other(owner), score: 1000 }, 0);
+  s = transition(s, { type: "SELECT_CELL", team: owner, cellId }, 0);
+  s = transition(s, { type: "TRIGGER_DOUBLE_DOWN", team: owner }, 0);
+  s = transition(s, { type: "USE_JOKER", team: owner, card: "STEAL_POINTS" }, 0);
+  s = transition(s, { type: "REVEAL_QUESTION" }, 0);
+  const asked = s.current!.id;
+  s = settle(s, owner);
+  assert.ok(s.teams[owner].score > 0 && s.teams[other(owner)].score < 1000);
+  s = transition(s, { type: "RESOLVE_ROUND" }, 200);
+  assert.strictEqual(transition(s, { type: "UNDO_CELL", cellId: s.cells[1]!.id }, 201), s);
+  s = transition(s, { type: "CORRECT_SCORE", team: owner, score: s.teams[owner].score + 50 }, 201);
+  s = transition(s, { type: "UNDO_CELL", cellId }, 202);
+  assert.equal(s.teams[owner].score, 50);
+  assert.equal(s.teams[other(owner)].score, 1000);
+  assert.equal(s.teams[owner].doubleUsed, false);
+  assert.ok(s.teams[owner].inventory.includes("STEAL_POINTS"));
+  assert.equal(s.history!.length, 0);
+  const cell = s.cells.find((c) => c.id === cellId)!;
+  assert.equal(cell.status, "available");
+  assert.notEqual(cell.question.id, asked);
+  assert.equal(cell.question.points, 200);
+});
+test("the time can be stopped by hand and goes on from where it was", () => {
+  let s = transition(main(), { type: "PAUSE_TIMER", paused: true }, 5000);
+  assert.equal(s.deadline, null);
+  assert.equal(s.pausedRemain, 15000);
+  assert.strictEqual(transition(s, { type: "PAUSE_TIMER", paused: true }, 6000), s);
+  s = transition(s, { type: "PAUSE_TIMER", paused: false }, 90000);
+  assert.equal(s.deadline, 105000);
+  assert.equal(s.pausedRemain, null);
+});
+test("the double can be switched off, or only its penalty", () => {
+  for (const [settings, lost] of [[{}, 400], [{ doublePenalty: false }, 0]] as const) {
+    let s = createGame(questions, ["أ", "ب"], 42, settings);
+    s = transition(s, { type: "CORRECT_SCORE", team: s.turn, score: 1000 }, 0);
+    s = transition(s, { type: "SELECT_CELL", team: s.turn, cellId: s.cells[0]!.id }, 0);
+    s = transition(s, { type: "TRIGGER_DOUBLE_DOWN", team: s.turn }, 0);
+    s = settle(transition(s, { type: "REVEAL_QUESTION" }, 0), null);
+    assert.equal(s.teams[s.turn].score, 1000 - lost);
+  }
+  let off = createGame(questions, ["أ", "ب"], 42, { allowDouble: false });
+  off = transition(off, { type: "SELECT_CELL", team: off.turn, cellId: off.cells[0]!.id }, 0);
+  assert.strictEqual(transition(off, { type: "TRIGGER_DOUBLE_DOWN", team: off.turn }, 0), off);
+});
+test("completed question history records the question and remains unavailable before game end", () => {
   let s = main();
   const asked = s.current!;
-  const team = s.turn;
-  s = settle(s, team);
-  s = transition(s, { type: "RESOLVE_ROUND" }, 102);
+  s = transition(settle(s, s.turn), { type: "RESOLVE_ROUND" }, 102);
   assert.equal(s.history?.length, 1);
   assert.equal(s.history?.[0]?.question.id, asked.id);
-  assert.equal(s.history?.[0]?.attempts[0]?.team, team);
-  assert.equal(s.history?.[0]?.attempts[0]?.correct, true);
+  assert.equal(s.history?.[0]?.cellId, s.cells[0]!.id);
 });
 test("schema rejects duplicate ids and invalid answers", () => {
   assert.throws(() => parseQuestions([questions[0], questions[0]]));
@@ -93,7 +154,7 @@ test("same seed produces same board and reserves unused sudden question", () => 
 });
 test("the double down penalty stops at zero unless negative scores are allowed", () => {
   for (const allowNegative of [false, true]) {
-    let s = createGame(questions, ["a", "b"], 42, undefined, 20, [], undefined, undefined, allowNegative);
+    let s = createGame(questions, ["a", "b"], 42, { turnSeconds: 20, allowNegative });
     s = transition(s, { type: "SELECT_CELL", team: s.turn, cellId: s.cells[0]!.id }, 0);
     const team = s.turn;
     s = transition(s, { type: "TRIGGER_DOUBLE_DOWN", team }, 0);
@@ -118,7 +179,7 @@ test("skipping returns to the board and the cell asks another question", () => {
     assert.ok(!seen.includes(s.current!.id));
     seen.push(s.current!.id);
   }
-  const shown = transition(s, { type: "REVEAL_ANSWER" }, 30);
+  const shown = transition(s, { type: "LOCK_ANSWER", team: s.turn }, 30);
   assert.strictEqual(transition(shown, { type: "SKIP_QUESTION" }, 31), shown);
 });
 test("freeze halves remaining time and is single use", () => {
@@ -140,13 +201,13 @@ test("a final tie shows the tie-break question and the award decides it", () => 
   assert.equal(done.phase, "FINISHED");
   assert.equal(settle(s, null, 300).winner, null);
 });
-test("a match takes from six to sixteen categories", () => {
-  for (const n of [6, 11, 16]) {
-    const s = createGame(questions, ["a", "b"], 3, categories.slice(0, n).map((c) => c.id));
+test("a match takes from one to sixteen categories", () => {
+  for (const n of [1, 6, 16]) {
+    const s = createGame(questions, ["a", "b"], 3, { categoryIds: categories.slice(0, n).map((c) => c.id) });
     assert.equal(s.cells.length, n * 6);
   }
-  for (const n of [5, 17])
-    assert.throws(() => createGame(questions, ["a", "b"], 3, categories.slice(0, n).map((c) => c.id)));
+  for (const n of [0, 17])
+    assert.throws(() => createGame(questions, ["a", "b"], 3, { categoryIds: categories.slice(0, n).map((c) => c.id) }));
 });
 
 test("question bank supports 100 seeds with 36 unique questions and unused replacements", async () => {
@@ -162,7 +223,7 @@ test("question bank supports 100 seeds with 36 unique questions and unused repla
       { length: 6 },
       (_, i) => categories[(seed + i * 3) % categories.length]!.id,
     );
-    const s = createGame(real, ["أ", "ب"], seed, selected);
+    const s = createGame(real, ["أ", "ب"], seed, { categoryIds: selected });
     assert.equal(new Set(s.cells.map((c) => c.categoryId)).size, 6);
     assert.ok(s.cells.every((c) => selected.includes(c.categoryId)));
     assert.equal(s.cells.length, 36);

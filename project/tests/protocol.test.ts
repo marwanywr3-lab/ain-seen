@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { allowed, project, validCommand } from "../src/protocol.ts";
-import { createGame, parseQuestions, transition } from "../src/engine.ts";
+import { allowed, project, scoresItself, validCommand } from "../src/protocol.ts";
+import { createGame, other, parseQuestions, transition } from "../src/engine.ts";
 import { readFileSync } from "node:fs";
 const q = parseQuestions(
   JSON.parse(
@@ -15,17 +15,6 @@ test("only host may correct a score within bounds", () => {
   for (const role of ["red", "blue", "viewer"] as const) assert.equal(allowed(role, "phones", cmd), false);
   assert.equal(validCommand({ ...cmd, score: 1.5 }), false);
   assert.equal(validCommand({ ...cmd, score: 1000001 }), false);
-});
-test("only host can configure valid turn durations", () => {
-  for (const seconds of [20, 65, 120]) {
-    const command = { type: "SET_TURN_SECONDS", seconds } as const;
-    assert.equal(validCommand(command), true);
-    assert.equal(allowed("host", "phones", command), true);
-    for (const role of ["red", "blue", "viewer"] as const)
-      assert.equal(allowed(role, "phones", command), false);
-  }
-  for (const seconds of [19, 121, 30.5, "60", null])
-    assert.equal(validCommand({ type: "SET_TURN_SECONDS", seconds }), false);
 });
 test("captains cannot act for rivals or control host transitions", () => {
   assert.equal(allowed("red", "phones", { type: "TRIGGER_DOUBLE_DOWN", team: "blue" }), false);
@@ -57,14 +46,16 @@ test("projection never leaks bank, fallback, seed or unrevealed answers", () => 
   assert.equal("answer" in p.current!, false);
   assert.equal("hint" in p.current!, false);
   assert.deepEqual(p.current!.options, []);
-  p = project(transition(s, { type: "REVEAL_ANSWER" }, 1), "red")!;
+  p = project(transition(transition(transition(s, { type: "LOCK_ANSWER", team: s.turn }, 1), { type: "LOCK_ANSWER", team: other(s.turn) }, 1), { type: "REVEAL_ANSWER" }, 1), "red")!;
   assert.equal(p.current!.answer, s.current!.answer);
   assert.equal("hint" in p.current!, false);
 });
 test("without a host either captain runs the match, but only the owner removes people", () => {
-  for (const type of ["REVEAL_ANSWER", "SKIP_QUESTION", "RESOLVE_ROUND"] as const)
+  for (const type of ["SKIP_QUESTION", "RESOLVE_ROUND"] as const)
     assert.equal(allowed("blue", "phones", { type }, "red", true), true);
-  assert.equal(allowed("blue", "phones", { type: "AWARD", winner: null }, "red", true), true);
+  assert.equal(scoresItself("phones", "red", true), true);
+  assert.equal(scoresItself("phones", null), false);
+  assert.equal(scoresItself("single", "red"), false);
   const kick = { type: "KICK", memberId: "x" } as const;
   assert.equal(validCommand(kick), true);
   assert.equal(allowed("host", "phones", kick, "red", true), true);
@@ -76,6 +67,7 @@ test("round history is only revealed after the game ends", () => {
   let s=createGame(q,["a","b"],1);
   s=transition(s,{type:"SELECT_CELL",team:s.turn,cellId:s.cells[0]!.id},0);
   s=transition(s,{type:"REVEAL_QUESTION"},0);
+  s=transition(transition(s, { type: "LOCK_ANSWER", team: s.turn }, 1), { type: "LOCK_ANSWER", team: other(s.turn) }, 1);
   s=transition(s,{type:"REVEAL_ANSWER"},5);
   s=transition(s,{type:"AWARD",winner:s.turn},10);
   s=transition(s,{type:"RESOLVE_ROUND"},11);
@@ -85,6 +77,9 @@ test("round history is only revealed after the game ends", () => {
 });
 test("wire validation rejects timer injection and invalid team/winner/card", () => {
   assert.equal(validCommand({ type: "EXPIRE_TIMER", timerId: 1 }), false);
+  // Stopping the time and undoing a question belong to one shared screen only.
+  assert.equal(validCommand({ type: "PAUSE_TIMER", paused: true }), false);
+  assert.equal(validCommand({ type: "UNDO_CELL", cellId: "x" }), false);
   assert.equal(validCommand({ type: "SUBMIT_ANSWER", team: "red", index: 4 }), false);
   assert.equal(validCommand({ type: "AWARD", winner: "host" }), false);
   assert.equal(validCommand({ type: "USE_JOKER", team: "red", card: "FAKE" }), false);

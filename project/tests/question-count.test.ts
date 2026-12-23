@@ -5,6 +5,7 @@ import { createGame, parseQuestions } from "../src/engine.ts";
 import {
   categories, challengeList, lists, mimeCategories, mimeGeneral, openCategories, perTier, QUESTION_COUNTS, selection, validQuestionCount,
 } from "../src/catalog.ts";
+import { defaultOptions, withOptions } from "../src/match-options.ts";
 import { layout } from "../src/category-layout.ts";
 import { allowed, validCommand } from "../src/protocol.ts";
 
@@ -17,7 +18,7 @@ const six = ["mime-general", "guess", "plot", "table", categories[0]!.id, catego
 test("3, 6, 9 and 12 questions give every category the same number at 200, 400 and 600", () => {
   assert.deepEqual([...QUESTION_COUNTS], [3, 6, 9, 12]);
   for (const count of QUESTION_COUNTS) {
-    const game = createGame(bank, ["أ", "ب"], 11, six, 20, [], undefined, undefined, false, false, count);
+    const game = createGame(bank, ["أ", "ب"], 11, { categoryIds: six, questionCount: count });
     assert.equal(game.questionCount, count);
     assert.equal(game.cells.length, six.length * count);
     assert.equal(new Set(game.cells.map((c) => c.id)).size, game.cells.length);
@@ -32,11 +33,11 @@ test("3, 6, 9 and 12 questions give every category the same number at 200, 400 a
 });
 
 test("six questions stay the default and an unsupported count is refused", () => {
-  const game = createGame(bank, ["أ", "ب"], 3, six);
+  const game = createGame(bank, ["أ", "ب"], 3, { categoryIds: six });
   assert.equal(game.cells.length, 36);
   for (const bad of [0, 1, 2, 4, 5, 7, 15, 18, 3.5]) {
     assert.ok(!validQuestionCount(bad));
-    assert.throws(() => createGame(bank, ["أ", "ب"], 3, six, 20, [], undefined, undefined, false, false, bad));
+    assert.throws(() => createGame(bank, ["أ", "ب"], 3, { categoryIds: six, questionCount: bad }));
   }
 });
 
@@ -44,7 +45,7 @@ test("twelve questions can be asked from every category of the bank", () => {
   for (let offset = 0; offset < categories.length; offset += 6) {
     const ids = Array.from({ length: 6 }, (_, i) => categories[(offset + i) % categories.length]!.id);
     for (const count of [3, 12]) {
-      const game = createGame(bank, ["أ", "ب"], offset + count, ids, 20, [], undefined, undefined, false, false, count);
+      const game = createGame(bank, ["أ", "ب"], offset + count, { categoryIds: ids, questionCount: count });
       for (const id of ids)
         for (const points of [200, 400, 600])
           assert.equal(game.cells.filter((c) => c.categoryId === id && c.points === points).length, count / 3);
@@ -52,12 +53,19 @@ test("twelve questions can be asked from every category of the bank", () => {
   }
 });
 
-test("the question count is set by the host before the match and checked by the server rules", () => {
-  assert.ok(validCommand({ type: "SET_QUESTION_COUNT", count: 9 }));
-  for (const count of [2, 4, 10, "6", null]) assert.ok(!validCommand({ type: "SET_QUESTION_COUNT", count }));
-  assert.ok(allowed("host", "phones", { type: "SET_QUESTION_COUNT", count: 12 }));
-  assert.ok(!allowed("red", "phones", { type: "SET_QUESTION_COUNT", count: 12 }));
-  assert.ok(!allowed("viewer", "single", { type: "SET_QUESTION_COUNT", count: 12 }));
+test("the settings are changed by the host before the match and checked by the server rules", () => {
+  const set = (options: object) => ({ type: "SET_OPTIONS", options }) as Parameters<typeof allowed>[2];
+  for (const good of [{ questionCount: 9 }, { turnSeconds: 65, choices: true }, { tableSeconds: 17 }, { reboundSeconds: 10 }, { friendSeconds: 120 }, { helpers: ["REST", "SWAP", "COFFIN", "FRIEND"] }])
+    assert.ok(validCommand(set(good)), JSON.stringify(good));
+  for (const bad of [{}, { questionCount: 4 }, { questionCount: "6" }, { turnSeconds: 19 }, { tableSeconds: 121 }, { reboundSeconds: 12 }, { helpers: ["REST"] }, { other: 1 }, { choices: 1 }])
+    assert.ok(!validCommand(set(bad)), JSON.stringify(bad));
+  assert.ok(allowed("host", "phones", set({ questionCount: 12 })));
+  assert.ok(!allowed("red", "phones", set({ questionCount: 12 })));
+  assert.ok(!allowed("viewer", "single", set({ questionCount: 12 })));
+  const base = withOptions(defaultOptions, { choices: true, helpers: ["FIFTY_FIFTY", "REST", "COFFIN"] });
+  assert.ok(!withOptions(base, { choices: false }).helpers.includes("FIFTY_FIFTY"));
+  const lists = withOptions(base, { listOptions: { "list-gulf": { members: ["c73"], count: 6 } } });
+  assert.equal(withOptions(lists, { questionCount: 9 }).listOptions["list-gulf"]!.count, 9);
 });
 
 test("one challenge list holds guessing, the general «بدون صوت» with its categories, and the open ones", () => {
@@ -81,7 +89,7 @@ test("cars and film stories sit with their own groups and not with the challenge
 });
 
 test("the general «بدون صوت» draws everyday words of its own", () => {
-  const game = createGame(bank, ["أ", "ب"], 5, [mimeGeneral.id, ...categories.slice(0, 5).map((c) => c.id)], 20, [], undefined, undefined, false, false, 12);
+  const game = createGame(bank, ["أ", "ب"], 5, { categoryIds: [mimeGeneral.id, ...categories.slice(0, 5).map((c) => c.id)], questionCount: 12 });
   const cells = game.cells.filter((c) => c.categoryId === mimeGeneral.id);
   assert.equal(cells.length, 12);
   assert.ok(cells.every((c) => c.question.mime === "عام"));

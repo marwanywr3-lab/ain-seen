@@ -10,7 +10,8 @@ function makeDb() {
   db.exec(`PRAGMA foreign_keys=ON;
   CREATE TABLE user_library(user_id TEXT,kind TEXT,item_id TEXT,payload TEXT,updated_at INTEGER,PRIMARY KEY(user_id,kind,item_id));
   CREATE TABLE account_consents(user_id TEXT NOT NULL,policy_version TEXT NOT NULL,accepted_at INTEGER NOT NULL,PRIMARY KEY(user_id,policy_version));
-  CREATE TABLE questions(id INTEGER PRIMARY KEY,status TEXT,created_at INTEGER,payload TEXT,submitter_name TEXT,submitter_email TEXT);
+  CREATE TABLE questions(id INTEGER PRIMARY KEY,status TEXT,created_at INTEGER,payload TEXT,submitter_name TEXT,submitter_email TEXT,show_name INTEGER DEFAULT 0);
+  CREATE TABLE category_suggestions(name TEXT,email TEXT,description TEXT,example TEXT,created_at INTEGER);
   CREATE TABLE game_rooms(code TEXT PRIMARY KEY,expires_at INTEGER NOT NULL);
   CREATE TABLE room_members(room_code TEXT NOT NULL REFERENCES game_rooms(code) ON DELETE CASCADE,name TEXT);
   CREATE TABLE question_admin_sessions(token_hash TEXT PRIMARY KEY,created_at INTEGER,expires_at INTEGER);
@@ -75,8 +76,8 @@ test("consent is recorded per user and policy version, and only for the current 
 test("export returns only the caller's data; delete removes it and scrubs suggestions", async () => {
   const { db, d1 } = makeDb(), env = { DB: d1 };
   for (const u of ["user_a", "user_b"]) db.prepare("INSERT INTO user_library VALUES(?,?,?,?,?)").run(u, "game", "g1", JSON.stringify({ owner: u }), 5);
-  db.prepare("INSERT INTO questions VALUES(1,'pending',1,'{}','Ali','ali@example.com')").run();
-  db.prepare("INSERT INTO questions VALUES(2,'pending',1,'{}','Sara','sara@example.com')").run();
+  db.prepare("INSERT INTO questions(id,status,created_at,payload,submitter_name,submitter_email) VALUES(1,'pending',1,'{}','Ali','ali@example.com')").run();
+  db.prepare("INSERT INTO questions(id,status,created_at,payload,submitter_name,submitter_email) VALUES(2,'pending',1,'{}','Sara','sara@example.com')").run();
   const exported = await (await privacyRoutes(req("/account/export", "a"), env, verify))!.json();
   assert.deepEqual(exported.library.map((x: { payload: { owner: string } }) => x.payload.owner), ["user_a"]);
   assert.equal((await privacyRoutes(req("/account/delete", "a", "POST", {}), env, verify))!.status, 400);

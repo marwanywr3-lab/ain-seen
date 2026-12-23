@@ -1,18 +1,20 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { parseQuestions, createGame } from "../src/engine.ts";
-import { categories, lists, selection, challenges, isChallengeList, hasMime, hasTable } from "../src/catalog.ts";
+import { parseQuestions, createGame, questionTitle } from "../src/engine.ts";
+import { categories, choiceFor, currentId, currentIds, lists, selection, challenges, isChallengeList, hasMime, hasTable, cleanListOptions, totalQuestions } from "../src/catalog.ts";
 const read = (path: string) =>
   JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 const data = read("../src/data.json");
 const bank = parseQuestions(read("../src/questions.json"));
 const source = read("../content/source-questions-v3.json");
 const questions = parseQuestions(
-  data.categories.flatMap((c: { questions: unknown[] }) => c.questions),
+  // The first import still names categories that have since been joined or renamed.
+  data.categories.flatMap((c: { questions: { categoryId: string }[] }) => c.questions)
+    .map((q: { categoryId: string }) => ({ ...q, categoryId: currentId(q.categoryId), category: choiceFor(q.categoryId)!.name })),
 );
-test("source texts, answers and points preserved; 91 categories", () => {
-  assert.equal(categories.length, 91);
+test("source texts, answers and points preserved; 90 categories", () => {
+  assert.equal(categories.length, 90);
   assert.equal(questions.length, source.length);
   for (const q of questions) {
     assert.equal(q.question, source[q.sourceIndex!].question);
@@ -30,11 +32,11 @@ test("source texts, answers and points preserved; 91 categories", () => {
       );
   }
 });
-test("selection rejects duplicates, five/seventeen categories and unknown category IDs", () => {
+test("selection rejects duplicates, no or seventeen categories and unknown category IDs", () => {
   const ids = categories.slice(0, 6).map((c) => c.id);
   assert.deepEqual(selection(ids), ids);
   for (const input of [
-    ids.slice(1),
+    [],
     categories.slice(0, 17).map((c) => c.id),
     ["c01", ...ids.slice(0, 5)],
     ["invalid", ...ids.slice(1)],
@@ -59,7 +61,7 @@ test("lists group existing categories and take one of the six places", () => {
 test("a list match shows only the list name and draws from its member categories", () => {
   const list = lists[0]!;
   const ids = [list.id, ...categories.slice(0, 5).map((c) => c.id)];
-  const game = createGame(bank, ["أ", "ب"], 7, ids);
+  const game = createGame(bank, ["أ", "ب"], 7, { categoryIds: ids });
   const cells = game.cells.filter((c) => c.categoryId === list.id);
   assert.equal(cells.length, 6);
   for (const cell of cells)
@@ -78,7 +80,7 @@ test("all categories form a 36-cell match with two of every tier per category", 
       { length: 6 },
       (_, i) => categories[(i + offset) % categories.length]!.id,
     );
-    const game = createGame(bank, ["أ", "ب"], offset, ids);
+    const game = createGame(bank, ["أ", "ب"], offset, { categoryIds: ids });
     assert.equal(game.cells.length, 36);
     for (const id of ids)
       assert.deepEqual(
@@ -157,10 +159,10 @@ test("catalog migration archives the prior bank and rollback restores it without
 test("«لستة التحديات» fills its cells with different challenges under the list name", () => {
   const ids = ["list-challenges", ...categories.slice(0, 5).map((c) => c.id)];
   for (const count of [3, 6, 12]) {
-    const game = createGame(bank, ["أ", "ب"], 11, ids, 20, [], undefined, undefined, false, false, count, 180);
+    const game = createGame(bank, ["أ", "ب"], 11, { categoryIds: ids, questionCount: count, tableSeconds: 110 });
     const cells = game.cells.filter((c) => c.categoryId === "list-challenges");
     assert.equal(cells.length, count);
-    assert.equal(game.tableSeconds, 180);
+    assert.equal(game.tableSeconds, 110);
     assert.equal(new Set(game.cells.map((c) => c.id)).size, game.cells.length);
     assert.ok(cells.every((c) => c.category === "لستة التحديات" && (c.question.guess || c.question.mime || c.question.open)));
     const kinds = new Set(cells.map((c) => (c.question.guess ? "guess" : c.question.mime ? "mime" : c.question.open!.kind + (c.question.open!.letter ?? "").replace(/[^A-Z]/g, "").slice(0, 0))));
@@ -170,8 +172,51 @@ test("«لستة التحديات» fills its cells with different challenges un
 });
 
 test("«لستة الجغرافيا» draws from the geography categories", () => {
-  const game = createGame(bank, ["أ", "ب"], 3, ["list-geography", ...categories.slice(1, 6).map((c) => c.id)]);
+  const game = createGame(bank, ["أ", "ب"], 3, { categoryIds: ["list-geography", ...categories.slice(1, 6).map((c) => c.id)] });
   const list = lists.find((l) => l.id === "list-geography")!;
   for (const cell of game.cells.filter((c) => c.categoryId === list.id))
     assert.ok(list.members.includes(bank.find((q) => q.id === cell.question.id)!.categoryId));
+});
+
+test("a list can leave categories out and ask more questions than the rest", () => {
+  const list = lists.find((l) => l.id === "list-football")!;
+  const only = list.members.slice(0, 2);
+  const ids = [list.id, categories[0]!.id];
+  const listOptions = { [list.id]: { members: only, count: 9 } };
+  const game = createGame(bank, ["أ", "ب"], 3, { categoryIds: ids, questionCount: 3, listOptions });
+  assert.equal(game.cells.length, 12);
+  assert.equal(totalQuestions(ids, 3, listOptions), 12);
+  for (const cell of game.cells.filter((c) => c.categoryId === list.id))
+    assert.ok(only.includes(bank.find((q) => q.id === cell.question.id)!.categoryId));
+  // Never fewer than the other categories, never an empty or unknown selection.
+  const clean = cleanListOptions({ [list.id]: { members: ["x"], count: 3 }, "list-gulf": { members: [], count: 9 } }, ids, 6);
+  assert.deepEqual(clean, { [list.id]: { members: list.members, count: 6 } });
+});
+
+test("categories that joined another one still open it, once", () => {
+  assert.equal(choiceFor("c25")!.name, "دول وعواصم");
+  assert.deepEqual(currentIds(["c25", "c17", "c19"]), ["c17", "c85"]);
+  assert.deepEqual(selection(["c01", "c25", "c17"]), ["c01", "c17"]);
+});
+
+test("every career has its table and hint, and every chess question its board and four moves", () => {
+  const careers = bank.filter((q) => q.categoryId === "c67");
+  assert.equal(careers.length, 176);
+  for (const q of careers) {
+    assert.ok(q.career!.rows.length > 0 && q.career!.hint, q.answer);
+    assert.equal(questionTitle(q), "من صاحب هذه المسيرة؟");
+    const years = q.career!.rows.map((r) => { const y = Number(r.season.slice(0, 2)); return y < 40 ? y + 100 : y; });
+    assert.deepEqual(years, [...years].sort((a, b) => b - a), q.answer);
+  }
+  const chess = bank.filter((q) => q.categoryId === "c95");
+  assert.equal(chess.length, 90);
+  for (const q of chess) {
+    assert.match(questionTitle(q), q.points === 600 ? /^ما هي النقلة البريلينت؟$/ : /^ما هي النقلة الصحيحة؟$/);
+    const rows = q.chess!.fen.split(" ")[0]!.split("/").map((r) => r.replace(/\d/g, (n) => " ".repeat(Number(n))));
+    const mine = q.chess!.fen.split(" ")[1] === "w" ? /[A-Z]/ : /[a-z]/;
+    for (const option of q.options) {
+      const [, file, rank] = option.match(/من ([a-h])([1-8]) إلى/)!;
+      assert.match(rows[8 - Number(rank)]!["abcdefgh".indexOf(file!)]!, mine);
+    }
+  }
 });
