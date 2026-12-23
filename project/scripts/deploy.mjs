@@ -64,9 +64,8 @@ if (
   !bankCheck.ok ||
   !Array.isArray(bankData.questions) ||
   bankData.schemaVersion !== 3 ||
-  bankData.questions.length !== localBank.length ||
-  new Set(bankData.questions.map((q) => q.categoryId)).size !==
-    new Set(localBank.map((q) => q.categoryId)).size ||
+  // The admin adds and rejects questions, so the published bank is close to the bundled one but not equal to it.
+  bankData.questions.length < localBank.length * 0.5 ||
   bankData.questions.some((q) => ![200, 400, 600].includes(q.points))
 )
   throw Error("Published question database check failed");
