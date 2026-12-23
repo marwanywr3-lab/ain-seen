@@ -3,6 +3,8 @@ import { GuessEyes, GuessJudge, GuessStart, GuessTopicPick } from "./GuessRound"
 import { FinishScreen } from "./FinishScreen";
 import { ScoreCorrection } from "./ScoreCorrection";
 import { AccountControls } from "./AccountControls";
+import { useAccountLibrary } from "./account";
+import { Welcome } from "./Welcome";
 import { MyData } from "./AccountPrivacy";
 import { MyGames, useArchiveGame } from "./GameArchive";
 import { OfflineApp } from "./OfflineApp";
@@ -263,6 +265,14 @@ export default function RemoteApp() {
   }, [reducedMotion]);
   const { base, ready: serviceReady } = useServiceUrl();
   const [route, setRoute] = useState(location.hash);
+  // Signed-out visitors see the welcome page. If sign-in itself never loads, the game still opens.
+  const account = useAccountLibrary();
+  const [authTimedOut, setAuthTimedOut] = useState(false);
+  useEffect(() => {
+    if (!account.enabled || account.authLoaded) return;
+    const timer = window.setTimeout(() => setAuthTimedOut(true), 8000);
+    return () => clearTimeout(timer);
+  }, [account.enabled, account.authLoaded]);
   const [intro, setIntro] = useState(false);
   const [names, setNames] = useState<[string, string]>([
     "الفريق الأحمر",
@@ -340,6 +350,12 @@ export default function RemoteApp() {
       setCreating(false);
     }
   };
+  // Guests invited to a room, the display screen and the admin page need no account.
+  const openToGuests = Boolean(code || invitedCode) || route === "#admin";
+  if (!openToGuests && account.enabled) {
+    if (!account.authLoaded && !authTimedOut) return <p className="welcome-loading" role="status">لحظة…</p>;
+    if (account.authLoaded && !account.userId) return <Welcome base={base} />;
+  }
   return (
     <ReducedMotion.Provider value={reducedMotion}>
       <header>
