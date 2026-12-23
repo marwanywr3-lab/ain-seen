@@ -10,7 +10,7 @@ import {
   isMimeGame,
   mimeChallenge,
   type MimeChallenge,
-  questionInChoice,
+  poolIds,
   selection,
   type Choice,
   isOpenCategory,
@@ -27,12 +27,8 @@ import {
   perTier,
   validQuestionCount,
 } from "./catalog.ts";
-import { arabicLetters, dotSentences, englishLetters, tableLetters, undot } from "./extra-content.ts";
-import { zoomItems } from "./zoom-items.ts";
-import { carItems } from "./car-items.ts";
 import { guessTopics } from "./guess-words.ts";
-import { mimeTypes } from "./mime-words.ts";
-import { plotStories } from "./plot-stories.ts";
+import { mimeTopics, specialItems } from "./special-content.ts";
 import { answerMatches } from "./answer-match.ts";
 export type TeamId = "red" | "blue";
 export type JokerCard =
@@ -143,6 +139,14 @@ export interface Question {
   options: string[];
   answer: string;
   hint: string;
+  /** Why the answer is right, shown with it. */
+  explanation?: string;
+  /** A picture that comes with the question. */
+  image?: string;
+  /** A player's suggestion: the name when it may be shown, otherwise empty. */
+  suggester?: string;
+  /** In a general category: the secondary category the question comes from. */
+  section?: string;
   sourcePoints?: number;
   sourceIndex?: number;
   hintSource?: string;
@@ -357,12 +361,34 @@ export function freshest(pool: Question[], ages: ReadonlyMap<string, number>): Q
 /** What the screen shows above a career table or a chess board; the stored text tells the questions apart. */
 export const questionTitle = (q: Pick<Question, "question" | "career" | "chess">): string =>
   q.career ? "من صاحب هذه المسيرة؟" : q.chess ? q.question.replace(/ \(الموقف \d+\)$/, "") : q.question;
-const guessId = (topic: number, level: number, i: number) => 900000 + topic * 1000 + level * 100 + i;
-const levelNames = ["سهل", "متوسط", "صعب"];
-function guessQuestion(id: number, choice: { id: string; name: string }, level: number, topic: string, word: string, wordId: number): Question {
+type Next = (size: number) => number;
+/** One of the items that were never shown to this device, or else of those shown longest ago. */
+function drawItem(items: readonly Question[], asked: readonly number[], next: Next): Question {
+  const seenAt = new Map(asked.map((id, at) => [id, at]));
+  const oldest = Math.min(...items.map((q) => seenAt.get(q.id) ?? -1));
+  const pool = items.filter((q) => (seenAt.get(q.id) ?? -1) === oldest);
+  return pool[next(pool.length)]!;
+}
+const wordTitle = (choice: { name: string }, q: Question): string =>
+  q.guess ? `${choice.name} · الموضوع: ${q.guess}` : q.mime ? `${choice.name} · النوع: ${q.mime}` : q.question;
+/** An item of a category without choices, under the name of the choice that asks it. */
+const itemAs = (q: Question, choice: { id: string; name: string }): Question => ({
+  ...q, category: choice.name, categoryId: choice.id, question: wordTitle(choice, q), wordIds: [q.id],
+});
+const noItems = (name: string, points: number) => Error(`نحتاج سؤالًا على الأقل: ${name} / ${points}`);
+/** A round of a separate game: one word of the chosen topic or of any. */
+function wordRound(s: GameState, choice: { id: string; name: string }, items: readonly Question[], pickOne: (next: Next) => readonly Question[]): Cell {
+  const next = (size: number) => {
+    s.seed = random(s.seed);
+    return (s.seed >>> 8) % size;
+  };
+  const words = pickOne(next);
+  const asked = s.guessAsked ?? [];
+  const question = itemAs(drawItem(words.length ? words : items, asked, next), choice);
+  s.guessAsked = [...asked.filter((id) => id !== question.id), question.id].slice(-ASKED_LIMIT);
   return {
-    id, category: choice.name, categoryId: choice.id, points: POINTS[level]!, difficulty: levelNames[level]!,
-    question: `${choice.name} · الموضوع: ${topic}`, options: [], answer: word, hint: "", guess: topic, wordIds: [wordId],
+    id: `${choice.id}:${s.cells.length}`, category: choice.name, categoryId: choice.id, points: question.points,
+    status: "available", question, fallback: question,
   };
 }
 /**
@@ -370,23 +396,11 @@ function guessQuestion(id: number, choice: { id: string; name: string }, level: 
  * Words never shown to this device come first; when none are left, the oldest ones return.
  */
 function guessRound(s: GameState, chosen: number | null): Cell {
-  const next = (size: number) => {
-    s.seed = random(s.seed);
-    return (s.seed >>> 8) % size;
-  };
-  const asked = s.guessAsked ?? [];
-  const seenAt = new Map(asked.map((id, at) => [id, at]));
-  const t = chosen ?? next(guessTopics.length);
-  const words = guessTopics[t]!.levels.flatMap((list, level) => list.map((word, i) => ({ id: guessId(t, level, i), word, level })));
-  const oldest = Math.min(...words.map((w) => seenAt.get(w.id) ?? -1));
-  const pool = words.filter((w) => (seenAt.get(w.id) ?? -1) === oldest);
-  const word = pool[next(pool.length)]!;
-  s.guessAsked = [...asked.filter((id) => id !== word.id), word.id].slice(-ASKED_LIMIT);
-  const question = guessQuestion(800000 + s.cells.length, guessChallenge, word.level, guessTopics[t]!.name, word.word, word.id);
-  return {
-    id: `${guessChallenge.id}:${s.cells.length}`, category: question.category, categoryId: question.categoryId,
-    points: question.points, status: "available", question, fallback: question,
-  };
+  const items = specialItems([guessChallenge.id]);
+  return wordRound(s, guessChallenge, items, (next) => {
+    const topic = guessTopics[chosen ?? next(guessTopics.length)]!.name;
+    return items.filter((q) => q.guess === topic);
+  });
 }
 const newTeam = (id: TeamId, name: string): Team => ({
   id,
@@ -447,24 +461,21 @@ export function createMimeGame(
  * The cells of «تحدي التخمين» inside a match: one word each, with replacements for a round that is played again.
  * Words never shown to this device come first; when none are left, the oldest ones return.
  */
-function guessCells(choice: Choice, asked: readonly number[], next: (size: number) => number, per = 2): Cell[] {
-  const seenAt = new Map(asked.map((id, at) => [id, at]));
+function guessCells(choice: Choice, asked: readonly number[], next: Next, per = 2): Cell[] {
+  const items = specialItems([guessChallenge.id]);
+  const seen = new Set(asked);
   const used = new Set<number>();
   const cells: Cell[] = [];
-  let made = 0;
-  for (const [level, points] of POINTS.entries()) {
+  for (const points of POINTS) {
+    const level = items.filter((q) => q.points === points);
+    if (!level.length) throw noItems(choice.name, points);
     const take = (): Question => {
-      const topics = guessTopics.map((topic, t) => ({
-        name: topic.name,
-        words: topic.levels[level]!.map((word, i) => ({ id: guessId(t, level, i), word })).filter((w) => !used.has(w.id)),
-      }));
-      const open = topics.filter((t) => t.words.some((w) => !seenAt.has(w.id)));
-      const topic = (open.length ? open : topics)[next((open.length ? open : topics).length)]!;
-      const oldest = Math.min(...topic.words.map((w) => seenAt.get(w.id) ?? -1));
-      const pool = topic.words.filter((w) => (seenAt.get(w.id) ?? -1) === oldest);
-      const word = pool[next(pool.length)]!;
+      const fresh = level.filter((q) => !used.has(q.id));
+      const topics = [...new Set((fresh.length ? fresh : level).map((q) => q.guess))].map((topic) => (fresh.length ? fresh : level).filter((q) => q.guess === topic));
+      const open = topics.filter((words) => words.some((q) => !seen.has(q.id)));
+      const word = drawItem((open.length ? open : topics)[next((open.length ? open : topics).length)]!, asked, next);
       used.add(word.id);
-      return guessQuestion(800000 + made++, choice, level, topic.name, word.word, word.id);
+      return itemAs(word, choice);
     };
     for (let slot = 0; slot < per; slot++)
       cells.push({
@@ -474,162 +485,47 @@ function guessCells(choice: Choice, asked: readonly number[], next: (size: numbe
   }
   return cells;
 }
-const mimeId = (type: number, level: number, i: number) => 950000 + type * 1000 + level * 100 + i;
-function mimeCell(id: string, questionId: number, choice: { id: string; name: string }, level: number, type: string, word: string, wordId: number, again?: { word: string; id: number }): Cell {
-  const question: Question = {
-    id: questionId,
-    category: choice.name,
-    categoryId: choice.id,
-    points: POINTS[level]!,
-    difficulty: ["سهل", "متوسط", "صعب"][level]!,
-    question: `${choice.name} · النوع: ${type}`,
-    options: [],
-    answer: word,
-    hint: "",
-    mime: type,
-    wordIds: [wordId],
-  };
-  const fallback = again ? { ...question, id: questionId + 100000, answer: again.word, wordIds: [again.id] } : question;
-  return { id, category: question.category, categoryId: question.categoryId, points: question.points, status: "available", question, fallback };
-}
 /**
  * One round of the separate «بدون صوت» game: a word of the chosen type, of any level.
  * Words never shown to this device come first; when none are left, the oldest ones return.
  */
 function mimeRound(s: GameState, chosen: number | null): Cell {
-  const next = (size: number) => {
-    s.seed = random(s.seed);
-    return (s.seed >>> 8) % size;
-  };
-  const asked = s.guessAsked ?? [];
-  const seenAt = new Map(asked.map((id, at) => [id, at]));
-  const t = chosen ?? next(mimeTypes.length);
-  const words = mimeTypes[t]!.levels.flatMap((list, level) => list.map((word, i) => ({ id: mimeId(t, level, i), word, level })));
-  const oldest = Math.min(...words.map((w) => seenAt.get(w.id) ?? -1));
-  const pool = words.filter((w) => (seenAt.get(w.id) ?? -1) === oldest);
-  const word = pool[next(pool.length)]!;
-  s.guessAsked = [...asked.filter((id) => id !== word.id), word.id].slice(-ASKED_LIMIT);
-  const cell = mimeCell(`${mimeChallenge.id}:${s.cells.length}`, 810000 + s.cells.length, mimeChallenge, word.level, mimeTypes[t]!.name, word.word, word.id);
-  return cell;
+  const topics = mimeTopics();
+  return wordRound(s, mimeChallenge, specialItems(topics.map((t) => t.id)), (next) => specialItems([topics[chosen ?? next(topics.length)]!.id]));
 }
-/** Six «بدون صوت» cells, two per level: of the category's type, or each of a random type for the list. */
-function mimeCells(choice: MimeChallenge, asked: readonly number[], next: (size: number) => number, used: Set<number>, per = 2): Cell[] {
-  const seenAt = new Map(asked.map((id, at) => [id, at]));
-  // Each of these categories needs its own question ids when several are in one match.
-  const base = 820000 + (choice.type === undefined ? 0 : (choice.type + 1) * 40);
+/** «بدون صوت» cells, `per` for each level. A general category draws the type of each cell first, then the word. */
+function mimeCells(choice: MimeChallenge, asked: readonly number[], next: Next, used: Set<number>, per = 2): Cell[] {
   const cells: Cell[] = [];
-  for (const [level] of POINTS.entries())
+  for (const points of POINTS) {
+    const types = poolIds(choice).map((id) => specialItems([id]).filter((q) => q.points === points)).filter((words) => words.length > 0);
+    if (!types.length) throw noItems(choice.name, points);
     for (let slot = 0; slot < per; slot++) {
-      const t = choice.type ?? next(mimeTypes.length);
-      const all = mimeTypes[t]!.levels[level]!.map((word, i) => ({ id: mimeId(t, level, i), word }));
+      const all = types[next(types.length)]!;
       const take = () => {
-        // The types hold thirty words a level, so starting over only guards a list with many questions.
-        const fresh = all.filter((w) => !used.has(w.id));
-        const left = fresh.length ? fresh : all;
-        const oldest = Math.min(...left.map((w) => seenAt.get(w.id) ?? -1));
-        const pool = left.filter((w) => (seenAt.get(w.id) ?? -1) === oldest);
-        const word = pool[next(pool.length)]!;
+        // A type holds thirty words a level, so starting over only guards a list with many questions.
+        const fresh = all.filter((q) => !used.has(q.id));
+        const word = drawItem(fresh.length ? fresh : all, asked, next);
         used.add(word.id);
-        return word;
+        return itemAs(word, choice);
       };
-      const word = take();
-      cells.push(mimeCell(`${choice.id}:${POINTS[level]}:${slot}`, base + level * per + slot, choice, level, mimeTypes[t]!.name, word.word, word.id, take()));
+      cells.push({ id: `${choice.id}:${points}:${slot}`, category: choice.name, categoryId: choice.id, points, status: "available", question: take(), fallback: take() });
     }
+  }
   return cells;
 }
-type OpenDraft = Pick<Question, "question" | "answer" | "open">;
-/** The items of an open category, level by level, with the id base that remembers them. */
-function openPool(id: OpenCategory["id"]): { base: number; levels: OpenDraft[][] } {
-  if (id === "plot")
-    return {
-      base: 960000,
-      levels: plotStories.map((level) =>
-        level.map(([story, answer]): OpenDraft => ({ question: story, answer, open: { kind: "plot" } })),
-      ),
-    };
-  if (id === "dots")
-    return {
-      base: 990000,
-      levels: dotSentences.map((level) =>
-        level.map((text): OpenDraft => ({ question: undot(text.replace(" … ", "\n")), answer: text, open: { kind: "dots" } })),
-      ),
-    };
-  if (id === "zoom")
-    return {
-      base: 920000,
-      levels: zoomItems.map((level) =>
-        level.map(([file, answer, x, y]): OpenDraft => ({
-          question: "وش هذا الشي؟",
-          answer,
-          open: { kind: "zoom", image: `./redesign/zoom/${file}.jpg`, focus: [x, y] },
-        })),
-      ),
-    };
-  if (id === "cars")
-    return {
-      base: 970000,
-      levels: carItems.map((level) =>
-        level.map(([file, answer, credit, original]): OpenDraft => ({
-          question: "وش اسم هالسيارة؟",
-          answer,
-          open: { kind: "car", image: `./redesign/cars/${file}.jpg`, original: `./redesign/cars/${original}.jpg`, credit },
-        })),
-      ),
-    };
-  if (id === "table")
-    return {
-      base: 980000,
-      levels: tableLetters.map((level) =>
-        level.map((letter): OpenDraft => ({
-          question: `كمّلوا الجدول بحرف (${letter})`,
-          answer: `المقدم يراجع الجدول على حرف (${letter}) ويحدد الفريق الفائز`,
-          open: { kind: "table", letter },
-        })),
-      ),
-    };
-  const arabic = id === "letters-ar";
-  return {
-    base: arabic ? 930000 : 940000,
-    levels: (arabic ? arabicLetters : englishLetters).map((level) =>
-      level.map(([letter, ask, examples]): OpenDraft => ({
-        question: `أعطنا ${ask}${arabic ? "" : " بالإنجليزي"} بحرف (${letter})`,
-        answer: `مثل: ${examples}`,
-        open: { kind: "letter", letter },
-      })),
-    ),
-  };
-}
 /** `per` cells per level, each with a replacement and spares for «تثبيت المخ»; unseen items come first. */
-function openCells(
-  choice: OpenCategory,
-  asked: readonly number[],
-  next: (size: number) => number,
-  per = 2,
-): Cell[] {
-  const seenAt = new Map(asked.map((id, at) => [id, at]));
-  const { base, levels } = openPool(choice.id);
+function openCells(choice: OpenCategory, asked: readonly number[], next: Next, per = 2): Cell[] {
   const cells: Cell[] = [];
-  for (const [level, points] of POINTS.entries()) {
-    const left: Question[] = levels[level]!.map((draft, i) => ({
-      ...draft,
-      id: base + level * 100 + i,
-      wordIds: [base + level * 100 + i],
-      category: choice.name,
-      categoryId: choice.id,
-      points,
-      difficulty: ["سهل", "متوسط", "صعب"][level]!,
-      options: [],
-      hint: "",
-    }));
-    const every = [...left];
+  for (const points of POINTS) {
+    const every = specialItems([choice.id]).filter((q) => q.points === points);
+    if (!every.length) throw noItems(choice.name, points);
+    const left = [...every];
     const take = () => {
       // A short list (the table has eight letters a level) starts over once it has been used up.
       if (!left.length) left.push(...every);
-      const oldest = Math.min(...left.map((q) => seenAt.get(q.id) ?? -1));
-      const pool = left.filter((q) => (seenAt.get(q.id) ?? -1) === oldest);
-      const question = pool[next(pool.length)]!;
+      const question = drawItem(left, asked, next);
       left.splice(left.indexOf(question), 1);
-      return question;
+      return itemAs(question, choice);
     };
     // The questions are drawn first, so the replacements and spares never take one a cell needs.
     const picked = Array.from({ length: per }, take);
@@ -694,11 +590,12 @@ function challengeCells(
     }),
   );
 }
-/** A question shown on a list cell carries the list name, so the member category is not revealed. */
+/** A question shown on a list cell carries the list name, so the member category is not revealed; a general category names the secondary one. */
 const shownAs = (q: Question, choice: Choice): Question => ({
   ...q,
   category: choice.name,
   categoryId: choice.id,
+  ...(!isList(choice) && q.categoryId !== choice.id ? { section: q.category } : {}),
 });
 /** Everything a match can be set up with; whatever is left out takes its usual value. */
 export interface MatchSettings {
@@ -765,7 +662,11 @@ export function createGame(
       ).length >= 3,
   );
 
-  const sudden = pick(freshest(riddles.length ? riddles : questions, ages));
+  // The deciding question comes from another category when it can: a small one may need every question it has.
+  const playing = new Set(categories.flatMap(poolIds));
+  const deciders = riddles.length ? riddles : questions;
+  const outside = deciders.filter((q) => !playing.has(q.categoryId));
+  const sudden = pick(freshest(outside.length ? outside : deciders, ages));
   const cells: Cell[] = [];
   const used = new Set<number>([sudden.id]);
   // Some questions belong to two categories; one match asks each of them once.
@@ -795,14 +696,11 @@ export function createGame(
       cells.push(...mimeCells(category, asked, next, mimed, per));
       continue;
     }
+    const ids = new Set(poolIds(category));
+    const inside = questions.filter((q) => ids.has(q.categoryId));
     for (const points of POINTS)
       for (let slot = 0; slot < per; slot++) {
-        const open = questions.filter(
-          (q) =>
-            questionInChoice(q, category) &&
-            q.points === points &&
-            !used.has(q.id),
-        );
+        const open = inside.filter((q) => q.points === points && !used.has(q.id));
         const fresh = open.filter((q) => !taken.has(q.question));
         const pool = fresh.length >= 2 ? fresh : open;
         if (!pool.length)
@@ -814,7 +712,8 @@ export function createGame(
         const rest = pool.filter((q) => q.id !== question.id);
         const unseen = rest.filter((q) => !ages.has(q.question));
         const seen = rest.filter((q) => ages.has(q.question));
-        const spare = unseen.length > per - 1 - slot || !seen.length ? rest : seen;
+        const later = per - 1 - slot;
+        const spare = rest.length <= later ? [] : unseen.length > later || !seen.length ? rest : seen;
         // A level with too few questions left lets a cell fall back on its own question.
         const fallback = spare.length ? pick(freshest(spare, ages)) : question;
         used.add(question.id);
@@ -835,16 +734,12 @@ export function createGame(
   // Replacements for skipped questions come last, so they never take a question a cell needs.
   for (const category of categories) {
     if (isGuess(category) || isOpenCategory(category) || isMime(category) || isChallengeList(category)) continue;
+    const ids = new Set(poolIds(category));
+    const inside = questions.filter((q) => ids.has(q.categoryId));
     for (const cell of cells.filter((c) => c.categoryId === category.id)) {
       cell.spares = [];
       while (cell.spares.length < 2) {
-        const pool = questions.filter(
-          (q) =>
-            questionInChoice(q, category) &&
-            q.points === cell.points &&
-            !used.has(q.id) &&
-            !taken.has(q.question),
-        );
+        const pool = inside.filter((q) => q.points === cell.points && !used.has(q.id) && !taken.has(q.question));
         if (!pool.length) break;
         const spare = pick(freshest(pool, ages));
         used.add(spare.id);
@@ -1052,7 +947,7 @@ export function transition(
   switch (action.type) {
     case "GUESS_ROUND": {
       if (!s.guessGame || s.phase !== "BOARD") return state;
-      if (action.topic !== null && !(s.mimeGame ? mimeTypes : guessTopics)[action.topic]) return state;
+      if (action.topic !== null && !(s.mimeGame ? mimeTopics() : guessTopics)[action.topic]) return state;
       const cell = s.mimeGame ? mimeRound(s, action.topic) : guessRound(s, action.topic);
       s.cells.push(cell);
       open(cell);

@@ -1,4 +1,7 @@
 import metadata from "./categories.json" with { type: "json" };
+import { builtInSubcategories, subcategoryIds } from "./category-kinds.ts";
+import { layout } from "./category-layout.ts";
+import { builtInUpcoming } from "./upcoming.ts";
 export interface Category {
   accent?: string;
   id: string;
@@ -7,13 +10,40 @@ export interface Category {
   iconId: string;
   icon: string;
   presentation: string;
+  /** Its own cover, when it is not one of the bundled pictures. */
+  image?: string;
+  /** The classification it sits in; without one, category-layout.ts decides. */
+  group?: string;
+  /** «فئة ثانوية»: the general category it belongs to. */
+  parent?: string;
+  /** Only on the admin's view: not open to players yet. */
+  state?: CatalogState;
 }
+/** «فعالة», «قريبا» or «مسودة». */
+export type CatalogState = "active" | "soon" | "draft";
+/** A category or a list as the database keeps it: a new one, or changes to one that comes with the game. */
+export interface CatalogItem {
+  id: string;
+  kind: "category" | "list";
+  name: string;
+  image: string;
+  description: string;
+  group: string;
+  sub: boolean;
+  parent: string;
+  members: string[];
+  state: CatalogState;
+}
+/** Announced, but not selectable yet. */
+export interface Upcoming { id: string; name: string; image: string; kind: "category" | "list"; group: string }
 /** A list groups existing categories; its questions are mixed and shown under the list name only. */
 export interface CategoryList {
   id: string;
   name: string;
   image: string;
   members: string[];
+  description?: string;
+  state?: CatalogState;
 }
 /** «تحدي التخمين»: one of the six places of a match, and also a game of its own; it draws words, not bank questions. */
 export interface GuessChallenge {
@@ -28,8 +58,8 @@ export interface MimeChallenge {
   name: string;
   image: string;
   mime: true;
-  /** Only words of this type (see mime-words.ts); without it the types are mixed. */
-  type?: number;
+  parent?: string;
+  state?: CatalogState;
 }
 /** A category whose cells have no options: the host judges what is said. */
 export interface OpenCategory {
@@ -54,20 +84,21 @@ export const guessChallenge: GuessChallenge = {
 export const mimeChallenge: MimeChallenge = {
   id: "mime", name: "بدون صوت", image: "./redesign/lists/mime.png", mime: true,
 };
-/** One category per word type; «بدون صوت» above is the list that mixes them. The order follows mimeTypes. */
-export const mimeCategories: readonly MimeChallenge[] = (
-  [["series", "مسلسلات"], ["anime", "أنمي"], ["football", "كورة"], ["movies", "أفلام"], ["games", "ألعاب فيديو"]] as const
-).map(([key, name], type) => ({
-  id: `mime-${key}`, name: `${name} بدون صوت`, image: `./redesign/lists/mime-${key}.png`, mime: true, type,
-}));
-/** «بدون صوت (عام)»: everyday things and little scenes; the five categories above are nested under it in the picker. */
+/** «بدون صوت (عام)»: its own everyday words, and those of every category nested under it. */
 export const mimeGeneral: MimeChallenge = {
-  id: "mime-general", name: "بدون صوت (عام)", image: "./redesign/lists/mime.png", mime: true, type: 5,
+  id: "mime-general", name: "بدون صوت (عام)", image: "./redesign/lists/mime.png", mime: true,
 };
+const builtInMimes: readonly MimeChallenge[] = (
+  [["series", "مسلسلات"], ["anime", "أنمي"], ["football", "كورة"], ["movies", "أفلام"], ["games", "ألعاب فيديو"]] as const
+).map(([key, name]) => ({
+  id: `mime-${key}`, name: `${name} بدون صوت`, image: `./redesign/lists/mime-${key}.png`, mime: true, parent: mimeGeneral.id,
+}));
+/** One category per word type, in the order of mimeTypes, then those the admin added under «بدون صوت (عام)». */
+export const mimeCategories: MimeChallenge[] = [...builtInMimes];
 /** Every choice that is not a group of bank questions; the lookups below find them all. */
-export const challenges: readonly (GuessChallenge | MimeChallenge | OpenCategory)[] = [
-  guessChallenge, mimeChallenge, mimeGeneral, ...mimeCategories, ...openCategories,
-];
+const allChallenges = (mimes: readonly MimeChallenge[]): (GuessChallenge | MimeChallenge | OpenCategory)[] =>
+  [guessChallenge, mimeChallenge, mimeGeneral, ...mimes, ...openCategories];
+export const challenges: (GuessChallenge | MimeChallenge | OpenCategory)[] = allChallenges(mimeCategories);
 export const POINTS = [200, 400, 600] as const;
 /** Open categories that sit with the category group of their subject instead of the challenge list. */
 export const groupedOpenIds: readonly OpenCategory["id"][] = ["cars", "plot"];
@@ -89,8 +120,11 @@ export const validQuestionCount = (n: unknown): n is (typeof QUESTION_COUNTS)[nu
   (QUESTION_COUNTS as readonly unknown[]).includes(n);
 /** Questions of one level per category. */
 export const perTier = (count: number): number => count / POINTS.length;
-export const categories: readonly Category[] = metadata;
-export const lists: readonly CategoryList[] = [
+const builtInCategories: readonly Category[] = metadata;
+/** What players can choose now. applyCatalog changes these arrays in place, so everything that imports them follows. */
+export const categories: Category[] = [...builtInCategories];
+export const upcomingChoices: Upcoming[] = [];
+const builtInLists: readonly CategoryList[] = [
   {
     id: "list-football", name: "لستة كورة", image: "./redesign/lists/list-football.png",
     members: ["c57", "c58", "c59", "c67", "c68", "c44"],
@@ -121,9 +155,69 @@ export const lists: readonly CategoryList[] = [
     members: ["guess", "mime-general", "dots", "zoom", "letters-ar", "letters-en", "table"],
   },
 ];
+export const lists: CategoryList[] = [...builtInLists];
 /** The solo challenge gives this much time for every question. */
 export const SOLO_SECONDS_PER_QUESTION = 10;
-export const defaultCategories = categories.slice(0, 6).map((c) => c.id);
+export const defaultCategories = builtInCategories.slice(0, 6).map((c) => c.id);
+const pictureOf = (id: string) => `./redesign/categories/${id}.webp`;
+/** The classification a bundled category sits in. */
+const layoutGroup = (id: string) => layout.find((g) => g.ids.includes(id))?.id ?? "";
+/** Everything that comes with the game, in the shape the admin edits. The challenges are fixed and not among them. */
+export const builtInItems = (): CatalogItem[] => [
+  ...builtInCategories.map((c): CatalogItem => ({ id: c.id, kind: "category", name: c.name, image: pictureOf(c.id), description: c.description, group: layoutGroup(c.id), sub: builtInSubcategories.has(c.id), parent: "", members: [], state: "active" })),
+  ...builtInUpcoming.map((c): CatalogItem => ({ id: c.id, kind: "category", name: c.name, image: pictureOf(c.id), description: "", group: layoutGroup(c.id), sub: builtInSubcategories.has(c.id), parent: "", members: [], state: "soon" })),
+  ...builtInLists.map((l): CatalogItem => ({ id: l.id, kind: "list", name: l.name, image: l.image, description: "", group: "", sub: false, parent: "", members: [...l.members], state: "active" })),
+];
+/** The bundled items with the stored changes, followed by the new ones. */
+export function mergedItems(stored: readonly CatalogItem[]): CatalogItem[] {
+  const base = builtInItems();
+  const known = new Set(base.map((i) => i.id));
+  return [...base.map((i) => stored.find((s) => s.id === i.id) ?? i), ...stored.filter((s) => !known.has(s.id))];
+}
+export interface CatalogView {
+  categories: Category[];
+  lists: CategoryList[];
+  mimes: MimeChallenge[];
+  upcoming: Upcoming[];
+  subs: Set<string>;
+}
+/** The catalog a player sees; `everything` also keeps drafts and announced ones among the rest, for the admin. */
+export function catalogView(stored: readonly CatalogItem[], everything = false): CatalogView {
+  const items = mergedItems(stored);
+  const open = (i: CatalogItem) => everything || i.state === "active";
+  // A secondary category goes wherever its general category goes.
+  const parentOpen = (i: CatalogItem) => !i.parent || i.parent === mimeGeneral.id || items.some((p) => p.id === i.parent && open(p));
+  const view: CatalogView = { categories: [], lists: [], mimes: [...builtInMimes], upcoming: [], subs: new Set(builtInSubcategories) };
+  for (const i of items) {
+    const state = everything && i.state !== "active" ? { state: i.state } : {};
+    view.subs.delete(i.id);
+    if (i.sub) view.subs.add(i.id);
+    if (!open(i) || !parentOpen(i)) {
+      if (i.state === "soon") view.upcoming.push({ id: i.id, name: i.name, image: i.image, kind: i.kind, group: i.group });
+    } else if (i.kind === "list") view.lists.push({ id: i.id, name: i.name, image: i.image, members: i.members, description: i.description, ...state });
+    else if (i.parent === mimeGeneral.id) view.mimes.push({ id: i.id, name: i.name, image: i.image, mime: true, parent: i.parent, ...state });
+    else
+      view.categories.push({
+        ...(builtInCategories.find((c) => c.id === i.id) ?? { iconId: "", icon: "✨", presentation: "" }),
+        id: i.id, name: i.name, description: i.description, image: i.image, group: i.group, ...(i.parent ? { parent: i.parent } : {}), ...state,
+      });
+  }
+  // A list keeps only the members that can be played now.
+  const ids = new Set([...view.categories.map((c) => c.id), ...allChallenges(view.mimes).map((c) => c.id)]);
+  view.lists = view.lists.map((l) => ({ ...l, members: l.members.filter((id) => ids.has(id)) })).filter((l) => everything || l.members.length > 0);
+  return view;
+}
+/** Puts the stored catalog in force everywhere in this app. */
+export function applyCatalog(stored: readonly CatalogItem[]): void {
+  const view = catalogView(stored);
+  categories.splice(0, categories.length, ...view.categories);
+  lists.splice(0, lists.length, ...view.lists);
+  mimeCategories.splice(0, mimeCategories.length, ...view.mimes);
+  challenges.splice(0, challenges.length, ...allChallenges(view.mimes));
+  upcomingChoices.splice(0, upcomingChoices.length, ...view.upcoming);
+  subcategoryIds.clear();
+  for (const id of view.subs) subcategoryIds.add(id);
+}
 export const isList = (choice: Choice): choice is CategoryList => "members" in choice;
 export const isGuess = (choice: Choice): choice is GuessChallenge => "guess" in choice;
 export const isMime = (choice: Choice): choice is MimeChallenge => "mime" in choice;
@@ -137,8 +231,17 @@ export const choiceFor = (id: string): Choice | undefined =>
   categories.find((c) => c.id === currentId(id)) ??
   lists.find((l) => l.id === id) ??
   challenges.find((c) => c.id === id);
-export const choiceImage = (choice: Choice): string =>
-  "image" in choice ? choice.image : `./redesign/categories/${choice.id}.webp`;
+export const choiceImage = (choice: Choice): string => choice.image ?? pictureOf(choice.id);
+/** The secondary categories of a general one. */
+export const childrenOf = (id: string): (Category | MimeChallenge)[] =>
+  [...categories, ...mimeCategories].filter((c) => c.parent === id);
+/** The categories a choice draws its questions from: with two secondary categories or more, a general one takes theirs too. */
+export function poolIds(choice: Choice): string[] {
+  if (isList(choice)) return [...new Set(choice.members.flatMap((id) => { const member = choiceFor(id); return member ? poolIds(member) : []; }))];
+  if (choice.id === mimeChallenge.id) return [mimeGeneral.id, ...mimeCategories.map((c) => c.id)];
+  const children = childrenOf(choice.id);
+  return [choice.id, ...(children.length >= 2 ? children.map((c) => c.id) : [])];
+}
 export const choiceNamed = (name: string): Choice | undefined =>
   categories.find((c) => c.name === name) ??
   lists.find((l) => l.name === name) ??
@@ -147,14 +250,14 @@ export const isChoice = (id: unknown): boolean =>
   typeof id === "string" && choiceFor(id) !== undefined;
 /** A list of challenges mixes them on the board instead of mixing bank questions. */
 export const isChallengeList = (choice: Choice): choice is CategoryList =>
-  isList(choice) && choice.members.every((id) => challenges.some((c) => c.id === id));
+  isList(choice) && choice.members.length > 0 && choice.members.every((id) => challenges.some((c) => c.id === id));
 /** Whether any of the chosen ids is, or is a list holding, one of the wanted ids. */
 const holds = (ids: readonly string[], wanted: readonly string[]): boolean =>
   ids.some((id) => wanted.includes(id) || lists.find((l) => l.id === id)?.members.some((m) => wanted.includes(m)));
 export const hasTable = (ids: readonly string[]): boolean => holds(ids, ["table"]);
 /** Whether a question belongs to a category, or to any category of a list. */
 export const questionInChoice = (q: { categoryId: string }, choice: Choice): boolean =>
-  isList(choice) ? choice.members.includes(q.categoryId) : q.categoryId === choice.id;
+  poolIds(choice).includes(q.categoryId);
 /** The separate guessing and mime games have ids of their own: a match may also hold one category only. */
 export const GUESS_GAME = "guess-game";
 export const MIME_GAME = "mime-game";
@@ -217,3 +320,4 @@ export const needsHost = (ids: readonly string[]): boolean => ids.some((id) => H
 export const hasExplainer = (ids: readonly string[]): boolean => holds(ids, [guessChallenge.id]) || hasMime(ids);
 export const categoryFor = (name: string) =>
   categories.find((c) => c.name === name);
+applyCatalog([]);

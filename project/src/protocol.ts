@@ -1,6 +1,6 @@
 import { selection } from "./catalog.ts";
 import { guessTopics } from "./guess-words.ts";
-import { mimeTypes } from "./mime-words.ts";
+import { mimeTopics } from "./special-content.ts";
 import { validOptions, type MatchOptions } from "./match-options.ts";
 import { helperCards, isExplained, TYPED_LIMIT, type GameState, type Question, type TeamId, type GameAction } from "./engine.ts";
 export type Role = "host" | "red" | "blue" | "viewer";
@@ -135,13 +135,14 @@ export function project(
   const seat = role === "red" || role === "blue" ? role : role === "host" ? hostTeam : null;
   // Before a word round everybody may know its topic; the word itself is held back below.
   if (current && (game.phase !== "PREPARE" || outside || isExplained(current))) {
-    const { answer, hint: _hint, wordIds, options, ...open } = current;
+    const { answer, explanation, hint: _hint, wordIds, options, ...open } = current;
     // The choices leave the server only when the match is played with them.
     question = {
       ...open,
       options: game.choices ? options : [],
-      ...(reveal ? { answer } : {}),
-      // The number of a word tells which one it is, so it comes with the answer.
+      // The number of a word tells which one it is, so an explained one goes without until the answer.
+      ...(isExplained(current) && !reveal ? { id: 0 } : {}),
+      ...(reveal ? { answer, ...(explanation ? { explanation } : {}) } : {}),
       ...(shown && wordIds ? { wordIds } : {}),
       ...(isExplained(current) && id && id === game.explainer && ["MAIN", "REBOUND"].includes(game.phase) ? { myWord: answer } : {}),
     };
@@ -187,7 +188,7 @@ export function validCommand(v: unknown): v is RoomCommand {
     case "JUDGE":
       return typeof a.correct === "boolean";
     case "GUESS_ROUND":
-      return a.topic === null || (Number.isInteger(a.topic) && Number(a.topic) >= 0 && Number(a.topic) < Math.max(guessTopics.length, mimeTypes.length));
+      return a.topic === null || (Number.isInteger(a.topic) && Number(a.topic) >= 0 && Number(a.topic) < Math.max(guessTopics.length, mimeTopics().length));
     case "NOMINATE":
       return team && typeof a.explainer === "string" && a.explainer.length > 0 && a.explainer.length <= 80 &&
         (a.writer === undefined || a.writer === null || (typeof a.writer === "string" && a.writer.length <= 80 && a.writer !== a.explainer));
