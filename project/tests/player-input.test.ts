@@ -10,14 +10,15 @@ import { challenges } from "../src/catalog.ts";
 const sql = (name: string) => readFileSync(new URL(`../migrations/${name}`, import.meta.url), "utf8");
 function make() {
   const db = new DatabaseSync(":memory:");
-  for (const name of ["0011_question_moderation.sql", "0012_player_contact_and_reports.sql", "0015_content_reports.sql", "0032_player_input.sql"]) db.exec(sql(name));
+  for (const name of ["0011_question_moderation.sql", "0012_player_contact_and_reports.sql", "0015_content_reports.sql", "0032_player_input.sql", "0036_admin_catalog.sql"]) db.exec(sql(name));
   const statement = (text: string, params: unknown[] = []) => ({
     bind: (...p: unknown[]) => statement(text, p),
     async all() { return { results: db.prepare(text).all(...(params as never[])) }; },
     async first() { return db.prepare(text).get(...(params as never[])) ?? null; },
     async run() { return { meta: { changes: Number(db.prepare(text).run(...(params as never[])).changes) } }; },
   });
-  const env = { DB: { prepare: (text: string) => statement(text) } as unknown as D1Database };
+  const batch = async (list: { run: () => Promise<unknown> }[]) => { for (const one of list) await one.run(); };
+  const env = { DB: { prepare: (text: string) => statement(text), batch } as unknown as D1Database };
   const call = async (path: string, method = "GET", body?: unknown) => {
     const response = await questionRoutes(new Request(`https://example.com${path}`, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }), env, async () => true);
     return { status: response!.status, data: await response!.json() as Record<string, any> };
@@ -34,8 +35,8 @@ test("a report keeps what the player wrote, and «other» needs an explanation",
   await assert.rejects(call("/questions/report", "POST", report));
   assert.equal((await call("/questions/report", "POST", { ...report, details: "الصورة مقلوبة" })).status, 201);
   assert.equal((await call("/questions/report", "POST", { ...report, reason: "typo" })).status, 201);
-  const { data } = await call("/admin/questions/reports");
-  assert.deepEqual(data.reports.map((r: { details: string }) => r.details).sort(), ["", "الصورة مقلوبة"]);
+  const { data } = await call("/admin/content/overview");
+  assert.deepEqual(data.orphans.map((r: { details: string }) => r.details).sort(), ["", "الصورة مقلوبة"]);
 });
 
 test("a suggestion has one choice or four, and a name only when it may be shown", async () => {
@@ -54,8 +55,8 @@ test("an incomplete suggestion cannot be approved before its choices are complet
   const { db, call } = make();
   await call("/questions/suggestions", "POST", { ...suggestion, showName: false });
   const { id, payload } = db.prepare("SELECT id,payload FROM questions").get() as { id: number; payload: string };
-  assert.equal((await call(`/admin/questions/${id}/status`, "PUT", { status: "approved" })).status, 409);
-  assert.equal((await call(`/admin/questions/${id}`, "PUT", { question: { ...JSON.parse(payload), options: ["اليابان", "ب", "ج", "د"] }, status: "approved" })).status, 200);
+  assert.equal((await call(`/admin/content/questions/${id}/approve`, "POST")).status, 409);
+  assert.equal((await call(`/admin/content/questions/${id}`, "PUT", { draft: { ...JSON.parse(payload), options: ["اليابان", "ب", "ج", "د"] } })).status, 200);
   assert.equal((await call("/questions")).data.questions.length, 1);
 });
 
@@ -63,10 +64,10 @@ test("category ideas reach the owner", async () => {
   const { call } = make();
   await assert.rejects(call("/questions/category-suggestions", "POST", { name: "سعد", description: "" }));
   await call("/questions/category-suggestions", "POST", { name: "سعد", description: "أسئلة عن البحار", example: "أعمق بحر؟" });
-  const { data } = await call("/admin/questions/category-suggestions");
-  assert.equal(data.suggestions[0].description, "أسئلة عن البحار");
-  await call(`/admin/questions/category-suggestions/${data.suggestions[0].id}/close`, "PUT");
-  assert.equal((await call("/admin/questions/category-suggestions")).data.suggestions.length, 0);
+  const { data } = await call("/admin/content/overview");
+  assert.equal(data.ideas[0].description, "أسئلة عن البحار");
+  await call(`/admin/content/ideas/${data.ideas[0].id}/close`, "POST");
+  assert.equal((await call("/admin/content/overview")).data.ideas.length, 0);
 });
 
 test("the trial question stays the same until it leaves the game", async () => {

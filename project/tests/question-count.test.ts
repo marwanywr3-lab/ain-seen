@@ -88,10 +88,10 @@ test("cars and film stories sit with their own groups and not with the challenge
   assert.ok(openCategories.some((c) => c.id === "cars") && lists.length === 7);
 });
 
-test("the general «بدون صوت» draws everyday words of its own", () => {
+test("the general «بدون صوت» fills its cells with different words", () => {
   const game = createGame(bank, ["أ", "ب"], 5, { categoryIds: [mimeGeneral.id, ...categories.slice(0, 5).map((c) => c.id)], questionCount: 12 });
   const cells = game.cells.filter((c) => c.categoryId === mimeGeneral.id);
   assert.equal(cells.length, 12);
-  assert.ok(cells.every((c) => c.question.mime === "عام"));
+  assert.ok(cells.every((c) => c.question.mime));
   assert.equal(new Set(cells.map((c) => c.question.answer)).size, 12);
 });

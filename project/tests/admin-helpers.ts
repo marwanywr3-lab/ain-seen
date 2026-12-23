@@ -1,0 +1,33 @@
+// An in-memory database behind the question routes, for the server tests.
+import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import { parseQuestions, type Question } from "../src/engine.ts";
+import { questionRoutes } from "../worker/questions.ts";
+
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+export const migration = (name: string) => read(`../migrations/${name}`);
+export const categoryPool = (): Question[] => parseQuestions(JSON.parse(read("../src/questions.json")));
+export const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+
+export function makeDb(admin = true) {
+  const db = new DatabaseSync(":memory:");
+  for (const name of ["0011_question_moderation.sql", "0012_player_contact_and_reports.sql", "0015_content_reports.sql", "0032_player_input.sql", "0036_admin_catalog.sql"]) db.exec(migration(name));
+  const statement = (text: string, params: unknown[] = []) => ({
+    bind: (...p: unknown[]) => statement(text, p),
+    async all() { return { results: db.prepare(text).all(...(params as never[])) }; },
+    async first() { return db.prepare(text).get(...(params as never[])) ?? null; },
+    async run() { return { meta: { changes: Number(db.prepare(text).run(...(params as never[])).changes) } }; },
+  });
+  const env = {
+    DB: { prepare: (text: string) => statement(text), batch: async (list: { run: () => Promise<unknown> }[]) => { const done = []; for (const one of list) done.push(await one.run()); return done; } } as unknown as D1Database,
+  };
+  const call = async (path: string, method = "GET", body?: unknown) => {
+    const response = await questionRoutes(new Request(`https://example.com${path}`, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }), env, async () => admin);
+    return { status: response!.status, data: await response!.json() as Record<string, any> };
+  };
+  const put = db.prepare("INSERT INTO questions(id,category_id,category,points,payload,status,source,created_at,updated_at) VALUES(?,?,?,?,?,?,'bank',1,1)");
+  const add = (id: number, categoryId: string, points: number, status: string) =>
+    put.run(id, categoryId, categoryId, points, JSON.stringify({ id, category: categoryId, categoryId, points, difficulty: "سهل", question: `سؤال ${id}`, options: ["١", "٢", "٣", "٤"], answer: "١", hint: "" }), status);
+  const addAll = (questions: Question[]) => { for (const q of questions) put.run(q.id, q.categoryId, q.category, q.points, JSON.stringify(q), "legacy"); };
+  return { db, call, add, addAll };
+}
