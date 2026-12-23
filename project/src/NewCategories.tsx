@@ -9,6 +9,7 @@ const batches = [
   ["c61", "c62", "c63", "c64", "c65", "c66", "c67", "c68", "c69", "c70", "c71", "c72", "c73", "c74", "c75"],
   ["c76", "c77", "c78", "c79", "c80", "c81", "c82", "c83", "c84", "c85", "c86", "c87", "c88"],
   ["c61", "c62", "c89", "c90", "c91", "c92", "c93"],
+  ["c95"],
 ];
 const announced =
   batches.map((batch) => categories.filter((c) => batch.includes(c.id))).filter((list) => list.length > 0).pop() ?? [];

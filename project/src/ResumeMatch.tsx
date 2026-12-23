@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { OFFLINE_MATCH } from "./useAinSeenEngine";
 
-const offlineKey = "ain-offline-match-v1";
+const offlineKey = OFFLINE_MATCH;
 const visibleSeconds = 5;
 type Match = { kind: "offline"; saved: string } | { kind: "room"; code: string };
 type Pending = Match & { until: number };
@@ -35,6 +36,8 @@ export function ResumeMatch({ route }: { route: string }) {
     if (from === route) return;
     previous.current = route;
     const code = roomCode(route);
+    // On the suggestion page the way back stays until it is used or the page is left.
+    const suggesting = route === "#suggest";
     const playing = route === "#offline" || route === "#solo" || code !== "";
     let left: Match | null = null;
     // Reopening the app away from the offline screen also counts as having left it.
@@ -45,11 +48,13 @@ export function ResumeMatch({ route }: { route: string }) {
       if (lastRoom && lastRoom.code === roomCode(from) && !lastRoom.finished) left = { kind: "room", code: lastRoom.code };
       lastRoom = null;
     }
-    if (left && !playing) setPending({ ...left, until: Date.now() + visibleSeconds * 1000 });
+    const until = suggesting ? Infinity : Date.now() + visibleSeconds * 1000;
+    if (left && !playing) setPending({ ...left, until });
     else if (playing || route === "#categories") setPending(null);
+    else if (from === "#suggest") setPending((now) => now && { ...now, until });
   }, [route]);
   useEffect(() => {
-    if (!pending) return;
+    if (!pending || pending.until === Infinity) return;
     const tick = () => {
       const rest = Math.ceil((pending.until - Date.now()) / 1000);
       if (rest <= 0) setPending(null);
@@ -75,8 +80,8 @@ export function ResumeMatch({ route }: { route: string }) {
   };
   return (
     <button type="button" className="resume-match" onClick={resume}>
-      <span>↩ ارجع للمباراة</span>
-      <b aria-hidden="true">{seconds.toLocaleString("ar-SA")}</b>
+      <span>↩ {pending.until === Infinity ? "عودة للمباراة" : "ارجع للمباراة"}</span>
+      {pending.until !== Infinity && <b aria-hidden="true">{seconds.toLocaleString("ar-SA")}</b>}
     </button>
   );
 }

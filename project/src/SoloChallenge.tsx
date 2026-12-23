@@ -1,11 +1,13 @@
 import { ReportButton } from "./ReportButton";
 import { useEffect, useRef, useState } from "react";
-import { categories, POINTS, SOLO_DURATION_SECONDS, SOLO_QUESTION_COUNT } from "./catalog";
-import { askedAges, freshest, parseQuestions, type Question } from "./engine";
+import { categories, DEFAULT_CHOICES, DEFAULT_QUESTION_COUNT, MAX_CHOICES, MIN_CHOICES, perTier, POINTS, QUESTION_COUNTS, SOLO_SECONDS_PER_QUESTION } from "./catalog";
+import { askedAges, freshest, parseQuestions, type Question, questionTitle } from "./engine";
+import { OpenArt } from "./MatchExtras";
 import { askedQuestions, noteAsked } from "./asked";
 import { api } from "./client";
 import { useOneGame } from "./auth-token";
 import { CategorySections } from "./CategoryGroups";
+import { Slider } from "./MatchSettings";
 import { clearHandedCategories, handedCategories } from "./picked";
 
 type Stage = "loading" | "selecting" | "playing" | "finished";
@@ -17,24 +19,26 @@ function shuffle<T>(items: T[]): T[] {
   }
   return result;
 }
-function buildDeck(bank: Question[], selectedIds: string[]): Question[] {
-  if (selectedIds.length !== 6 || new Set(selectedIds).size !== 6)
-    throw new Error("اختر ٦ فئات مختلفة لبدء التحدي");
+/** `count` questions of every category, split evenly over the three levels. */
+function buildDeck(bank: Question[], selectedIds: string[], count: number): Question[] {
   const picked = selectedIds.map((id) => categories.find((category) => category.id === id));
   if (picked.some((category) => !category)) throw new Error("إحدى الفئات غير متاحة");
   const selected = picked as (typeof categories)[number][];
-  if (selected.some((category) => POINTS.some((points) => !bank.some((q) => q.categoryId === category.id && q.points === points))))
-    throw new Error("تحتاج إحدى الفئات إلى أسئلة إضافية لبدء التحدي");
   const ages = askedAges(bank, askedQuestions());
   const taken = new Set<string>();
   const deck = selected.flatMap((category) =>
-    POINTS.map((points) => {
+    POINTS.flatMap((points) => {
       const open = bank.filter((q) => q.categoryId === category.id && q.points === points);
-      const fresh = open.filter((q) => !taken.has(q.question));
-      const pool = freshest(fresh.length ? fresh : open, ages);
-      const question = pool[Math.floor(Math.random() * pool.length)]!;
-      taken.add(question.question);
-      return { ...question, options: shuffle(question.options) };
+      if (open.length < perTier(count)) throw new Error(`فئة «${category.name}» تحتاج أسئلة أكثر، قلل عدد الأسئلة أو غيّر الفئة`);
+      const left = [...open];
+      return Array.from({ length: perTier(count) }, () => {
+        const fresh = left.filter((q) => !taken.has(q.question));
+        const pool = freshest(fresh.length ? fresh : left, ages);
+        const question = pool[Math.floor(Math.random() * pool.length)]!;
+        left.splice(left.indexOf(question), 1);
+        taken.add(question.question);
+        return { ...question, options: shuffle(question.options) };
+      });
     }),
   );
   return shuffle(deck);
@@ -52,10 +56,15 @@ export function SoloChallenge({base}:{base:string}) {
   const [stage, setStage] = useState<Stage>("loading");
   const [selectedIds, setSelectedIds] = useState<string[]>(handedCategories);
   useEffect(clearHandedCategories, []);
+  const [count, setCount] = useState(() => handedCategories().length || DEFAULT_CHOICES);
+  const [perCategory, setPerCategory] = useState<number>(DEFAULT_QUESTION_COUNT / 2);
+  const total = count * perCategory;
+  const duration = total * SOLO_SECONDS_PER_QUESTION;
+  const missing = count - selectedIds.length;
   const [deck, setDeck] = useState<Question[]>([]);
   const [index, setIndex] = useState(0);
   const [chosen, setChosen] = useState<string | null>(null);
-  const [seconds, setSeconds] = useState(SOLO_DURATION_SECONDS);
+  const [seconds, setSeconds] = useState(0);
   const [score, setScore] = useState(0);
   const [answered, setAnswered] = useState(0);
   const [correct, setCorrect] = useState(0);
@@ -63,7 +72,7 @@ export function SoloChallenge({base}:{base:string}) {
 
   useEffect(() => {
     let live = true;
-    void api<{questions:Question[]}>(base,"/questions").then((module) => {
+    void api<{questions:Question[]}>(base,"/questions?v=2").then((module) => {
       if (live) {
         setBank(parseQuestions(module.questions));
         setStage("selecting");
@@ -90,11 +99,11 @@ export function SoloChallenge({base}:{base:string}) {
   }, [stage]);
 
   const start = async () => {
-    if (!bank || selectedIds.length !== 6 || starting.current) return;
+    if (!bank || missing !== 0 || starting.current) return;
     starting.current = true;
     try {
       // Build the deck first so a game is only used when the challenge can really start.
-      const next = buildDeck(bank, selectedIds);
+      const next = buildDeck(bank, selectedIds, perCategory);
       await useOneGame(base);
       setLoadError("");
       setDeck(next);
@@ -103,8 +112,8 @@ export function SoloChallenge({base}:{base:string}) {
       setScore(0);
       setAnswered(0);
       setCorrect(0);
-      setSeconds(SOLO_DURATION_SECONDS);
-      deadline.current = Date.now() + SOLO_DURATION_SECONDS * 1000;
+      setSeconds(duration);
+      deadline.current = Date.now() + duration * 1000;
       setStage("playing");
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : "تعذّر بدء التحدي");
@@ -142,8 +151,15 @@ export function SoloChallenge({base}:{base:string}) {
         <section className="solo-card">
           <span className="solo-kicker">تحدي فردي</span>
           <h1>اختر فئات التحدي</h1>
-          <p>اختر ٦ فئات من أصل {categories.length.toLocaleString("ar-SA")}. سيضم التحدي ١٨ سؤالًا من اختياراتك، ووقته ٣ دقائق.</p>
-          <div className="solo-picker-heading"><b>الفئات المختارة</b><strong role="status">{selectedIds.length.toLocaleString("ar-SA")} / ٦</strong></div>
+          <div className="match-settings">
+            <Slider label="عدد الفئات" min={MIN_CHOICES} max={MAX_CHOICES} unit="فئة" value={count} onChange={setCount} />
+            <div className="question-count" role="group" aria-label="عدد الأسئلة لكل فئة">
+              <span>عدد الأسئلة لكل فئة</span>
+              <div className="view-switch">{QUESTION_COUNTS.map((n) => <button type="button" key={n} aria-pressed={perCategory === n} onClick={() => setPerCategory(n)}>{n.toLocaleString("ar-SA")}</button>)}</div>
+            </div>
+          </div>
+          <p>التحدي {total.toLocaleString("ar-SA")} سؤال، ووقته {timeText(duration)} (١٠ ثواني لكل سؤال).</p>
+          <div className="solo-picker-heading"><b>الفئات المختارة</b><strong role="status">{selectedIds.length.toLocaleString("ar-SA")} / {count.toLocaleString("ar-SA")}</strong></div>
           <CategorySections
             selected={selectedIds}
             gridClass="solo-category-grid"
@@ -156,7 +172,7 @@ export function SoloChallenge({base}:{base:string}) {
                   key={category.id}
                   className={selected ? "solo-category-choice chosen" : "solo-category-choice"}
                   aria-pressed={selected}
-                  disabled={!selected && selectedIds.length === 6}
+                  disabled={!selected && missing <= 0}
                   onClick={() => setSelectedIds((current) => selected ? current.filter((id) => id !== category.id) : [...current, category.id])}
                 >
                   <img src={"./redesign/categories/" + category.id + ".webp"} alt="" loading="lazy" width="96" height="96" />
@@ -173,21 +189,23 @@ export function SoloChallenge({base}:{base:string}) {
               </button>
             )}
           />
-          <p>كل فئة تمنحك سؤالًا بقيمة ٢٠٠ وآخر بـ٤٠٠ وثالثًا بـ٦٠٠ نقطة. الإجابة الخاطئة أو التخطي لا يخصم نقاطًا.</p>
+          <p>أسئلة كل فئة موزعة بالتساوي على ٢٠٠ و٤٠٠ و٦٠٠ نقطة. الإجابة الخاطئة أو التخطي لا يخصم نقاطًا.</p>
           {loadError && <p className="error" role="alert">{loadError}</p>}
-          <button className="primary" disabled={!bank || selectedIds.length !== 6} onClick={start}>ابدأ التحدي</button>
+          <button className="primary" disabled={!bank || missing !== 0} onClick={start}>ابدأ التحدي</button>
+          {missing !== 0 && <small className="start-note">{missing > 0 ? `باقي تختار ${missing.toLocaleString("ar-SA")}` : `شيل ${(-missing).toLocaleString("ar-SA")}`}</small>}
         </section>
       )}
       {stage === "playing" && question && (
         <section className="solo-card">
           <div className="solo-stats">
-            <span>السؤال { (index + 1).toLocaleString("ar-SA") } / { SOLO_QUESTION_COUNT.toLocaleString("ar-SA") }</span>
+            <span>السؤال { (index + 1).toLocaleString("ar-SA") } / { deck.length.toLocaleString("ar-SA") }</span>
             <span>النقاط {score.toLocaleString("ar-SA")}</span>
             <strong className={seconds <= 20 ? "urgent" : ""} role="timer" aria-live="off">{timeText(seconds)}</strong>
           </div>
-          <div className="solo-progress" aria-label={`السؤال ${index + 1} من ${SOLO_QUESTION_COUNT}`}><i style={{ width: `${((index + 1) / SOLO_QUESTION_COUNT) * 100}%` }} /></div>
+          <div className="solo-progress" aria-label={`السؤال ${index + 1} من ${deck.length}`}><i style={{ width: `${((index + 1) / deck.length) * 100}%` }} /></div>
           <p className="solo-category">{question.category} <span>· {question.points.toLocaleString("ar-SA")} نقطة</span></p>
-          <div className="question-title-row solo-question-title"><h1 className="solo-question">{question.question}</h1><ReportButton question={question} /></div>
+          <div className="question-title-row solo-question-title"><h1 className="solo-question">{questionTitle(question)}</h1><ReportButton question={question} /></div>
+          <OpenArt question={question} revealed={chosen !== null} />
           <div className="solo-options">
             {question.options.map((option, optionIndex) => (
               <button
@@ -218,7 +236,7 @@ export function SoloChallenge({base}:{base:string}) {
         <section className="solo-card solo-result">
           <span className="solo-kicker">انتهى التحدي</span>
           <h1>{score.toLocaleString("ar-SA")} نقطة</h1>
-          <p>إجابات صحيحة: {correct.toLocaleString("ar-SA")} · أُجيب عن {answered.toLocaleString("ar-SA")} من {SOLO_QUESTION_COUNT.toLocaleString("ar-SA")} سؤالًا</p>
+          <p>إجابات صحيحة: {correct.toLocaleString("ar-SA")} · أُجيب عن {answered.toLocaleString("ar-SA")} من {deck.length.toLocaleString("ar-SA")} سؤالًا</p>
           <p>الوقت: {timeText(seconds)}</p>
           <div className="solo-actions">
             <button className="primary" onClick={start}>العب مرة أخرى</button>

@@ -33,6 +33,18 @@ export const categoryGroups: CategoryGroup[] = [
 const chosenIn = (group: CategoryGroup, selected: string[]) =>
   [...group.items, ...group.open].filter((c) => selected.includes(c.id)).length;
 
+const foldKey = "bulbul-folded-groups";
+function storedFolded(): string[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(foldKey) || "[]");
+    return Array.isArray(saved) ? saved.filter((id) => typeof id === "string") : [];
+  } catch {
+    return [];
+  }
+}
+/** One classification with its cards; pressing its name hides or shows them. */
+export type FoldSection = (section: { id: string; icon: string; name: string; note?: string; className?: string }, children: ReactNode) => ReactNode;
+
 const viewKey = "ain-category-view";
 function storedGrouped(): boolean {
   try {
@@ -55,7 +67,7 @@ export function CategorySections({ selected, gridClass, wrapperClass, renderCard
   renderOpen?: (category: OpenCategory) => ReactNode;
   renderSoon: (category: Upcoming) => ReactNode;
   /** Sections shown above the categories, filtered the same way. */
-  before?: (shows: CardFilter) => ReactNode;
+  before?: (shows: CardFilter, section: FoldSection) => ReactNode;
   /** Categories repeated at the top under their own heading. */
   first?: { name: string; icon: string; ids: readonly string[] };
 }) {
@@ -63,6 +75,15 @@ export function CategorySections({ selected, gridClass, wrapperClass, renderCard
   const [active, setActive] = useState("all");
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<CategoryKind>("all");
+  const [folded, setFolded] = useState(storedFolded);
+  const fold = (next: string[]) => {
+    setFolded(next);
+    try {
+      localStorage.setItem(foldKey, JSON.stringify(next));
+    } catch {
+      /* Optional storage. */
+    }
+  };
   const show = (next: boolean) => {
     setGrouped(next);
     try {
@@ -72,6 +93,25 @@ export function CategorySections({ selected, gridClass, wrapperClass, renderCard
     }
   };
   const searching = query.trim() !== "";
+  const section: FoldSection = ({ id, icon, name, note, className = "" }, children) => {
+    // A search shows what it finds, even inside a classification that is hidden.
+    const shut = !searching && folded.includes(id);
+    return (
+      <div className={`category-group ${className} ${shut ? "folded" : ""}`} key={id}>
+        <h3 className="group-heading">
+          <button type="button" aria-expanded={!shut} disabled={searching} onClick={() => fold(shut ? folded.filter((x) => x !== id) : [...folded, id])}>
+            <span aria-hidden="true">{icon}</span>
+            {name}
+            {note && <small>{note}</small>}
+            <i aria-hidden="true">{shut ? "▾" : "▴"}</i>
+          </button>
+        </h3>
+        {!shut && children}
+      </div>
+    );
+  };
+  const every = ["challenges", "lists", ...categoryGroups.map((group) => group.id)];
+  const allFolded = every.every((id) => folded.includes(id));
   const shows: CardFilter = (id, name) => ofKind(id, kind) && (!searching || nameMatches(name, query));
   const pass = <T extends { id: string; name: string }>(items: T[]) => items.filter((c) => shows(c.id, c.name));
   const visible = categoryGroups
@@ -100,31 +140,30 @@ export function CategorySections({ selected, gridClass, wrapperClass, renderCard
           ))}
         </div>
       </div>
-      {first && mine.length > 0 && !searching && (
-        <div className="category-group country-group">
-          <h3 className="group-heading"><span aria-hidden="true">{first.icon}</span>{first.name}</h3>
-          <div className={gridClass}>{mine.map(renderCard)}</div>
-        </div>
-      )}
-      {before?.(shows)}
+      {first && mine.length > 0 && !searching &&
+        section({ id: "country", icon: first.icon, name: first.name, className: "country-group" }, <div className={gridClass}>{mine.map(renderCard)}</div>)}
+      {before?.(shows, section)}
       <div className="view-switch" role="group" aria-label="طريقة عرض الفئات">
         <button type="button" aria-pressed={grouped} onClick={() => show(true)}>بالتصنيفات</button>
         <button type="button" aria-pressed={!grouped} onClick={() => show(false)}>بدون تصنيف</button>
       </div>
+      {grouped && !searching && (
+        <button type="button" className="fold-all" onClick={() => fold(allFolded ? [] : every)}>{allFolded ? "▾ إظهار كل التصنيفات" : "▴ إخفاء كل التصنيفات"}</button>
+      )}
       {grouped && !searching && <GroupTabs active={active} onChange={setActive} selected={selected} />}
       <div className={wrapperClass}>
         {grouped ? (
           <>
-            {visible.map((group) => (
-              <div className="category-group" key={group.id}>
-                <GroupHeading group={group} selected={selected} />
+            {visible.map((group) =>
+              section(
+                { id: group.id, icon: group.icon, name: group.name, note: groupNote(group, selected) },
                 <div className={gridClass}>
                   {group.items.map(renderCard)}
                   {renderOpen && group.open.map(renderOpen)}
                   {group.soon.map(renderSoon)}
-                </div>
-              </div>
-            ))}
+                </div>,
+              ),
+            )}
           </>
         ) : (
           <div className={`${gridClass} flat-categories`}>
@@ -156,17 +195,9 @@ function GroupTabs({ active, onChange, selected }: { active: string; onChange: (
   );
 }
 
-function GroupHeading({ group, selected }: { group: CategoryGroup; selected: string[] }) {
+function groupNote(group: CategoryGroup, selected: string[]): string {
+  const total = group.items.length + group.open.length;
+  if (!total) return "قريبًا";
   const count = chosenIn(group, selected);
-  return (
-    <h3 className="group-heading">
-      <span aria-hidden="true">{group.icon}</span>
-      {group.name}
-      <small>
-        {group.items.length + group.open.length === 0
-          ? "قريبًا"
-          : `${count > 0 ? `اخترت ${count.toLocaleString("ar-SA")} من ` : ""}${(group.items.length + group.open.length).toLocaleString("ar-SA")}`}
-      </small>
-    </h3>
-  );
+  return `${count > 0 ? `اخترت ${count.toLocaleString("ar-SA")} من ` : ""}${total.toLocaleString("ar-SA")}`;
 }

@@ -1,0 +1,89 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { categories, challengeList, choiceFor, choiceImage, type Choice } from "./catalog";
+import { CategorySections } from "./CategoryGroups";
+import { api } from "./client";
+import { Dialog } from "./Dialog";
+import { isExplained, questionTitle, type Question } from "./engine";
+import { OpenArt } from "./MatchExtras";
+import { localTrial } from "./trial";
+
+/** «تجربة فئة»: one fixed question of every category, free and without an account. */
+export function TrialPage({ base }: { base: string }) {
+  const [id, setId] = useState<string | null>(null);
+  const choice = id ? choiceFor(id) : undefined;
+  const card = (c: { id: string; name: string }, image: string): ReactNode => (
+    <button type="button" key={c.id} className="category-choice" onClick={() => setId(c.id)}>
+      <img src={image} alt="" loading="lazy" width="100" height="100" />
+      <span>{c.name}</span>
+      <b aria-hidden="true">▶</b>
+    </button>
+  );
+  const challenges = challengeList.flatMap((e) => [e.choice, ...(e.children ?? [])]);
+  return (
+    <main className="categories-page">
+      <div className="toolbar">
+        <h1>جرّب الفئات</h1>
+        <a href="#">الرئيسية</a>
+      </div>
+      <p>اضغط أي فئة ويطلع لك سؤال واحد منها عشان تعرف فكرتها. مجانًا وبدون حساب.</p>
+      <section className="panel category-picker">
+        <CategorySections
+          selected={[]}
+          gridClass="category-choices"
+          before={(shows, section) => {
+            const shown = challenges.filter((c) => shows(c.id, c.name));
+            return shown.length > 0 && section({ id: "challenges", icon: "🎯", name: "التحديات" }, <div className="category-choices list-choices">{shown.map((c) => card(c, choiceImage(c)))}</div>);
+          }}
+          renderCard={(c) => card(c, `./redesign/categories/${c.id}.webp`)}
+          renderOpen={(c) => card(c, choiceImage(c))}
+          renderSoon={() => null}
+        />
+      </section>
+      {choice && <TrialDialog key={choice.id} base={base} choice={choice} onClose={() => setId(null)} />}
+    </main>
+  );
+}
+
+function TrialDialog({ base, choice, onClose }: { base: string; choice: Choice; onClose: () => void }) {
+  const [question, setQuestion] = useState<Question | null>(null);
+  const [error, setError] = useState("");
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [shown, setShown] = useState(false);
+  const banked = categories.some((c) => c.id === choice.id);
+  useEffect(() => {
+    if (!banked) { setQuestion(localTrial(choice.id)); return; }
+    if (!base) return;
+    let live = true;
+    api<{ question: Question }>(base, `/questions/trial?category=${choice.id}`)
+      .then((r) => { if (live) setQuestion(r.question); })
+      .catch((e: Error) => { if (live) setError(e.message); });
+    return () => { live = false; };
+  }, [base, choice.id, banked]);
+  const explained = isExplained(question);
+  const tapping = question !== null && !question.open && !explained && question.options.length === 4;
+  return (
+    <Dialog title={`تجربة ${choice.name}`} wide onClose={onClose}>
+      {error && <p className="error" role="alert">{error}</p>}
+      {!question && !error && <p role="status">نجيب السؤال…</p>}
+      {question && (
+        <div className="trial question">
+          <h2 className={question.open?.kind === "dots" ? "dotless" : question.open?.kind === "plot" ? "story" : ""}>{questionTitle(question)}</h2>
+          {explained && <p>{question.mime ? "لاعب من الفريق يشوف الكلمة ويمثّلها بدون صوت، وفريقه يخمّن." : "لاعب من الفريق يشوف الكلمة ويشرحها بدون ما يقولها، وفريقه يخمّن."}</p>}
+          <OpenArt question={question} revealed={shown} hint={question.career?.hint} />
+          {tapping && (
+            <div className="options">
+              {question.options.map((option, i) => (
+                <button type="button" key={i} disabled={chosen !== null} className={chosen !== null && option === question.answer ? "correct" : chosen === option ? "selected" : ""} onClick={() => { setChosen(option); setShown(true); }}>
+                  <span>{["أ", "ب", "ج", "د"][i]}</span>{option}
+                </button>
+              ))}
+            </div>
+          )}
+          {!tapping && !shown && <button type="button" className="primary" onClick={() => setShown(true)}>{explained ? "عرض الكلمة" : "كشف الإجابة"}</button>}
+          {shown && <p className="shown-answer" role="status">{chosen !== null && (chosen === question.answer ? "✅ صح! " : "❌ ")}<b>{explained ? "الكلمة:" : "الإجابة:"}</b> {question.answer}</p>}
+          {shown && <button type="button" className="primary dialog-done" onClick={onClose}>جرّب فئة ثانية</button>}
+        </div>
+      )}
+    </Dialog>
+  );
+}

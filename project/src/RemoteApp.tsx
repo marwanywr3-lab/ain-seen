@@ -1,7 +1,5 @@
 import { GameBoard } from "./GameBoard";
-import { GuessEyes, GuessJudge, GuessStart, GuessTopicPick } from "./GuessRound";
 import { FinishScreen } from "./FinishScreen";
-import { ScoreCorrection } from "./ScoreCorrection";
 import { AccountControls } from "./AccountControls";
 import { useAccountLibrary } from "./account";
 import { Welcome } from "./Welcome";
@@ -10,10 +8,8 @@ import { MyGames, useArchiveGame } from "./GameArchive";
 import { OfflineApp } from "./OfflineApp";
 import { currentToken } from "./auth-token";
 import { CategoriesPage } from "./CategoriesPage";
-import { GuessGame } from "./GuessGame";
-import { GuessOffline } from "./GuessOffline";
-import { MimeOffline } from "./MimeOffline";
-import { MimeEyes, MimeSeconds, MimeStage, MimeTypePick } from "./MimeRound";
+import { GuessGame, RoomMode, TopicPick } from "./GuessGame";
+import { ExplainOffline } from "./ExplainOffline";
 import { handCategories, type PlayMode } from "./picked";
 import { CategoryPicker } from "./CategoryPicker";
 import { NewCategories } from "./NewCategories";
@@ -22,9 +18,12 @@ import { ResumeMatch, noteRoom } from "./ResumeMatch";
 import { SoloChallenge } from "./SoloChallenge";
 import { QuestionDashboard } from "./QuestionDashboard";
 import { QuestionSuggestion } from "./QuestionSuggestion";
-import { DEFAULT_QUESTION_COUNT, choiceFor, choiceImage, guessChallenge, mimeChallenge, hasMime, hasTable, isGuessGame, isMimeGame, validChoiceCount } from "./catalog";
-import { TableSeconds } from "./TableSeconds";
-import { ReportButton } from "./ReportButton";
+import { TrialPage } from "./TrialPage";
+import { choiceFor, choiceImage, DEFAULT_CHOICES, GUESS_GAME, guessChallenge, hasExplainer, HOST_ONLY, isGuessGame, isMimeGame, MIME_GAME, mimeChallenge, needsHost, totalQuestions } from "./catalog";
+import { Dialog } from "./Dialog";
+import { ExplainSeconds, HelperPicker, MatchSettings, ReboundSeconds } from "./MatchSettings";
+import { QuestionStage } from "./QuestionStage";
+import { ScoreCards } from "./ScoreCards";
 import {
   createContext,
   useContext,
@@ -34,9 +33,9 @@ import {
   useState,
 } from "react";
 import { api, useServiceUrl, useRoom } from "./client";
-import type { Mode, Role, RoomCommand, RoomView } from "./protocol";
-import { cardHelp, cardNames, DEFAULT_MIME_SECONDS, TABLE_SECONDS, DEFAULT_TURN_SECONDS, mainSeconds, defaultHelpers,helperCards, HELPERS_PER_TEAM, answeredByChoice, choiceCards, fitHelpers, other, type JokerCard, type TeamId } from "./engine";
-import { AwardControls, ChoiceAnswers, ChoicesOption, FloorOption, QuestionCountOption, HelperNotices, HelperPicker, HelperTrays, OpenArt, RevealControls, BackButton } from "./MatchExtras";
+import type { Mode, ParticipantView, RoomCommand, RoomView } from "./protocol";
+import { cardHelp, cardNames, helperCards, choiceCards, isExplained, type TeamId } from "./engine";
+import type { MatchOptions } from "./match-options";
 import { Admin } from "./admin";
 import { create as createQR } from "qrcode";
 import { roomJoinUrl, readJoinCode } from "./room-links";
@@ -45,43 +44,6 @@ const wordmark = "./redesign/brand/bulbul-head.png";
 const ReducedMotion = createContext(false);
 function initialReducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-function TurnDuration({
-  value,
-  onChange,
-  disabled = false,
-}: {
-  value: number;
-  onChange: (seconds: number) => void;
-  disabled?: boolean;
-}) {
-  const [draft, setDraft] = useState(value);
-  useEffect(() => setDraft(value), [value]);
-  return (
-    <label className="turn-duration">
-      <span>
-        مدة الدور: <output>{draft.toLocaleString("ar-SA")} ثانية</output>
-      </span>
-      <input
-        type="range"
-        min="20"
-        max="120"
-        step="1"
-        value={draft}
-        aria-label="مدة الدور بالثواني"
-        aria-valuetext={`${draft} ثانية`}
-        disabled={disabled}
-        onChange={(e) => setDraft(Number(e.target.value))}
-        onPointerUp={(e) => onChange(Number(e.currentTarget.value))}
-        onKeyUp={(e) => onChange(Number(e.currentTarget.value))}
-        onBlur={(e) => {
-          if (Number(e.currentTarget.value) !== value)
-            onChange(Number(e.currentTarget.value));
-        }}
-      />
-      <small>٢٠ ثانية — ١٢٠ ثانية · تُعتمد قبل بدء المباراة</small>
-    </label>
-  );
 }
 function Animation({
   kind,
@@ -279,8 +241,7 @@ export default function RemoteApp() {
     "الفريق الأزرق",
   ]);
   const [categoryIds, setCategoryIds] = useState<string[]>([]);
-  const [mode, setMode] = useState<Mode>("phones");
-  const [hostless, setHostless] = useState(false);
+  const [mode, setMode] = useState<Mode | "duo">("duo");
   const [join, setJoin] = useState(() => readJoinCode(location.hash));
   const [joinName, setJoinName] = useState("");
   const [error, setError] = useState("");
@@ -295,7 +256,7 @@ export default function RemoteApp() {
   useEffect(() => {
     if (route === "#online") document.getElementById("online-setup")?.scrollIntoView();
     else if (route === "#guess-card" || route === "#mime-card") document.getElementById(route.slice(1))?.scrollIntoView({ block: "center" });
-    else if (["#categories", "#offline", "#solo", "#guess", "#guess-offline", "#mime", "#mime-offline"].includes(route)) window.scrollTo(0, 0);
+    else if (["#categories", "#trial", "#suggest", "#offline", "#solo", "#guess", "#guess-offline", "#mime", "#mime-offline"].includes(route)) window.scrollTo(0, 0);
   }, [route]);
   const playWith = (play: PlayMode, ids: string[]) => {
     if (play === "online") setCategoryIds(ids);
@@ -331,14 +292,14 @@ export default function RemoteApp() {
       setCreating(false);
     }
   };
-  const create = async (ids: string[] = categoryIds, noHost = hostless) => {
+  const create = async (ids: string[] = categoryIds) => {
     try {
       setCreating(true);
       const token = await currentToken();
       const data = await api<{ code: string; keys: Record<string, string> }>(
         base,
         "/rooms",
-        { method: "POST", headers: token ? { Authorization: `Bearer ${token}` } : {}, body: JSON.stringify({ names, mode: noHost ? "phones" : mode, hostless: noHost, categoryIds: ids, asked: askedQuestions() }) },
+        { method: "POST", headers: token ? { Authorization: `Bearer ${token}` } : {}, body: JSON.stringify({ names, mode: mode === "duo" ? "phones" : mode, hostless: mode === "duo", categoryIds: ids, asked: askedQuestions() }) },
       );
 
       location.hash = `room=${data.code}&key=${data.keys.host}`;
@@ -350,8 +311,8 @@ export default function RemoteApp() {
       setCreating(false);
     }
   };
-  // Guests invited to a room, the display screen and the admin page need no account.
-  const openToGuests = Boolean(code || invitedCode) || route === "#admin";
+  // Guests invited to a room, the display screen, the category trials, suggestions and the admin page need no account.
+  const openToGuests = Boolean(code || invitedCode) || ["#admin", "#trial", "#suggest"].includes(route);
   if (!openToGuests && account.enabled) {
     if (!account.authLoaded && !authTimedOut) return <p className="welcome-loading" role="status">لحظة…</p>;
     if (account.authLoaded && !account.userId) return <Welcome base={base} />;
@@ -377,6 +338,8 @@ export default function RemoteApp() {
         <MyData />
       ) : route === "#categories" ? (
         <CategoriesPage onPlay={playWith} />
+      ) : route === "#trial" ? (
+        <TrialPage base={base} />
       ) : route === "#suggest" ? (
         <QuestionSuggestion base={base} />
       ) : route === "#solo" ? (
@@ -384,9 +347,9 @@ export default function RemoteApp() {
       ) : route === "#offline" ? (
         <OfflineApp />
       ) : route === "#guess-offline" ? (
-        <GuessOffline names={names} />
+        <ExplainOffline key="guess" kind="guess" names={names} />
       ) : route === "#mime-offline" ? (
-        <MimeOffline names={names} />
+        <ExplainOffline key="mime" kind="mime" names={names} />
       ) : route === "#guess" || route === "#mime" ? (
         <GuessGame
           kind={route === "#mime" ? "mime" : "guess"}
@@ -397,7 +360,7 @@ export default function RemoteApp() {
           disabled={!serviceReady}
           creating={creating}
           error={error}
-          onCreate={() => void create([route === "#mime" ? mimeChallenge.id : guessChallenge.id], false)}
+          onCreate={() => void create([route === "#mime" ? MIME_GAME : GUESS_GAME])}
         />
       ) : route === "#admin" ? (
         <QuestionDashboard base={base} />
@@ -452,7 +415,8 @@ export default function RemoteApp() {
                 <a className="offline-action" href="#offline">العب أوفلاين</a>
                 <a className="solo-action" href="#guess-card">تحدي التخمين</a>
                 <a className="solo-action" href="#mime-card">بدون صوت</a>
-                <a className="solo-action" href="#solo">تحدي فردي (٣ دقائق)</a>
+                <a className="solo-action" href="#solo">تحدي فردي</a>
+                <a className="solo-action" href="#trial">جرّب فئة</a>
               </div>
               <div className="hero-ecosystem">
                 <a className="eco-card eco-class" href="https://bulbul-class.marwanbarbood.com">
@@ -493,25 +457,11 @@ export default function RemoteApp() {
                 onChange={(e) => setNames([names[0], e.target.value])}
               />
             </label>
-            <label>
-              طريقة اللعب
-              <select
-                value={hostless ? "duo" : mode}
-                onChange={(e) => {
-                  setHostless(e.target.value === "duo");
-                  if (e.target.value !== "duo") setMode(e.target.value as Mode);
-                }}
-              >
-                <option value="duo">جوال لكل فريق · بدون مقدم</option>
-                <option value="phones">جوال لكل قائد + مقدم</option>
-                <option value="single">شاشة واحدة مع مقدم</option>
-              </select>
-            </label>
-            {hostless && <p>أنت قائد الفريق الأحمر، وأول جوال يدخل بالرمز يصير قائد الأزرق.</p>}
-            <p>اختر من ٦ إلى ١٦ فئة من القائمة أدناه ثم أنشئ الجلسة.</p>
+            <RoomMode value={mode} onChange={setMode} />
+            <p>{categoryIds.length ? `فئاتك المختارة (${categoryIds.length.toLocaleString("ar-SA")}) تدخل معك الغرفة، وتقدر تغيّرها هناك.` : "تنشئ الجلسة أول، وبعدها تختارون الفئات والإعدادات داخل الغرفة."}</p>
             <button
               className="primary"
-              disabled={creating || !serviceReady || !validChoiceCount(categoryIds.length)}
+              disabled={creating || !serviceReady || names.some((n) => !n.trim())}
               onClick={() => void create()}
             >
               {creating ? "نجهز الغرفة…" : "أنشئ جلسة ←"}
@@ -565,30 +515,17 @@ export default function RemoteApp() {
               </p>
             )}
           </section>
-          <CategoryPicker
-            value={categoryIds}
-            onChange={setCategoryIds}
-            disabled={creating}
-          >
-            <button
-              className="primary"
-              disabled={creating || !serviceReady || !validChoiceCount(categoryIds.length)}
-              onClick={() => void create()}
-            >
-              {creating ? "نجهز الغرفة…" : "أنشئ الجلسة بالفئات المختارة ←"}
-            </button>
-          </CategoryPicker>
           </>)}
           <section className="helpers-info panel" id="helpers" aria-labelledby="helpers-title">
             <h2 id="helpers-title">وسائل المساعدة</h2>
-            <p>كل فريق يختار ثلاث وسائل قبل المباراة، وكل وسيلة تُستخدم مرة واحدة.</p>
+            <p>تختارون وسائل المباراة قبل البداية، من ثلاث إلى كل الوسائل، وتكون نفسها للفريقين. كل وسيلة تُستخدم مرة واحدة لكل فريق.</p>
             <ul>
               {helperCards.map((card) => (
                 <li key={card}><b>{cardNames[card]}:</b> {cardHelp[card]}{choiceCards.includes(card) ? " (تظهر مع تفعيل الخيارات)" : ""}</li>
               ))}
             </ul>
           </section>
-          <section className="how-to-play panel" id="how-to-play"><h2>طريقة اللعب</h2><p>اختاروا من ٦ إلى ١٦ فئة، لكل فئة ستة أسئلة بقيم ٢٠٠ و٤٠٠ و٦٠٠. جاوبوا بصوت عالي، وبعد كشف الإجابة يتحدد الفريق اللي ياخذ النقاط أو بدون نقاط. تقدرون تلعبون بمقدم أو بجوالين بدون مقدم. وإذا فعّلتوا الخيارات من الإعدادات، تجاوبون باختيار واحد من أربعة ويصير فيه خطف.</p><a href="#offline">العب على شاشة واحدة دون إنترنت</a></section>
+          <section className="how-to-play panel" id="how-to-play"><h2>طريقة اللعب</h2><p>حددوا عدد الفئات من فئة إلى ١٦، ولكل فئة ٣ أو ٦ أو ٩ أو ١٢ سؤال بقيم ٢٠٠ و٤٠٠ و٦٠٠. الفريق صاحب السؤال يجاوب أول، وبعده ينتقل نفس السؤال للفريق الثاني في وقت الارتداد، ثم تنكشف الإجابة. إذا جاوب أصحاب السؤال صح فالنقاط لهم، وإذا غلطوا وجاوب الثاني صح ياخذها هو. مع مقدم: هو يكشف الإجابة ويعطي النقاط. بدون مقدم: النظام يحسبها لحاله.</p><a href="#offline">العب على شاشة واحدة دون إنترنت</a></section>
           <section className="about-game panel" id="about"><h2>عن لعبة بلبل 🎮</h2><p><b>بلبل</b> لعبة مسابقات وتحديات جماعية، تجمع بين المتعة والحماس والمنافسة في أجواء مليئة بالتحدي والضحك!</p><p>اختبر معلوماتك، وتحدَّ أصدقاءك وعائلتك في مجموعة متنوعة من الفئات والأسئلة، واجمع النقاط لتثبت أن فريقك هو الأفضل!</p><p>صُممت بلبل لتكون تجربة ترفيهية سهلة وممتعة، تناسب الجلسات العائلية وجمعات الأصدقاء.</p><h3>👨‍💻 عن المطور</h3><p>تم تطوير وتصميم لعبة <b>بلبل</b> بواسطة <b>مروان باربود (Marwan Barbood)</b>.</p><p>الهدف من اللعبة هو تقديم تجربة عربية ممتعة تجمع الأصدقاء والعائلة بروح المنافسة والتحدي.</p><h3>🚀 جاهز للتحدي؟</h3><p>اجمع فريقك، واختر فئاتك المفضلة، وابدأ المنافسة الآن!</p><p><b>جرّب بلبل اليوم، واكتشف من هو صاحب المعلومات الأقوى بينكم! 🏆</b></p><p><b>تطوير وتصميم: مروان باربود</b><br /><i>صُنعت بشغف، لتُلعب بمتعة. ❤️</i></p></section>
         </main>
       )}
@@ -611,40 +548,40 @@ function Room({
   sessionKey: string;
 }) {
   const reducedMotion = useContext(ReducedMotion);
-  const {
-    room: r,
-    connected,
-    error,
-    send,
-    remaining,
-  } = useRoom(base, code, sessionKey);
-  const [animation, setAnimation] = useState<string | null>(null);
-  const [previous, setPrevious] = useState<{
-    phase: string;
-    round: number;
-  } | null>(null);
+  const { room: r, connected, error, send, remaining } = useRoom(base, code, sessionKey);
   const [categoryDraft, setCategoryDraft] = useState<string[] | null>(null);
+  const countKey = `bulbul-room-count-${code}`;
+  const [count, setCountState] = useState(() => Number(sessionStorage.getItem(countKey)) || 0);
+  const setCount = (next: number) => {
+    setCountState(next);
+    sessionStorage.setItem(countKey, String(next));
+  };
   const [hideHost, setHideHost] = useState(false);
-  const [helperDraft, setHelperDraft] = useState<Partial<Record<TeamId, JokerCard[]>>>({});
+  const [warning, setWarning] = useState(false);
   const s = r?.game;
-  useArchiveGame(s ?? null, r ? `room_${r.code}_${r.createdAt ?? 0}` : undefined, "online", r?.createdAt, r ? { categoryIds: r.categoryIds, roomMode: String(r.mode) } : undefined);
+  useArchiveGame(s ?? null, r ? `room_${r.code}_${r.createdAt ?? 0}` : undefined, "online", r?.createdAt, r ? { categoryIds: r.categoryIds, roomMode: r.hostless ? "duo" : r.mode } : undefined);
   useEffect(() => {
     if (r) noteRoom(r.code, r.game?.phase === "FINISHED");
   }, [r]);
   const host = r?.role === "host";
   useEffect(() => {
-    if (!s) return;
-    if (reducedMotion) {
-      setAnimation(null);
-      setPrevious({ phase: s.phase, round: s.round });
-      return;
-    }
-    setAnimation(null);
-    setPrevious({ phase: s.phase, round: s.round });
-  }, [s?.phase, s?.round, reducedMotion]);
+    // The number of categories is this device's own until the match starts; a replay arrives with its categories.
+    if (r && !count) setCount(r.categoryIds.length || DEFAULT_CHOICES);
+  }, [Boolean(r)]);
   useEffect(() => {
-    if (s?.current) (s.current.wordIds ?? [s.current.id]).forEach(noteAsked);
+    if (!s?.current) return;
+    // The id of an explained word would give it away, so it arrives with the answer.
+    if (s.current.wordIds) s.current.wordIds.forEach(noteAsked);
+    else if (!isExplained(s.current)) noteAsked(s.current.id);
   }, [s?.current?.id, s?.current?.wordIds]);
+  const saved = JSON.stringify(r?.categoryIds ?? []);
+  const wanted = JSON.stringify(categoryDraft ?? r?.categoryIds ?? []);
+  // What the host ticks is saved by itself, a moment after the last change.
+  useEffect(() => {
+    if (!host || s || !connected || !categoryDraft?.length || saved === wanted) return;
+    const timer = window.setTimeout(() => void send({ type: "SET_CATEGORIES", categoryIds: categoryDraft }), 500);
+    return () => clearTimeout(timer);
+  }, [host, Boolean(s), connected, saved, wanted, r?.revision, send]);
   if (!r)
     return (
       <main className="panel">
@@ -653,39 +590,30 @@ function Room({
         <a href="#">الرجوع</a>
       </main>
     );
-  const can = (team: TeamId) =>
-    connected &&
-    !r.paused &&
-    (r.mode === "single"
-      ? host
-      : r.role === team || (host && r.hostTeam === team));
+  const can = (team: TeamId) => (r.mode === "single" ? host : r.role === team || (host && r.hostTeam === team));
   const command = (a: RoomCommand) => {
     if (connected) void send(a);
   };
+  const setOptions = (options: Partial<MatchOptions>) => command({ type: "SET_OPTIONS", options });
   const visibleHost = host && !hideHost;
   const captain = r.role === "red" || r.role === "blue";
-  // Without a host, either captain runs the match: reveal, award, skip and next.
   const runs = r.hostless ? host || captain : visibleHost;
   const mayAsk = visibleHost || (r.mode === "phones" && (captain || Boolean(r.hostless && host)));
   const chosen = categoryDraft ?? r.categoryIds;
-  // A team that has fewer than three picked stays a local draft until it is full again.
-  const savedHelpers = r.helpers ?? { red: [...defaultHelpers], blue: [...defaultHelpers] };
-  const roomHelpers = { red: fitHelpers(savedHelpers.red, r.choices), blue: fitHelpers(savedHelpers.blue, r.choices), ...helperDraft };
-  const calling = s?.friendRemain != null && s.deadline !== null && remaining > s.friendRemain;
-  const callSeconds = calling ? Math.ceil((remaining - s!.friendRemain!) / 1000) : 0;
-  const answerLeft = calling ? s!.friendRemain! : remaining;
-  const openQuestion = s?.current?.open;
-  const tapping = s ? answeredByChoice(s, s.current) : false;
-  const guessCell = s?.cells.find((c) => c.id === s.activeId)?.kind === "guess";
   const teamNames = { red: r.names[0], blue: r.names[1] };
-  const mimeCell = s?.cells.find((c) => c.id === s.activeId)?.kind === "mime";
   const mimeRoom = isMimeGame(r.categoryIds);
   // A separate challenge game has no board, categories or helpers to set up.
   const guessRoom = isGuessGame(r.categoryIds) || mimeRoom;
   const roomName = mimeRoom ? mimeChallenge.name : guessChallenge.name;
-  const mimeSeconds = s?.mimeSeconds ?? r.mimeSeconds ?? DEFAULT_MIME_SECONDS;
-  const categoriesDirty =
-    JSON.stringify(chosen) !== JSON.stringify(r.categoryIds);
+  const missing = guessRoom ? 0 : count - chosen.length;
+  const auto = Boolean(r.auto);
+  const blocked = auto && !guessRoom && needsHost(chosen);
+  const explains = r.mode === "phones" && (guessRoom || hasExplainer(chosen));
+  const seat = captain ? (r.role as TeamId) : host ? r.hostTeam : null;
+  const people: ParticipantView[] = r.hostTeam
+    ? [{ id: "host", name: r.hostless ? "صاحب الغرفة" : "المقدم", role: r.hostTeam, connected: true }, ...r.participants]
+    : r.participants;
+  const total = totalQuestions(chosen, r.options.questionCount, r.options.listOptions).toLocaleString("ar-SA");
   return (
     <main>
       <div className="toolbar">
@@ -696,157 +624,69 @@ function Room({
           {host && r.hostless
             ? `قائد ${r.names[0]} · صاحب الغرفة`
             : host
-            ? "المقدم"
-            : r.role === "viewer"
-              ? "مشاهدة فقط"
-              : `قائد ${r.names[r.role === "red" ? 0 : 1]}`}
+              ? "المقدم"
+              : r.role === "viewer"
+                ? r.you ? "مشارك" : "مشاهدة فقط"
+                : `قائد ${r.names[r.role === "red" ? 0 : 1]}`}
         </b>
-        {host && (
-          <button onClick={() => setHideHost(!hideHost)}>
-            {hideHost ? "لوحة المشرف (Admin)" : "إخفاء أدوات المشرف"}
-          </button>
+        {host && !r.hostless && (
+          <button onClick={() => setHideHost(!hideHost)}>{hideHost ? "لوحة المشرف (Admin)" : "إخفاء أدوات المشرف"}</button>
         )}
       </div>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <p className="error" role="alert">{error}</p>}
       {(host || r.role === "viewer") && (
         <details className="room-invite" open={!s}>
           <summary>دعوة المشاركين — QR ورمز الغرفة</summary>
           <RoomCode code={code} />
         </details>
       )}
-      {!s && host && !guessRoom && (
-        <>
-          <section className="panel">
-            <h2>إعدادات المباراة</h2>
-            <TurnDuration
-              value={r.turnSeconds ?? DEFAULT_TURN_SECONDS}
-              disabled={!connected}
-              onChange={(seconds) => {
-                if (seconds !== (r.turnSeconds ?? DEFAULT_TURN_SECONDS))
-                  command({ type: "SET_TURN_SECONDS", seconds });
-              }}
-            />
-            <FloorOption
-              allowNegative={Boolean(r.allowNegative)}
-              disabled={!connected}
-              onChange={(allow) => command({ type: "SET_ALLOW_NEGATIVE", allow })}
-            />
-            <QuestionCountOption
-              count={r.questionCount ?? DEFAULT_QUESTION_COUNT}
-              disabled={!connected}
-              onChange={(count) => {
-                if (count !== (r.questionCount ?? DEFAULT_QUESTION_COUNT))
-                  command({ type: "SET_QUESTION_COUNT", count });
-              }}
-            />
-            <ChoicesOption
-              choices={Boolean(r.choices)}
-              disabled={!connected}
-              onChange={(allow) => {
-                setHelperDraft({});
-                command({ type: "SET_CHOICES", allow });
-              }}
-            />
-          </section>
-          <CategoryPicker
-            value={chosen}
-            onChange={setCategoryDraft}
-            disabled={!connected}
-          />
-          <div className="toolbar">
-            <button
-              disabled={!connected || !validChoiceCount(chosen.length) || !categoriesDirty}
-              onClick={() => {
-                command({ type: "SET_CATEGORIES", categoryIds: chosen });
-              }}
-            >
-              اعتمد الفئات
-            </button>
-            {categoriesDirty && <p>اعتمد اختيار الفئات قبل بدء المباراة.</p>}
-          </div>
-        </>
-      )}
       {!s && !host && (
         <section className="panel">
-          <h2>{guessRoom ? roomName : `فئات المباراة · ${(r.categoryIds.length * (r.questionCount ?? DEFAULT_QUESTION_COUNT)).toLocaleString("ar-SA")} سؤالًا`}</h2>
-          {!guessRoom && <p>
-            مدة الدور: {(r.turnSeconds ?? DEFAULT_TURN_SECONDS).toLocaleString("ar-SA")} ثانية{r.choices ? " · مع الخيارات" : ""}
-          </p>}
+          <h2>{guessRoom ? roomName : chosen.length ? `فئات المباراة · ${total} سؤال` : "المقدم يختار الفئات…"}</h2>
+          {!guessRoom && <p>مدة الدور: {r.options.turnSeconds.toLocaleString("ar-SA")} ثانية · الارتداد: {r.options.reboundSeconds.toLocaleString("ar-SA")} ثانية{r.options.choices || auto ? " · مع الخيارات" : ""}</p>}
           <div className="selected-categories">
-            {r.categoryIds.map((id) => {
-              const c = choiceFor(id)!;
-              return (
-                <span key={id}>
-                  <img src={choiceImage(c)} alt="" width="50" height="50" />
-                  {c.name}
-                </span>
-              );
+            {!guessRoom && r.categoryIds.map((id) => {
+              const c = choiceFor(id);
+              return c && <span key={id}><img src={choiceImage(c)} alt="" width="50" height="50" />{c.name}</span>;
             })}
           </div>
         </section>
       )}
-      {!s && host && hasMime(r.categoryIds) && (
-        <section className="panel">
-          <MimeSeconds value={mimeSeconds} disabled={!connected} onChange={(seconds) => command({ type: "SET_MIME_SECONDS", seconds })} />
+      {!s && host && !r.hostless && r.mode === "phones" && (
+        <section className="panel host-player">
+          <h2>مشاركة المقدم</h2>
+          <div className="view-switch wrap" role="group" aria-label="هل تشارك كلاعب؟">
+            {([[null, "مقدم فقط"], ["red", `ألعب مع ${r.names[0]}`], ["blue", `ألعب مع ${r.names[1]}`]] as const).map(([team, label]) => (
+              <button type="button" key={label} aria-pressed={(r.hostTeam ?? null) === team} disabled={!connected} onClick={() => command({ type: "SET_HOST_TEAM", team })}>{label}</button>
+            ))}
+          </div>
+          <p>{r.hostTeam ? "بما أنك تلعب مع فريق، الإجابات مخفية عنك والنظام هو اللي يصحح ويحسب النقاط." : "أنت تشوف الإجابات وتكشفها وتعطي النقاط."}</p>
         </section>
       )}
-      {!s && host && !guessRoom && hasTable(r.categoryIds) && (
+      {!s && host && (
         <section className="panel">
-          <TableSeconds value={r.tableSeconds ?? TABLE_SECONDS} disabled={!connected} onChange={(seconds) => command({ type: "SET_TABLE_SECONDS", seconds })} />
+          <h2>إعدادات المباراة</h2>
+          {guessRoom ? (
+            <div className="match-settings">
+              <ExplainSeconds value={r.options.mimeSeconds} disabled={!connected} onChange={(mimeSeconds) => setOptions({ mimeSeconds })} />
+              <ReboundSeconds value={r.options.reboundSeconds} disabled={!connected} onChange={(reboundSeconds) => setOptions({ reboundSeconds })} />
+            </div>
+          ) : (
+            <MatchSettings options={r.options} ids={chosen} count={count} auto={auto} disabled={!connected} onChange={setOptions} onCount={setCount} />
+          )}
         </section>
       )}
       {!s && host && !guessRoom && (
-        <section className="panel">
-          <h2>وسائل المساعدة</h2>
-          <HelperPicker
-            choices={Boolean(r.choices)}
-            names={teamNames}
-            value={roomHelpers}
-            disabled={!connected}
-            onChange={(team, cards) => {
-              const draft = { ...helperDraft };
-              if (cards.length === HELPERS_PER_TEAM) {
-                delete draft[team];
-                command({ type: "SET_HELPERS", team, cards });
-              } else draft[team] = cards;
-              setHelperDraft(draft);
-            }}
+        <>
+          <section className="panel">
+            <h2>وسائل المساعدة</h2>
+            <HelperPicker choices={auto || r.options.choices} value={r.options.helpers} disabled={!connected} onChange={(helpers) => setOptions({ helpers })} />
+          </section>
+          <CategoryPicker
+            value={chosen} onChange={setCategoryDraft} disabled={!connected} count={count} onCount={setCount} locked={auto ? HOST_ONLY : []}
+            listSettings={{ questionCount: r.options.questionCount, value: r.options.listOptions, onChange: (listOptions) => setOptions({ listOptions }) }}
           />
-        </section>
-      )}
-      {!s && host && !r.hostless && (
-        <section className="panel host-player">
-          <h2>مشاركة المقدم</h2>
-          <label htmlFor="host-team">هل تشارك كلاعب؟</label>
-          <select
-            id="host-team"
-            value={r.hostTeam ?? ""}
-            disabled={!connected}
-            onChange={(event) =>
-              command({
-                type: "SET_HOST_TEAM",
-                team: (event.target.value || null) as TeamId | null,
-              })
-            }
-          >
-            <option value="">مقدم فقط</option>
-            <option value="red">مقدم وقائد {r.names[0]}</option>
-            <option value="blue">مقدم وقائد {r.names[1]}</option>
-          </select>
-          <p>
-            تحتفظ بأدوات التقديم. عند المشاركة تُخفى عنك الإجابة الصحيحة حتى
-            انتهاء السؤال، ويُثبت اختيارك عند بداية المباراة.
-          </p>
-        </section>
-      )}
-      {r.hostTeam && !r.hostless && (
-        <p className={`pill ${r.hostTeam}`}>
-          المقدم مشارك وقائد {r.names[r.hostTeam === "red" ? 0 : 1]}
-        </p>
+        </>
       )}
       {!s ? (
         <section className="panel">
@@ -856,405 +696,91 @@ function Room({
             {(["red", "blue"] as const).map((team, i) => (
               <div className={`score ${team}`} key={team}>
                 <b>{r.names[i]}</b>
-                <span>
-                  {r.presence[team] ? "القائد متصل" : "بانتظار القائد"}
-                </span>
+                <span>{r.presence[team] ? "القائد متصل" : "بانتظار القائد"}</span>
               </div>
             ))}
           </div>
-          <LobbyMembers
-            room={r}
-            host={Boolean(host && connected)}
-            send={command}
-          />
+          <LobbyMembers room={r} host={Boolean(host && connected)} send={command} />
           {host && (
             <>
               <p>
                 {r.hostless
                   ? "تبدأ المباراة أول ما يدخل جوال الفريق الثاني بالرمز."
-                  : "المقدم حاضر دائمًا. في وضع الجوالات يلزم اتصال القائدين قبل البداية."}
+                  : r.mode === "phones" ? "عيّن قائد لكل فريق من المشاركين، ولازم الاثنين متصلين قبل البداية." : "كل شي يندار من جهازك."}
               </p>
               <div className="start-bar">
                 <button
                   className="primary"
-                  disabled={
-                    !connected ||
-                    categoriesDirty ||
-                    Object.keys(helperDraft).length > 0 ||
-                    (!guessRoom && !validChoiceCount(chosen.length)) ||
-                    (r.mode === "phones" && (!r.presence.red || !r.presence.blue))
-                  }
-                  onClick={() => command({ type: "START" })}
+                  disabled={!connected || saved !== wanted || missing !== 0 || blocked || (r.mode === "phones" && (!r.presence.red || !r.presence.blue))}
+                  onClick={() => (explains ? setWarning(true) : command({ type: "START" }))}
                 >
-                  ابدأ المباراة
+                  {guessRoom || !chosen.length ? "ابدأ المباراة" : `ابدأ المباراة · ${total} سؤال`}
                 </button>
+                {(missing !== 0 || blocked) && (
+                  <small className="start-note">
+                    {blocked ? "شيلوا الحروف وإنسان حيوان جماد: يحتاجون مقدم يحكم." : missing > 0 ? `باقي تختارون ${missing.toLocaleString("ar-SA")} من ${count.toLocaleString("ar-SA")} فئة` : `شيلوا ${(-missing).toLocaleString("ar-SA")} فئة`}
+                  </small>
+                )}
               </div>
             </>
+          )}
+          {warning && (
+            <Dialog title="قبل ما تبدأون 📹" onClose={() => setWarning(false)}>
+              <p>في مباراتكم لاعب يشرح أو يمثّل لفريقه، فلازم تكون كاميرته مفتوحة في مكالمة بينكم عشان الكل يشوفه. بلبل ما يشغّل كاميرا ولا يفتح مكالمة.</p>
+              {auto && <p>وبدون مقدم لازم يدخل الغرفة لاعب ثالث على الأقل: واحد يشرح وواحد يكتب الإجابات.</p>}
+              <div className="consent-actions">
+                <button className="primary" disabled={!connected} onClick={() => { setWarning(false); command({ type: "START" }); }}>جاهزين، ابدأ</button>
+                <button onClick={() => setWarning(false)}>رجوع</button>
+              </div>
+            </Dialog>
           )}
         </section>
       ) : (
         <>
-          <div className="scores">
-            {(["red", "blue"] as const).map((team) => (
-              <section
-                className={`score ${team} ${s.turn === team ? "current" : ""}`}
-                key={team}
-              >
-                <span>{s.teams[team].name}</span>
-                <strong key={s.teams[team].score}>
-                  {s.teams[team].score.toLocaleString("ar-SA")}
-                </strong>
-                <small>
-                  {r.mode === "phones"
-                    ? r.presence[team]
-                      ? "القائد متصل"
-                      : "القائد غير متصل"
-                    : "جلسة شاشة واحدة"}
-                </small>
-              </section>
-            ))}
-          </div>
+          <ScoreCards
+            game={s}
+            note={(team) => (r.mode === "phones" ? (r.presence[team] ? "القائد متصل" : "القائد غير متصل") : "جلسة شاشة واحدة")}
+            onEdit={visibleHost && !r.hostless && connected && ["BOARD", "RESOLUTION"].includes(s.phase) ? (team, score) => command({ type: "CORRECT_SCORE", team, score }) : undefined}
+          />
           <div className="toolbar">
             <span>
               {s.guessGame
                 ? `الجولة ${(s.phase === "BOARD" ? s.round + 1 : s.round).toLocaleString("ar-SA")}`
-                : `${s.cells.filter((c) => c.status === "exhausted").length} / ${s.cells.length.toLocaleString("ar-SA")}`}
+                : `${s.cells.filter((c) => c.status === "exhausted").length.toLocaleString("ar-SA")} / ${s.cells.length.toLocaleString("ar-SA")}`}
             </span>
-            <b>
-              {s.phase === "BOARD"
-                ? s.guessGame ? "اختيار الموضوع" : `الدور على ${s.teams[s.turn].name}`
-                : s.result || "عينك على السؤال"}
-            </b>
+            <b>الدور على {s.teams[s.turn].name}</b>
             {visibleHost && (
               <>
-                <button
-                  disabled={
-                    !connected || !["BOARD", "RESOLUTION"].includes(s.phase)
-                  }
-                  onClick={() => command({ type: "PAUSE", paused: !r.paused })}
-                >
+                <button disabled={!connected || !["BOARD", "RESOLUTION"].includes(s.phase)} onClick={() => command({ type: "PAUSE", paused: !r.paused })}>
                   {r.paused ? "استئناف" : "إيقاف بين الجولات"}
                 </button>
-                <button
-                  onClick={() => {
-                    if (confirm(s.guessGame ? "إنهاء اللعبة وإعلان النتيجة؟" : "إنهاء المباراة دون إعلان فائز؟"))
-                      command({ type: "END_MATCH" });
-                  }}
-                >
-                  إنهاء
-                </button>
+                <button onClick={() => { if (confirm(s.guessGame ? "إنهاء اللعبة وإعلان النتيجة؟" : "إنهاء المباراة دون إعلان فائز؟")) command({ type: "END_MATCH" }); }}>إنهاء</button>
               </>
             )}
           </div>
-          {r.paused && (
-            <p className="panel">استراحة قصيرة — المقدم يستأنف القيم.</p>
-          )}
+          {r.paused && <p className="panel">استراحة قصيرة — المقدم يستأنف القيم.</p>}
           {s.phase === "BOARD" && s.guessGame ? (
             <section className="question panel">
-              {s.mimeGame && <h2>الدور على {s.teams[s.turn].name}</h2>}
-              {visibleHost ? (
-                s.mimeGame ? (
-                  <MimeTypePick
-                    disabled={!connected || r.paused}
-                    onPick={(topic) => command({ type: "GUESS_ROUND", topic })}
-                  />
-                ) : (
-                  <GuessTopicPick
-                    disabled={!connected || r.paused}
-                    onPick={(topic) => command({ type: "GUESS_ROUND", topic })}
-                  />
-                )
-              ) : (
-                <h2>المقدم يختار {s.mimeGame ? "نوع الكلمة" : "موضوع الجولة"}…</h2>
-              )}
+              {visibleHost
+                ? <TopicPick kind={s.mimeGame ? "mime" : "guess"} disabled={!connected || r.paused} onPick={(topic) => command({ type: "GUESS_ROUND", topic })} />
+                : <h2>{r.hostless ? "صاحب الغرفة" : "المقدم"} يختار {s.mimeGame ? "نوع الكلمة" : "موضوع الجولة"}…</h2>}
             </section>
           ) : s.phase === "BOARD" ? (
-            <GameBoard
-              cells={s.cells}
-              enabled={can(s.turn)}
-              onSelect={(cellId) =>
-                command({ type: "SELECT_CELL", team: s.turn, cellId })
-              }
-            />
+            <GameBoard cells={s.cells} enabled={can(s.turn) && connected && !r.paused} onSelect={(cellId) => command({ type: "SELECT_CELL", team: s.turn, cellId })} />
           ) : s.phase === "FINISHED" ? (
             <FinishScreen game={s} onReplay={() => { location.hash = ""; }} />
           ) : (
             <section className="question panel">
-              {!s.guessGame && <div className="question-top">
-                <span className="pill">
-                  {s.current?.category || "سؤال التحدي"}
-                </span>
-                <span className="pill">
-                  {s.double
-                    ? "عين التحدي × ٢"
-                    : s.current?.points
-                      ? `${s.current.points} نقطة`
-                      : "قبل الكشف"}
-                </span>
-              </div>}
-              {s.phase === "PREPARE" && guessCell ? (
-                <div className="prepare">
-                  <h1>تحدي التخمين</h1>
-                  {r.mode === "phones" ? (
-                    <>
-                      <p>كل فريق يرشّح لاعب. المقدم يعيّنه قائدًا لفريقه، وتظهر على جواله كلمة الخصم.</p>
-                      {visibleHost && (
-                        <>
-                          <LobbyMembers room={r} host={connected} send={command} />
-                          <GuessStart
-                            disabled={!connected || r.paused}
-                            onStart={(seconds) => command({ type: "REVEAL_QUESTION", seconds })}
-                          />
-                        </>
-                      )}
-                    </>
-                  ) : visibleHost && s.current?.guess ? (
-                    <GuessEyes
-                      key={s.round}
-                      words={s.current.guess}
-                      names={teamNames}
-                      disabled={!connected || r.paused}
-                      onStart={(seconds) => command({ type: "REVEAL_QUESTION", seconds })}
-                    />
-                  ) : (
-                    <p>في الشاشة الواحدة يشغّل المقدم هذه الجولة، ويلزم اختيار «مقدم فقط» قبل المباراة.</p>
-                  )}
+              {s.phase !== "PREPARE" && s.current && !s.guessGame && (
+                <div className="question-top">
+                  <span className="pill">{s.current.category}</span>
+                  <span className="pill">{s.double ? "دبل × ٢" : `${s.current.points.toLocaleString("ar-SA")} نقطة`}</span>
                 </div>
-              ) : s.phase === "PREPARE" && mimeCell ? (
-                <div className="prepare">
-                  <h1>بدون صوت</h1>
-                  {r.mode === "phones" ? (
-                    <>
-                      {s.current?.mimeWord ? (
-                        <div className="guess-card">
-                          <p>{s.current.question} — كلمتك (لا تقولها):</p>
-                          <strong className="guess-word">{s.current.mimeWord}</strong>
-                          <button
-                            className="primary"
-                            disabled={!connected || r.paused}
-                            onClick={() => command({ type: "MIME_START", team: s.turn })}
-                          >
-                            تم
-                          </button>
-                        </div>
-                      ) : (
-                        <p>{teamNames[s.turn]} يرشّحون لاعب يمثّل، والمقدم يعيّنه قائدًا لفريقه فتظهر الكلمة على جواله.</p>
-                      )}
-                      {visibleHost && (
-                        <>
-                          <LobbyMembers room={r} host={connected} send={command} />
-                          {s.current?.answer && (
-                            <details>
-                              <summary>للمقدم فقط: الكلمة</summary>
-                              {s.current.answer}
-                            </details>
-                          )}
-                          {!s.current?.mimeWord && (
-                            <button
-                              disabled={!connected || r.paused}
-                              onClick={() => command({ type: "MIME_START", team: s.turn })}
-                            >
-                              ابدأ العد
-                            </button>
-                          )}
-                        </>
-                      )}
-                    </>
-                  ) : visibleHost && s.current?.answer ? (
-                    <>
-                      <p>{s.current.question}</p>
-                      <MimeEyes
-                        key={s.round}
-                        word={s.current.answer}
-                        names={teamNames}
-                        turn={s.turn}
-                        disabled={!connected || r.paused}
-                        onDone={() => command({ type: "MIME_START", team: s.turn })}
-                      />
-                    </>
-                  ) : (
-                    <p>في الشاشة الواحدة يشغّل المقدم هذه الجولة، ويلزم اختيار «مقدم فقط» قبل المباراة.</p>
-                  )}
-                </div>
-              ) : s.phase === "PREPARE" ? (
-                <div className="prepare">
-                  <h1>جاهزين للتحدي؟</h1>
-                  <p>قرار عين التحدي قبل ما ينكشف السؤال.</p>
-                  <HelperTrays game={s} calling={false} can={can} onUse={(team, card) => command({ type: "USE_JOKER", team, card })} />
-                  <HelperNotices game={s} calling={false} callSeconds={0} />
-                  <button
-                    disabled={!can(s.turn) || s.teams[s.turn].doubleUsed}
-                    onClick={() =>
-                      command({ type: "TRIGGER_DOUBLE_DOWN", team: s.turn })
-                    }
-                  >
-                    {s.double
-                      ? "عين التحدي مفعّلة"
-                      : s.teams[s.turn].doubleUsed
-                        ? "عين التحدي مستهلكة"
-                        : "فعّل عين التحدي × ٢"}
-                  </button>
-                  {mayAsk && (
-                    <>
-                      <p>قرروا الوسائل قبل ما تكشفون السؤال.</p>
-                      <button
-                        className="primary"
-                        disabled={!connected || r.paused}
-                        onClick={() => command({ type: "REVEAL_QUESTION" })}
-                      >
-                        اكشف السؤال وابدأ الوقت
-                      </button>
-                    </>
-                  )}
-                </div>
-              ) : (
-                <>
-                  {s.suddenDeath && <p className="pill">سؤال الفاصل</p>}
-                  {/* One struck choice with no second try left means a choice was already tapped. */}
-                  {runs && s.phase === "MAIN" && !s.suddenDeath && !guessCell && !mimeCell && !(tapping && s.hidden?.length === 1) && (
-                    <BackButton disabled={!connected || r.paused} onBack={() => command({ type: "SKIP_QUESTION" })} />
-                  )}
-                  <div className="question-title-row"><h2 className={openQuestion?.kind === "dots" ? "dotless" : openQuestion?.kind === "plot" ? "story" : ""}>{s.current?.question}</h2>{s.current && !guessCell && !mimeCell && <ReportButton question={s.current} />}</div>
-                  <OpenArt open={openQuestion} revealed={s.phase === "ANSWER" || s.phase === "RESOLUTION"} />
-                  {mimeCell && s.phase === "MAIN" && (
-                    <>
-                      {s.current?.mimeWord && r.mode === "phones" && (
-                        <div className="guess-card">
-                          <p>كلمتك (مثّلها ولا تقولها):</p>
-                          <strong className="guess-word">{s.current.mimeWord}</strong>
-                        </div>
-                      )}
-                      <MimeStage
-                        remaining={remaining}
-                        seconds={mimeSeconds}
-                        name={teamNames[s.turn]}
-                        disabled={!connected || r.paused}
-                        onResult={visibleHost ? (correct) => command({ type: "JUDGE", correct }) : undefined}
-                      />
-                      {visibleHost && r.mode === "phones" && s.current?.answer && (
-                        <details>
-                          <summary>للمقدم فقط: الكلمة</summary>
-                          {s.current.answer}
-                        </details>
-                      )}
-                    </>
-                  )}
-                  {s.deadline !== null && !mimeCell && (
-                    <div
-                      className={`timer ${remaining < 5000 ? "urgent" : ""}`}
-                    >
-                      <strong>
-                        {Math.ceil(answerLeft / 1000).toLocaleString("ar-SA")}
-                      </strong>
-                      <div className="track">
-                        <i
-                          style={{
-                            width: `${Math.min(100, (answerLeft / (s.phase === "SUDDEN_ANSWER" ? 5000 : s.phase === "STEAL_BUZZ" || s.phase === "STEAL_ANSWER" ? 7000 : (guessCell ? s.guessSeconds || 20 : mainSeconds(s, s.current)) * 1000)) * 100)}%`,
-                          }}
-                        />
-                      </div>
-                      <small>
-                        {s.phase === "STEAL_BUZZ" ? "انتظار بزر الخطف" : s.answerTeam ? `دور ${s.teams[s.answerTeam].name}` : ""}
-                      </small>
-                    </div>
-                  )}
-                  {s.current?.opponentWord && (
-                    <div className="guess-card">
-                      <p>كلمة الخصم (لا تقولها). أنت تخمّن كلمتك اللي عنده:</p>
-                      <strong className="guess-word">{s.current.opponentWord}</strong>
-                    </div>
-                  )}
-                  {guessCell && s.phase === "MAIN" && (
-                    <>
-                      <p>اسألوا أسئلة جوابها «نعم» أو «لا». أول من يخمّن كلمته ياخذ الجولة.</p>
-                      {visibleHost && r.mode === "phones" && s.current?.guess && (
-                        <details>
-                          <summary>للمقدم فقط: الكلمتان</summary>
-                          {teamNames.red}: {s.current.guess.red} · {teamNames.blue}: {s.current.guess.blue}
-                        </details>
-                      )}
-                      {visibleHost && (
-                        <GuessJudge
-                          names={teamNames}
-                          disabled={!connected || r.paused}
-                          onResult={(winner) => command({ type: "GUESS_RESULT", winner })}
-                        />
-                      )}
-                    </>
-                  )}
-                  <HelperNotices game={s} calling={calling} callSeconds={callSeconds} />
-                  {tapping && (
-                      <ChoiceAnswers
-                        key={`${s.round}-${s.phase}-${s.current?.id}-${s.hidden?.length ?? 0}`}
-                        game={s}
-                        confirm
-                        can={can}
-                        onSubmit={(team, index) => command({ type: "SUBMIT_ANSWER", team, index })}
-                        onSteal={(team) => command({ type: "BUZZ_STEAL", team })}
-                        onSudden={(team) => command({ type: "BUZZ_SUDDEN", team })}
-                      />
-                  )}
-                  {s.phase === "MAIN" && !tapping && !guessCell && !mimeCell && (
-                    <>
-                      {s.deadline === null && s.result && <p role="status">{s.result}</p>}
-                      <p>{s.current?.open?.kind === "table" ? "كمّلوا الجدول." : "جاوبوا بصوت عالي."}</p>
-                      {runs && (
-                        <RevealControls disabled={!connected || r.paused} onReveal={() => command({ type: "REVEAL_ANSWER" })} />
-                      )}
-                    </>
-                  )}
-                  {s.phase === "ANSWER" && (
-                    <>
-                      <p className="shown-answer"><b>الإجابة:</b> {s.current?.answer}</p>
-                      {runs ? (
-                        <AwardControls
-                          title={s.current?.open?.kind === "table" ? "من فاز بالجدول؟" : undefined}
-                          names={teamNames}
-                          only={s.coffin ? other(s.turn) : null}
-                          disabled={!connected || r.paused}
-                          onAward={(winner) => command({ type: "AWARD", winner })}
-                        />
-                      ) : (
-                        <p>المقدم يحدد من ياخذ النقاط…</p>
-                      )}
-                    </>
-                  )}
-                  {s.phase === "RESOLUTION" && (
-                    <div className="resolution">
-                      <h2>{s.result}</h2>
-                      {!s.current?.guess && <p><b>السؤال:</b> {s.current?.question}</p>}
-                      {s.current?.guess ? (
-                        <b>كلمة {teamNames.red}: {s.current.guess.red} · كلمة {teamNames.blue}: {s.current.guess.blue}</b>
-                      ) : (
-                        <b>{s.current?.mime ? "الكلمة" : "الإجابة"}: {s.current?.answer}</b>
-                      )}
-                      {visibleHost && <ScoreCorrection key={s.current?.id} teams={s.teams} onCorrect={(team, score) => command({ type: "CORRECT_SCORE", team, score })} />}
-                      {runs && (
-                        <button
-                          className="primary"
-                          disabled={!connected || r.paused}
-                          onClick={() => command({ type: "RESOLVE_ROUND" })}
-                        >
-                          {s.guessGame ? "جولة جديدة ←" : "التالي ←"}
-                        </button>
-                      )}
-                    </div>
-                  )}
-                  {s.phase === "MAIN" && !s.suddenDeath && !guessCell && !mimeCell && (
-                    <HelperTrays game={s} calling={calling} can={can} onUse={(team, card) => command({ type: "USE_JOKER", team, card })} />
-                  )}
-                  {visibleHost &&
-                    !guessCell &&
-                    !mimeCell &&
-                    s.current?.answer &&
-                    !["ANSWER", "RESOLUTION"].includes(s.phase) && (
-                      <details>
-                        <summary>للمقدم فقط: الإجابة الصحيحة</summary>
-                        {s.current.answer}
-                      </details>
-                    )}
-                </>
               )}
+              <QuestionStage
+                game={s} remaining={remaining} disabled={!connected || r.paused} can={can} host={visibleHost && !s.auto} runs={runs} mayAsk={mayAsk}
+                me={{ id: r.you, seat }} people={people} confirm dispatch={command}
+              />
             </section>
           )}
           {visibleHost && (
@@ -1267,7 +793,7 @@ function Room({
                 <summary>سجل النقاط</summary>
                 {s.audit.map((a, i) => (
                   <p key={i}>
-                    الجولة {a.round} · {s.teams[a.team].name} · {a.reason} ·{" "}
+                    {a.round ? `الجولة ${a.round}` : "من اللوحة"} · {s.teams[a.team].name} · {a.reason} ·{" "}
                     {a.delta > 0 ? "+" : ""}
                     {a.delta} ← {a.after}
                   </p>
@@ -1276,14 +802,6 @@ function Room({
             </>
           )}
         </>
-      )}
-      {animation && s && !reducedMotion && (
-        <Animation
-          kind={animation}
-          name={s.teams[s.turn].name}
-          color={s.turn}
-          onEnd={() => setAnimation(null)}
-        />
       )}
     </main>
   );

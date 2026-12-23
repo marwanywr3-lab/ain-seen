@@ -1,19 +1,27 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { api, useServiceUrl } from "./client";
-import { reportReasons, type ReportReason } from "./report-reasons";
+import { Dialog } from "./Dialog";
+import { REPORT_DETAILS, reportReasons, type ReportReason } from "./report-reasons";
 
 type Reported = { id: number; category: string; question: string; answer?: string; open?: { image?: string } };
 
-/** «إبلاغ» beside a question. The report carries the question only, nothing about who sent it. */
+/** «إبلاغ» beside a question. The report carries the question and what was written, nothing about who sent it. */
 export function ReportButton({ question }: { question: Reported }) {
   const { base } = useServiceUrl();
   const [open, setOpen] = useState(false);
-  const [state, setState] = useState<{ id: number; message: string; done: boolean } | null>(null);
+  const [reason, setReason] = useState<ReportReason | null>(null);
+  const [details, setDetails] = useState("");
+  const [sent, setSent] = useState<number | null>(null);
+  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   if (!base) return null;
-  const mine = state?.id === question.id ? state : null;
-  const send = async (reason: ReportReason) => {
+  const done = sent === question.id;
+  const ready = reason !== null && (reason !== "other" || details.trim() !== "");
+  const send = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!ready) return;
     setBusy(true);
+    setError("");
     try {
       const image = question.open?.image;
       await api(base, "/questions/report", {
@@ -24,29 +32,40 @@ export function ReportButton({ question }: { question: Reported }) {
           question: image ? `${question.question} [${image}]` : question.question,
           answer: question.answer ?? "",
           reason,
+          details: details.trim(),
         }),
       });
-      setState({ id: question.id, message: "وصلنا بلاغك، شكرًا", done: true });
+      setSent(question.id);
       setOpen(false);
+      setReason(null);
+      setDetails("");
     } catch (e) {
-      setState({ id: question.id, message: (e as Error).message, done: false });
+      setError((e as Error).message);
     } finally {
       setBusy(false);
     }
   };
   return (
     <div className="question-report-box">
-      <button type="button" className="question-report" aria-expanded={open} disabled={mine?.done} onClick={() => setOpen(!open)}>
-        ⚑ {mine?.done ? "تم الإبلاغ" : "إبلاغ"}
-      </button>
-      {open && !mine?.done && (
-        <div className="question-report-reasons" role="group" aria-label="سبب الإبلاغ">
-          {Object.entries(reportReasons).map(([id, label]) => (
-            <button type="button" key={id} disabled={busy} onClick={() => void send(id as ReportReason)}>{label}</button>
-          ))}
-        </div>
+      <button type="button" className="question-report" disabled={done} onClick={() => setOpen(true)}>⚑ {done ? "وصلنا بلاغك، شكرًا" : "إبلاغ"}</button>
+      {open && (
+        <Dialog title="بلاغ عن السؤال" onClose={() => setOpen(false)}>
+          <form onSubmit={send}>
+            <div className="report-reasons" role="group" aria-label="سبب الإبلاغ">
+              {(Object.entries(reportReasons) as [ReportReason, string][]).map(([id, label]) => (
+                <button type="button" key={id} className={reason === id ? "chosen" : ""} aria-pressed={reason === id} onClick={() => setReason(id)}>{label}</button>
+              ))}
+            </div>
+            <label>
+              تفاصيل البلاغ {reason === "other" ? "*" : "(اختياري)"}
+              <textarea rows={4} maxLength={REPORT_DETAILS} value={details} onChange={(e) => setDetails(e.target.value)} placeholder="وش المشكلة بالضبط؟" />
+            </label>
+            <small>البلاغ مجهول، فلا تكتب اسمك ولا بياناتك.</small>
+            {error && <p className="error" role="alert">{error}</p>}
+            <button className="primary dialog-done" disabled={busy || !ready}>{busy ? "جارٍ الإرسال…" : "إرسال البلاغ"}</button>
+          </form>
+        </Dialog>
       )}
-      {mine && <p role="status">{mine.message}</p>}
     </div>
   );
 }

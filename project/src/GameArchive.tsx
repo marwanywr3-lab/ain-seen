@@ -48,7 +48,7 @@ export function MyGames() {
       const token=await currentToken();
       if(!token) throw Error("سجّل الدخول أولًا");
       const red=String(item.payload?.teams?.red?.name||"الفريق الأول"), blue=String(item.payload?.teams?.blue?.name||"الفريق الثاني");
-      const data=await api<{code:string;keys:Record<string,string>}>(base,"/rooms",{method:"POST",headers:{Authorization:`Bearer ${token}`},body:JSON.stringify({names:[red,blue],mode:rp.roomMode==="phones"?"phones":"single",categoryIds:rp.categoryIds,asked:askedQuestions(),replayOf:item.id})});
+      const data=await api<{code:string;keys:Record<string,string>}>(base,"/rooms",{method:"POST",headers:{Authorization:`Bearer ${token}`},body:JSON.stringify({names:[red,blue],mode:rp.roomMode==="single"?"single":"phones",hostless:rp.roomMode==="duo",categoryIds:rp.categoryIds,asked:askedQuestions(),replayOf:item.id})});
       window.dispatchEvent(new Event(GAMES_CHANGED));
       location.hash=`room=${data.code}&key=${data.keys.host}`;
     }catch(e){setReplayError((e as Error).message);}

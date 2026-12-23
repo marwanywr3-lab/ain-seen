@@ -1,32 +1,22 @@
 import { GameBoard } from "./GameBoard";
-import { GuessEyes, GuessJudge } from "./GuessRound";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { CategoryPicker } from "./CategoryPicker";
+import { DEFAULT_CHOICES, totalQuestions, validChoiceCount } from "./catalog";
 import { clearHandedCategories, handedCategories } from "./picked";
-import { categoryFor, hasMime, hasTable } from "./catalog";
-import { TableSeconds } from "./TableSeconds";
-import { ReportButton } from "./ReportButton";
-import { MimeEyes, MimeSeconds, MimeStage } from "./MimeRound";
-import { createGame, TABLE_SECONDS, DEFAULT_MIME_SECONDS, DEFAULT_TURN_SECONDS, defaultHelpers,parseQuestions, validHelpers, answeredByChoice, fitHelpers, type GameAction, type JokerCard, type TeamId, other } from "./engine";
-import { AwardControls, ChoiceAnswers, ChoicesOption, FloorOption, QuestionCountOption, HelperNotices, HelperPicker, HelperTrays, OpenArt, RevealControls, BackButton } from "./MatchExtras";
-import { DEFAULT_QUESTION_COUNT, validChoiceCount } from "./catalog";
+import { createGame, parseQuestions, type GameAction } from "./engine";
+import { Dialog } from "./Dialog";
+import { defaultOptions, withOptions, type MatchOptions } from "./match-options";
+import { ColorPicker, HelperPicker, MatchSettings } from "./MatchSettings";
+import { QuestionStage } from "./QuestionStage";
+import { ScoreCards } from "./ScoreCards";
 import { askedQuestions, noteAsked } from "./asked";
 import { useAinSeenEngine } from "./useAinSeenEngine";
 import { FinishScreen } from "./FinishScreen";
-import { ScoreCorrection } from "./ScoreCorrection";
 import { useArchiveGame } from "./GameArchive";
 import { api, useServiceUrl } from "./client";
 import { useOneGame } from "./auth-token";
 
-const teamColors = [
-  { name: "أحمر", value: "#bd3540" },
-  { name: "أزرق", value: "#205cb5" },
-  { name: "أخضر", value: "#18704e" },
-  { name: "بنفسجي", value: "#7146a3" },
-  { name: "برتقالي", value: "#a94d12" },
-  { name: "كحلي", value: "#273b68" },
-];
-
+const ar = (n: number) => n.toLocaleString("ar-SA");
 export function OfflineApp() {
   const { base, ready: serviceReady } = useServiceUrl();
   const { state: s, start, reset, dispatch, remaining } = useAinSeenEngine();
@@ -46,6 +36,7 @@ export function OfflineApp() {
       const next = JSON.parse(raw) as { archiveId: string; categoryIds: string[] };
       if (typeof next.archiveId === "string" && Array.isArray(next.categoryIds)) {
         setIds(next.categoryIds);
+        setCount(Math.max(1, next.categoryIds.length));
         setReplayFrom(next);
       }
     } catch { /* no replay */ }
@@ -53,13 +44,10 @@ export function OfflineApp() {
   const [handed] = useState(() => validChoiceCount(handedCategories().length));
   useEffect(clearHandedCategories, []);
   const [colors, setColors] = useState<[string, string]>(["#bd3540", "#205cb5"]);
-  const [seconds, setSeconds] = useState(DEFAULT_TURN_SECONDS);
-  const [allowNegative, setAllowNegative] = useState(false);
-  const [choices, setChoices] = useState(false);
-  const [questionCount, setQuestionCount] = useState<number>(DEFAULT_QUESTION_COUNT);
-  const [mimeSeconds, setMimeSeconds] = useState(DEFAULT_MIME_SECONDS);
-  const [tableSeconds, setTableSeconds] = useState<number>(TABLE_SECONDS);
-  const [helpers, setHelpers] = useState<Record<TeamId, JokerCard[]>>({ red: [...defaultHelpers], blue: [...defaultHelpers] });
+  const [options, setOptions] = useState<MatchOptions>(defaultOptions);
+  const change = (next: Partial<MatchOptions>) => setOptions((now) => withOptions(now, next));
+  const [count, setCount] = useState(() => handedCategories().length || DEFAULT_CHOICES);
+  const [undoing, setUndoing] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
   const [cached, setCached] = useState(false);
@@ -70,10 +58,10 @@ export function OfflineApp() {
     const prepare = async () => {
       try {
         if (base) {
-          const active = await api<{ questions: unknown[] }>(base, "/questions");
+          const active = await api<{ questions: unknown[] }>(base, "/questions?v=2");
           const parsed = parseQuestions(active.questions);
           if (live) {
-            localStorage.setItem("ain-seen-active-question-pool-v1", JSON.stringify(parsed));
+            localStorage.setItem("ain-seen-active-question-pool-v2", JSON.stringify(parsed));
             setAvailableQuestions(parsed);
             setReady(true);
             return;
@@ -83,7 +71,7 @@ export function OfflineApp() {
         // Use the last synchronized pool when the device is offline.
       }
       try {
-        const saved = localStorage.getItem("ain-seen-active-question-pool-v1");
+        const saved = localStorage.getItem("ain-seen-active-question-pool-v2");
         if (saved) {
           const parsed = parseQuestions(JSON.parse(saved));
           if (live) {
@@ -108,8 +96,9 @@ export function OfflineApp() {
     return () => { live = false; };
   }, [base, serviceReady]);
   useEffect(() => {
-    if (s?.current) (s.current.wordIds ?? [s.current.id]).forEach(noteAsked);
-  }, [s?.current?.id]);
+    // A word counts as shown only once it is on the screen.
+    if (s?.current && s.phase !== "PREPARE") (s.current.wordIds ?? [s.current.id]).forEach(noteAsked);
+  }, [s?.current?.id, s?.phase]);
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
     let alive = true;
@@ -131,15 +120,7 @@ export function OfflineApp() {
           availableQuestions,
           names,
           crypto.getRandomValues(new Uint32Array(1))[0]!,
-          ids,
-          seconds,
-          askedQuestions(),
-          helpers,
-          mimeSeconds,
-          allowNegative,
-          choices,
-          questionCount,
-          tableSeconds,
+          { ...options, categoryIds: ids, asked: askedQuestions() },
         );
       const sameAsReplay = replayFrom !== null && JSON.stringify(replayFrom.categoryIds) === JSON.stringify(ids);
       await useOneGame(base, sameAsReplay ? replayFrom.archiveId : undefined);
@@ -151,20 +132,18 @@ export function OfflineApp() {
     }
   };
   const send = (a: GameAction) => dispatch(a);
-  // While «الفزعة» runs, the time above the kept answering time is the call itself.
-  const calling = s?.friendRemain != null && s.deadline !== null && remaining > s.friendRemain;
-  const callSeconds = calling ? Math.ceil((remaining - s!.friendRemain!) / 1000) : 0;
-  const answerLeft = calling ? s!.friendRemain! : remaining;
-  const tapping = s ? answeredByChoice(s, s.current) : false;
+  const missing = count - ids.length;
+  const undoCell = s?.cells.find((c) => c.id === undoing);
+  const ownColors = { red: colors[0], blue: colors[1] };
   return (
-    <main>
+    <main style={{ "--team-red": colors[0], "--team-blue": colors[1] } as CSSProperties}>
       <div className="toolbar">
         <h1>أوفلاين · شاشة واحدة</h1>
         <a href="#">الرئيسية</a>
       </div>
       <p>
         مقدم وفريقان على الجهاز نفسه، دون غرف أو جوالات. يمكن للمقدم المشاركة مع
-        أي فريق؛ الإجابة مخفية حتى تضغطون «أظهر الإجابة».
+        أي فريق؛ الإجابة مخفية لين تضغطون «كشف الإجابة»، والمقدم هو اللي يعطي النقاط.
       </p>
       <p role="status">
         {cached
@@ -193,37 +172,10 @@ export function OfflineApp() {
                   }
                 />
               </label>
-              <label>
-                لون الفريق {i + 1}
-                <select value={colors[i]} onChange={(e) => setColors(i === 0 ? [e.target.value, colors[1]] : [colors[0], e.target.value])}>
-                  {teamColors.map((color) => <option key={color.value} value={color.value}>{color.name}</option>)}
-                </select>
-              </label>
-              <span className="team-color-preview" style={{ backgroundColor: colors[i] }} aria-hidden="true" />
+              <ColorPicker label={`لون الفريق ${ar(i + 1)}`} value={colors[i]!} onChange={(color) => setColors(i === 0 ? [color, colors[1]] : [colors[0], color])} />
               </div>
             ))}
-            <label>
-              مدة الدور: {seconds} ثانية
-              <input
-                aria-label="مدة الدور أوفلاين"
-                type="range"
-                min={20}
-                max={120}
-                value={seconds}
-                onChange={(e) => setSeconds(Number(e.target.value))}
-              />
-            </label>
-            {hasMime(ids) && <MimeSeconds value={mimeSeconds} onChange={setMimeSeconds} />}
-            {hasTable(ids) && <TableSeconds value={tableSeconds} onChange={setTableSeconds} />}
-            <FloorOption allowNegative={allowNegative} onChange={setAllowNegative} />
-            <QuestionCountOption count={questionCount} onChange={setQuestionCount} />
-            <ChoicesOption
-              choices={choices}
-              onChange={(on) => {
-                setChoices(on);
-                setHelpers({ red: fitHelpers(helpers.red, on), blue: fitHelpers(helpers.blue, on) });
-              }}
-            />
+            <MatchSettings options={options} ids={ids} count={count} onChange={change} onCount={setCount} />
             <p>
               {ready
                 ? "بنك الأسئلة المتزامن جاهز على هذا الجهاز."
@@ -232,34 +184,22 @@ export function OfflineApp() {
           </section>
           <section className="panel">
             <h2>وسائل المساعدة</h2>
-            <HelperPicker
-              choices={choices}
-              names={{ red: names[0], blue: names[1] }}
-              value={helpers}
-              onChange={(team, cards) => setHelpers({ ...helpers, [team]: cards })}
-            />
+            <HelperPicker value={options.helpers} choices={options.choices} onChange={(helpers) => change({ helpers })} />
           </section>
-          <CategoryPicker value={ids} onChange={setIds}>
+          <CategoryPicker value={ids} onChange={setIds} count={count} onCount={setCount} listSettings={{ questionCount: options.questionCount, value: options.listOptions, onChange: (listOptions) => change({ listOptions }) }}>
             <button
-              disabled={
-                starting || !ready || !validChoiceCount(ids.length) || names.some((n) => !n.trim()) || !validHelpers(helpers.red) || !validHelpers(helpers.blue)
-              }
+              className="primary"
+              disabled={starting || !ready || missing !== 0 || names.some((n) => !n.trim())}
               onClick={() => void begin()}
             >
-              ابدأ مباراة أوفلاين · {(Math.max(ids.length, 6) * 6).toLocaleString("ar-SA")} سؤالًا
+              {ids.length ? `ابدأ مباراة أوفلاين · ${ar(totalQuestions(ids, options.questionCount, options.listOptions))} سؤال` : "ابدأ مباراة أوفلاين"}
             </button>
+            {missing !== 0 && <small className="start-note">{missing > 0 ? `باقي تختارون ${ar(missing)} من ${ar(count)}` : `شيلوا ${ar(-missing)} عشان تصير ${ar(count)}`}</small>}
           </CategoryPicker>
         </>
       ) : (
         <>
-          <div className="scores">
-            {(["red", "blue"] as const).map((t, i) => (
-              <section className={`score ${t}`} style={{ backgroundColor: colors[i], color: "#fff" }} key={t}>
-                <b>{s.teams[t].name}</b>
-                <strong>{s.teams[t].score}</strong>
-              </section>
-            ))}
-          </div>
+          <ScoreCards game={s} colors={ownColors} onEdit={["BOARD", "RESOLUTION"].includes(s.phase) ? (team, score) => send({ type: "CORRECT_SCORE", team, score }) : undefined} />
           <div className="toolbar">
             <b>الدور: {s.teams[s.turn].name}</b>
             <span>
@@ -276,143 +216,23 @@ export function OfflineApp() {
               onSelect={(cellId) =>
                 send({ type: "SELECT_CELL", team: s.turn, cellId })
               }
+              onUndo={setUndoing}
             />
           ) : s.phase === "FINISHED" ? (
             <FinishScreen game={s} onReplay={reset} />
           ) : (
             <section className="panel question">
-              {s.phase === "PREPARE" && s.current?.guess ? (
-                <>
-                  <h2>
-                    {s.current.question} · {s.current.points}
-                  </h2>
-                  <GuessEyes
-                    key={s.round}
-                    words={s.current.guess}
-                    names={{ red: s.teams.red.name, blue: s.teams.blue.name }}
-                    onStart={(seconds) => send({ type: "REVEAL_QUESTION", seconds })}
-                  />
-                </>
-              ) : s.phase === "PREPARE" && s.current?.mime ? (
-                <>
-                  <h2>
-                    {s.current.question} · {s.current.points}
-                  </h2>
-                  <MimeEyes
-                    key={s.round}
-                    word={s.current.answer}
-                    names={{ red: s.teams.red.name, blue: s.teams.blue.name }}
-                    turn={s.turn}
-                    onDone={() => send({ type: "MIME_START", team: s.turn })}
-                  />
-                </>
-              ) : s.phase === "PREPARE" ? (
-                <>
-                  <h2>
-                    {s.current?.category} · {s.current?.points}
-                  </h2>
-                  <button
-                    onClick={() =>
-                      send({ type: "TRIGGER_DOUBLE_DOWN", team: s.turn })
-                    }
-                    disabled={s.double || s.teams[s.turn].doubleUsed}
-                  >
-                    مضاعفة قبل السؤال
-                  </button>
-                  <HelperTrays game={s} calling={false} can={() => true} onUse={(team, card) => send({ type: "USE_JOKER", team, card })} />
-                  <HelperNotices game={s} calling={false} callSeconds={0} />
-                  <button
-                    className="primary"
-                    onClick={() => send({ type: "REVEAL_QUESTION" })}
-                  >
-                    إظهار السؤال وبدء الوقت
-                  </button>
-                </>
-              ) : (
-                <>
-                  {s.suddenDeath && <p className="pill">سؤال الفاصل</p>}
-                  {s.phase === "MAIN" && !s.suddenDeath && !s.current?.guess && !s.current?.mime && !s.currentAttempts?.length && (
-                    <BackButton onBack={() => send({ type: "SKIP_QUESTION" })} />
-                  )}
-                  <div className="question-title-row"><h2 className={s.current?.open?.kind === "dots" ? "dotless" : s.current?.open?.kind === "plot" ? "story" : ""}>{s.current?.question}</h2>{s.current && !s.current.guess && !s.current.mime && <ReportButton question={s.current} />}</div>
-                  <OpenArt open={s.current?.open} revealed={s.phase === "ANSWER" || s.phase === "RESOLUTION"} />
-                  {s.phase === "MAIN" && s.current?.mime && (
-                    <MimeStage
-                      remaining={remaining}
-                      seconds={s.mimeSeconds ?? DEFAULT_MIME_SECONDS}
-                      name={s.teams[s.turn].name}
-                      onResult={(correct) => send({ type: "JUDGE", correct })}
-                    />
-                  )}
-                  {s.deadline !== null && !s.current?.mime && (
-                    <p role="timer">
-                      الوقت: {Math.ceil(answerLeft / 1000)} ثانية
-                    </p>
-                  )}
-                  <HelperNotices game={s} calling={calling} callSeconds={callSeconds} />
-                  {tapping && (
-                      <ChoiceAnswers
-                        key={`${s.round}-${s.phase}-${s.current?.id}-${s.hidden?.length ?? 0}`}
-                        game={s}
-                        can={() => true}
-                        onSubmit={(team, index) => send({ type: "SUBMIT_ANSWER", team, index })}
-                        onSteal={(team) => send({ type: "BUZZ_STEAL", team })}
-                        onSudden={(team) => send({ type: "BUZZ_SUDDEN", team })}
-                      />
-                  )}
-                  {s.phase === "MAIN" && !tapping && !s.current?.guess && !s.current?.mime && (
-                    <>
-                      {s.deadline === null && s.result && <p role="status">{s.result}</p>}
-                      {!s.suddenDeath && !s.coffin && <p>الدور على {s.teams[s.turn].name}: {s.current?.open?.kind === "table" ? "كمّلوا الجدول." : "جاوبوا بصوت عالي."}</p>}
-                      <RevealControls onReveal={() => send({ type: "REVEAL_ANSWER" })} />
-                    </>
-                  )}
-                  {s.phase === "ANSWER" && (
-                    <>
-                      <p className="shown-answer"><b>الإجابة:</b> {s.current?.answer}</p>
-                      <AwardControls
-                        title={s.current?.open?.kind === "table" ? "من فاز بالجدول؟" : undefined}
-                        names={{ red: s.teams.red.name, blue: s.teams.blue.name }}
-                        only={s.coffin ? other(s.turn) : null}
-                        onAward={(winner) => send({ type: "AWARD", winner })}
-                      />
-                    </>
-                  )}
-                  {s.phase === "MAIN" && s.current?.guess && (
-                    <>
-                      <p>اسألوا أسئلة جوابها «نعم» أو «لا». المقدم يحدد من خمّن أول.</p>
-                      <GuessJudge
-                        names={{ red: s.teams.red.name, blue: s.teams.blue.name }}
-                        onResult={(winner) => send({ type: "GUESS_RESULT", winner })}
-                      />
-                    </>
-                  )}
-                  {s.phase === "MAIN" && !s.suddenDeath && !s.current?.guess && !s.current?.mime && (
-                    <HelperTrays game={s} calling={calling} can={() => true} onUse={(team, card) => send({ type: "USE_JOKER", team, card })} />
-                  )}
-                  {s.phase === "RESOLUTION" && (
-                    <>
-                      <h2>{s.result}</h2>
-                      <p><b>السؤال:</b> {s.current?.question}</p>
-                      {s.current?.guess ? (
-                        <p>
-                          <b>كلمة {s.teams.red.name}:</b> {s.current.guess.red} · <b>كلمة {s.teams.blue.name}:</b> {s.current.guess.blue}
-                        </p>
-                      ) : (
-                        <p><b>{s.current?.mime ? "الكلمة:" : "الإجابة الصحيحة:"}</b> {s.current?.answer}</p>
-                      )}
-                      <ScoreCorrection key={s.current?.id} teams={s.teams} onCorrect={(team, score) => send({ type: "CORRECT_SCORE", team, score })} />
-                      <button
-                        className="primary"
-                        onClick={() => send({ type: "RESOLVE_ROUND" })}
-                      >
-                        التالي
-                      </button>
-                    </>
-                  )}
-                </>
-              )}
+              <QuestionStage game={s} remaining={remaining} disabled={false} can={() => true} host runs mayAsk pausable dispatch={send} />
             </section>
+          )}
+          {undoCell && s.phase === "BOARD" && (
+            <Dialog title="إلغاء إجابة السؤال؟" onClose={() => setUndoing(null)}>
+              <p>سؤال «{undoCell.category}» بقيمة {ar(undoCell.points)} يرجع كأنه ما انلعب، ويطلع مكانه سؤال جديد بنفس المستوى. وترجع النقاط والوسائل والدبل مثل قبله.</p>
+              <div className="consent-actions">
+                <button className="primary" onClick={() => { send({ type: "UNDO_CELL", cellId: undoCell.id }); setUndoing(null); }}>إلغاء الإجابة</button>
+                <button onClick={() => setUndoing(null)}>خلها</button>
+              </div>
+            </Dialog>
           )}
         </>
       )}

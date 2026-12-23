@@ -7,17 +7,17 @@ import "./welcome.css";
 
 type Banner = { id: number; image: string; link: string };
 const WORDMARK = "./redesign/brand/bulbul-logo.png";
-const SHOW = ["c82", "c13", "c86", "c14", "c20", "c12", "c76", "c25", "c36", "c10", "c21", "c83", "c01", "c24", "c28", "c19", "c32", "c17", "c33", "c72", "c08", "c04", "c81", "c87"];
+const SHOW = ["c82", "c13", "c86", "c14", "c20", "c12", "c76", "c95", "c36", "c10", "c21", "c83", "c01", "c24", "c28", "c85", "c32", "c17", "c33", "c72", "c08", "c04", "c81", "c87"];
 const WAYS: [string, string, string][] = [
   ["أونلاين", "كل فريق يجاوب من جواله، بمقدم أو بدون مقدم.", "online"],
   ["أوفلاين", "شاشة واحدة قدامكم، وفريقين يتنافسون على اللوحة.", "offline"],
-  [guessChallenge.name, "اسألوا أسئلة وخمّنوا الكلمة قبل الفريق الثاني.", "guess"],
+  [guessChallenge.name, "واحد يشرح الكلمة بدون ما يقولها، وفريقه يخمّن.", "guess"],
   [mimeChallenge.name, "مثّلوا الكلمة بدون ولا حرف، والوقت يمشي.", "mime"],
-  ["تحدي فردي", "١٨ سؤال في ٣ دقائق، لوحدك.", "solo"],
+  ["تحدي فردي", "أسئلة على ذوقك لوحدك، و١٠ ثواني لكل سؤال.", "solo"],
 ];
 const STEPS: [string, string, string][] = [
   ["سجّل وفعّل الكود", "أنشئ حسابك، واشترِ باقة، واكتب الكود أو صوّر الـ QR.", ""],
-  ["اختاروا فئاتكم", "من ٦ إلى ١٦ فئة على ذوقكم.", "pick"],
+  ["اختاروا فئاتكم", "من فئة وحدة إلى ١٦ فئة على ذوقكم.", "pick"],
   ["اختاروا سؤالًا", "على اللوحة أسئلة بـ٢٠٠ و٤٠٠ و٦٠٠ نقطة.", "board"],
   ["جاوبوا قبل الوقت", "بصوت عالي، أو من أربعة خيارات إذا فعّلتوها.", "question"],
   ["خذوا النقاط", "الإجابة الصحيحة تضيف النقاط لفريقكم، والأعلى يفوز.", "answer"],
@@ -109,6 +109,7 @@ export function Welcome({ base }: { base: string }) {
       <div className="w-marquee">
         <div className="w-track">{[0, 1].map((copy) => <div key={copy} aria-hidden={copy === 1}>{list.map((c) => <figure key={c.id}><img src={choiceImage(c)} alt="" loading="lazy" /><figcaption>{c.name}</figcaption></figure>)}</div>)}</div>
       </div>
+      <p className="w-note"><a className="w-primary" href="#trial">جرّب سؤال من أي فئة مجانًا</a></p>
     </section>
     <section className="w-section">
       <h2>الباقات</h2>

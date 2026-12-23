@@ -8,3 +8,5 @@ export const reportReasons = {
   other: "سبب آخر",
 } as const;
 export type ReportReason = keyof typeof reportReasons;
+/** The longest text a player can add to a report. */
+export const REPORT_DETAILS = 1000;

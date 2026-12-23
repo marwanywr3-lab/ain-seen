@@ -1,20 +1,37 @@
 import { guessChallenge, mimeChallenge } from "./catalog";
+import { guessTopics } from "./guess-words";
+import { mimeTypes } from "./mime-words";
 import type { Mode } from "./protocol";
 
 const pages = {
   guess: {
     ...guessChallenge,
-    rule: "كل فريق يحاول يخمّن كلمته بأسئلة جوابها «نعم» أو «لا». اللي يخمّن أول ياخذ الجولة.",
-    offline: "كل فريق يغمّض عيونه وقت ظهور كلمته.",
-    online: "كل فريق يرشّح لاعب، وتظهر على جواله كلمة الخصم.",
+    rule: "لاعب من الفريق يشرح الكلمة بدون ما يقولها، وفريقه يخمّن قبل ما يخلص الوقت. إذا ما عرفوها، الفريق الثاني يخمّنها من نفس الشرح.",
+    offline: "الكل يغمّض عيونه إلا اللي بيشرح.",
+    online: "القائد يرشّح لاعب، وتظهر الكلمة على جواله هو بس. لازم كاميرته تكون مفتوحة في مكالمتكم.",
   },
   mime: {
     ...mimeChallenge,
-    rule: "لاعب من الفريق يمثّل الكلمة بدون صوت، وفريقه يحاول يعرفها قبل ما يخلص الوقت. الأدوار بالتناوب.",
+    rule: "لاعب من الفريق يمثّل الكلمة بدون صوت، وفريقه يحاول يعرفها قبل ما يخلص الوقت. إذا ما عرفوها، الفريق الثاني يخمّنها من نفس التمثيل.",
     offline: "الكل يغمّض عيونه إلا اللي بيمثّل.",
-    online: "اللي بيمثّل يتعيّن قائد لفريقه، وتظهر الكلمة على جواله.",
+    online: "القائد يرشّح لاعب، وتظهر الكلمة على جواله هو بس. لازم كاميرته تكون مفتوحة في مكالمتكم.",
   },
 };
+
+/** The host picks what the next word is about. */
+export function TopicPick({ kind, disabled = false, onPick }: { kind: "guess" | "mime"; disabled?: boolean; onPick: (topic: number | null) => void }) {
+  return (
+    <div className="guess-start">
+      <h2>{kind === "mime" ? "اختاروا النوع" : "اختاروا الموضوع"}</h2>
+      <button className="primary" disabled={disabled} onClick={() => onPick(null)}>🎲 عشوائي</button>
+      <div className="guess-topics">
+        {(kind === "mime" ? mimeTypes : guessTopics).map((topic, i) => (
+          <button key={topic.name} disabled={disabled} onClick={() => onPick(i)}>{topic.name}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 /** The front page of a separate challenge game: name the two teams, then play offline or online. */
 export function GuessGame({
@@ -31,8 +48,8 @@ export function GuessGame({
   kind: "guess" | "mime";
   names: [string, string];
   onNames: (names: [string, string]) => void;
-  mode: Mode;
-  onMode: (mode: Mode) => void;
+  mode: Mode | "duo";
+  onMode: (mode: Mode | "duo") => void;
   disabled: boolean;
   creating: boolean;
   error: string;
@@ -68,13 +85,7 @@ export function GuessGame({
       <section className="panel">
         <h2>أونلاين</h2>
         <p>{page.online}</p>
-        <label>
-          طريقة اللعب
-          <select value={mode} onChange={(e) => onMode(e.target.value as Mode)}>
-            <option value="phones">جوال لكل لاعب + مقدم</option>
-            <option value="single">شاشة واحدة مع مقدم</option>
-          </select>
-        </label>
+        <RoomMode value={mode} onChange={onMode} />
         <button className="primary" disabled={disabled || creating} onClick={onCreate}>
           {creating ? "نجهز الغرفة…" : "العب أونلاين ←"}
         </button>
@@ -82,5 +93,25 @@ export function GuessGame({
         <p><a href="#online">عندك رمز غرفة؟ انضم من هنا</a></p>
       </section>
     </main>
+  );
+}
+
+const roomModes = [
+  { id: "duo", name: "بدون مقدم", note: "جوال لكل قائد، والنظام يحسب النقاط. أنت قائد الفريق الأحمر، وأول من يدخل بالرمز يصير قائد الأزرق." },
+  { id: "phones", name: "مع مقدم", note: "جوال لكل قائد، والمقدم يكشف الإجابة ويعطي النقاط." },
+  { id: "single", name: "شاشة واحدة مع مقدم", note: "المقدم يدير كل شي من جهازه، والباقين يتفرجون." },
+] as const;
+/** How a room is played, chosen before it is created. */
+export function RoomMode({ value, onChange }: { value: Mode | "duo"; onChange: (mode: Mode | "duo") => void }) {
+  return (
+    <fieldset className="room-modes">
+      <legend>طريقة اللعب</legend>
+      {roomModes.map((m) => (
+        <button type="button" key={m.id} className={value === m.id ? "chosen" : ""} aria-pressed={value === m.id} onClick={() => onChange(m.id)}>
+          <b>{m.name}</b>
+          <small>{m.note}</small>
+        </button>
+      ))}
+    </fieldset>
   );
 }

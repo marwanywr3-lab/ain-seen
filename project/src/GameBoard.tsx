@@ -6,15 +6,18 @@ type BoardCell = {
   points: number;
   status: string;
 };
-const ordinals = ["الأول", "الثاني", "الثالث", "الرابع"];
+const ordinals = ["الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس", "السابع", "الثامن"];
 export function GameBoard({
   cells,
   enabled,
   onSelect,
+  onUndo,
 }: {
   cells: BoardCell[];
   enabled: boolean;
   onSelect: (id: string) => void;
+  /** One shared screen: pressing an answered question offers to take its answer back. */
+  onUndo?: (id: string) => void;
 }) {
   const colors = [
     "#d9ebff",
@@ -46,8 +49,10 @@ export function GameBoard({
                 <button
                   key={cell.id}
                   aria-label={`${name} ${points} السؤال ${ordinals[slot] ?? slot + 1}`}
-                  disabled={!enabled || cell.status !== "available"}
-                  onClick={() => onSelect(cell.id)}
+                  disabled={!enabled || (cell.status !== "available" && !onUndo)}
+                  className={cell.status === "exhausted" ? "done" : undefined}
+                  title={cell.status === "exhausted" && onUndo ? "إلغاء إجابة السؤال" : undefined}
+                  onClick={() => (cell.status === "exhausted" ? onUndo?.(cell.id) : onSelect(cell.id))}
                 >
                   {cell.status === "exhausted"
                     ? "✓"

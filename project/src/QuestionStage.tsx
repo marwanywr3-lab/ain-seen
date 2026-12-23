@@ -1,0 +1,166 @@
+import type { ReactNode } from "react";
+import { isExplained, other, questionTitle, type GameAction, type TeamId } from "./engine";
+import type { ParticipantView, PublicGame } from "./protocol";
+import { AnswerArea } from "./AnswerInput";
+import { ExplainPlay, ExplainPrepare, ExplainWord } from "./ExplainRound";
+import { AwardControls, BackButton, HelperNotices, HelperTrays, OpenArt } from "./MatchExtras";
+import { ReportButton } from "./ReportButton";
+import { ScoreCorrection } from "./ScoreCorrection";
+
+/** The game as a screen sees it: the whole of it on one device, or what the server sends to a phone. */
+export type StageGame = Omit<PublicGame, "cells">;
+export interface StageProps {
+  game: StageGame;
+  remaining: number;
+  disabled: boolean;
+  /** This device may act for the team. */
+  can: (team: TeamId) => boolean;
+  /** A person judges on this device: shows the answer and gives the points. */
+  host: boolean;
+  /** This device may go back to the board and on to the next question. */
+  runs: boolean;
+  /** This device may bring the question up. */
+  mayAsk: boolean;
+  /** Who this device is, in a room. */
+  me?: { id?: string; seat: TeamId | null };
+  people?: ParticipantView[];
+  /** Pick first, then press to send: for phones, where a stray tap is easy. */
+  confirm?: boolean;
+  /** The time can be stopped by hand: one shared screen only. */
+  pausable?: boolean;
+  dispatch: (action: GameAction) => void;
+}
+const ar = (n: number) => n.toLocaleString("ar-SA");
+
+function Timer({ game, remaining, pausable, disabled, dispatch }: StageProps) {
+  const waiting = game.friend?.stage === "wait";
+  const stopped = game.pausedRemain ?? (waiting ? game.friend!.remain : null);
+  if (game.deadline === null && stopped == null) return null;
+  const left = stopped ?? remaining;
+  const whole = game.phase === "SUDDEN_ANSWER" ? 5000
+    : game.friend?.stage === "call" ? (game.friendSeconds ?? 30) * 1000
+    : game.phase === "REBOUND" && !game.coffin ? (game.reboundSeconds ?? 20) * 1000
+    : (game.span ?? 60000);
+  const label = waiting ? "الوقت واقف" : game.pausedRemain != null ? "المؤقت موقوف"
+    : game.friend ? "وقت الفزعة" : game.phase === "REBOUND" && !game.coffin ? "وقت الارتداد" : "الوقت";
+  return (
+    <div className={`timer ${left < 5000 ? "urgent" : ""} ${stopped != null ? "stopped" : ""}`}>
+      <strong role="timer">{ar(Math.ceil(left / 1000))}</strong>
+      <div className="track"><i style={{ width: `${Math.min(100, (left / whole) * 100)}%` }} /></div>
+      <small>{label}{game.answerTeam ? ` · ${game.teams[game.answerTeam].name}` : ""}</small>
+      {pausable && !game.friend && ["MAIN", "REBOUND"].includes(game.phase) && (
+        <button type="button" className="pause-timer" disabled={disabled} onClick={() => dispatch({ type: "PAUSE_TIMER", paused: game.pausedRemain == null })}>
+          {game.pausedRemain == null ? "⏸ إيقاف المؤقت" : "▶ تشغيل المؤقت"}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function Friend({ game, disabled, can, host, dispatch }: StageProps) {
+  if (!game.friend) return null;
+  const acts = can(game.turn) || host;
+  if (game.friend.stage === "call") return <p role="status" className="friend-call">📞 الفزعة على الخط: ثبّتوا إجابتكم قبل ما يخلص وقتها.</p>;
+  return (
+    <div className="friend-wait" role="status">
+      <p className="friend-call">📞 اتصل على الفزعة الحين، ولما يرد اشرحله المهمة. اول ما تبدأ تشرح السؤال شغل الميزة ويبدأ المؤقت، وان شاء الله فزعتك يكون قدها!</p>
+      <small>اذا ما رد فزعتك، تعتبر وسيلة المساعدة محروقة</small>
+      {acts && (
+        <div className="reveal-controls">
+          <button type="button" className="primary" disabled={disabled} onClick={() => dispatch({ type: "FRIEND_START", team: game.turn })}>بدء المؤقت</button>
+          <button type="button" disabled={disabled} onClick={() => dispatch({ type: "FRIEND_NO_ANSWER", team: game.turn })}>ما رد</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** «مسيرة لاعب»: position and foot come up after half of the owners' time and stay. */
+function careerHint({ game, remaining, me }: StageProps): string | undefined {
+  const hint = game.current?.career?.hint;
+  if (!hint || game.phase !== "MAIN") return hint;
+  if (me?.seat && me.seat === other(game.turn)) return undefined;
+  const left = game.pausedRemain ?? game.friend?.remain ?? remaining;
+  return left <= (game.span ?? 0) / 2 ? hint : undefined;
+}
+
+/** Everything between choosing a question and going back to the board, on one screen and in a room alike. */
+export function QuestionStage(props: StageProps & { extra?: ReactNode }) {
+  const { game: s, disabled, can, host, runs, mayAsk, dispatch } = props;
+  // A phone is not told what the question is before it shows, only that a word comes next.
+  const q = s.current;
+  const explained = isExplained(q);
+  const back = runs && <BackButton disabled={disabled} onBack={() => dispatch({ type: "SKIP_QUESTION" })} />;
+  if (s.phase === "PREPARE" && explained) return <>{!s.guessGame && back}<ExplainPrepare {...props} /></>;
+  if (s.phase === "WORD") return <ExplainWord {...props} />;
+  if (s.phase === "PREPARE")
+    return (
+      <div className="prepare">
+        <h2>{q ? `${q.category} · ${ar(q.points)}` : "جاهزين للتحدي؟"}</h2>
+        {s.allowDouble !== false && (
+          <button type="button" disabled={disabled || !can(s.turn) || s.double || s.teams[s.turn].doubleUsed} onClick={() => dispatch({ type: "TRIGGER_DOUBLE_DOWN", team: s.turn })}>
+            {s.double ? "الدبل مفعّل × ٢" : s.teams[s.turn].doubleUsed ? "الدبل مستهلك" : "مضاعفة النقاط (دبل)"}
+          </button>
+        )}
+        <HelperTrays game={s} disabled={disabled} can={can} onUse={(team, card) => dispatch({ type: "USE_JOKER", team, card })} />
+        <HelperNotices game={s} />
+        {mayAsk
+          ? <button type="button" className="primary" disabled={disabled} onClick={() => dispatch({ type: "REVEAL_QUESTION" })}>إظهار السؤال وبدء الوقت</button>
+          : <p>ننتظر إظهار السؤال…</p>}
+      </div>
+    );
+  const shown = s.phase === "ANSWER" || s.phase === "RESOLUTION";
+  const playing = ["MAIN", "REBOUND"].includes(s.phase);
+  const fixed = Object.values(s.picks ?? {}).some((p) => p?.length);
+  return (
+    <>
+      {s.suddenDeath && <p className="pill">سؤال الفاصل</p>}
+      {s.phase === "MAIN" && !s.suddenDeath && !explained && !fixed && back}
+      {(!explained || shown) && (
+        <div className="question-title-row">
+          <h2 className={q?.open?.kind === "dots" ? "dotless" : q?.open?.kind === "plot" ? "story" : ""}>{q && questionTitle(q)}</h2>
+          {q && !explained && <ReportButton question={q} />}
+        </div>
+      )}
+      {!explained && q && <OpenArt question={q} revealed={shown} hint={careerHint(props)} />}
+      {playing && !s.suddenDeath && s.phase === "REBOUND" && s.result && <p role="status" className="turn-over">⏱️ {s.result}</p>}
+      <Timer {...props} />
+      <Friend {...props} />
+      <HelperNotices game={s} />
+      {explained ? playing && <ExplainPlay {...props} /> : <AnswerArea key={`${s.round}-${s.phase}-${q?.id}`} {...props} />}
+      {(s.phase === "REVIEW" || (s.suddenDeath && s.phase === "MAIN")) && (
+        <div className="review-card" role="status">
+          {s.phase === "REVIEW" && <h2>⏱️ {s.result}</h2>}
+          {host
+            ? <button type="button" className="primary" disabled={disabled} onClick={() => dispatch({ type: "REVEAL_ANSWER" })}>👀 كشف الإجابة</button>
+            : <p>المقدم يكشف الإجابة…</p>}
+        </div>
+      )}
+      {shown && (
+        <p className="shown-answer"><b>{explained ? "الكلمة:" : "الإجابة:"}</b> {q?.answer}</p>
+      )}
+      {s.phase === "ANSWER" && (host
+        ? (
+          <AwardControls
+            title={q?.open?.kind === "table" ? "من فاز بالجدول؟" : undefined}
+            names={{ red: s.teams.red.name, blue: s.teams.blue.name }}
+            only={s.coffin ? other(s.turn) : null}
+            disabled={disabled}
+            onAward={(winner) => dispatch({ type: "AWARD", winner })}
+          />
+        )
+        : <p>المقدم يحدد من ياخذ النقاط…</p>)}
+      {s.phase === "RESOLUTION" && (
+        <div className="resolution">
+          <h2>{s.result}</h2>
+          {host && <ScoreCorrection key={q?.id} teams={s.teams} onCorrect={(team, score) => dispatch({ type: "CORRECT_SCORE", team, score })} />}
+          {runs && <button type="button" className="primary" disabled={disabled} onClick={() => dispatch({ type: "RESOLVE_ROUND" })}>{s.guessGame ? "جولة جديدة ←" : "التالي ←"}</button>}
+        </div>
+      )}
+      {s.phase === "MAIN" && !s.suddenDeath && !explained && (
+        <HelperTrays game={s} disabled={disabled} can={can} onUse={(team, card) => dispatch({ type: "USE_JOKER", team, card })} />
+      )}
+      {props.extra}
+    </>
+  );
+}
