@@ -154,21 +154,12 @@
   },
   {
     "id": "c18",
-    "name": "رؤساء الدول",
-    "description": "رؤساء الدول",
+    "name": "قادة وزعماء",
+    "description": "قادة وزعماء",
     "iconId": "category-v3-18",
     "icon": "categories-v3/c18.svg",
     "presentation": "text",
     "accent": "#f7d6cb"
-  },
-  {
-    "id": "c19",
-    "name": "سياحة وسفر",
-    "description": "سياحة وسفر",
-    "iconId": "category-v3-19",
-    "icon": "categories-v3/c19.svg",
-    "presentation": "text",
-    "accent": "#f7eccb"
   },
   {
     "id": "c20",
@@ -212,15 +203,6 @@
     "description": "عالم الطيران",
     "iconId": "category-v3-24",
     "icon": "categories-v3/c24.svg",
-    "presentation": "text",
-    "accent": "#cbecf7"
-  },
-  {
-    "id": "c25",
-    "name": "عواصم",
-    "description": "عواصم",
-    "iconId": "category-v3-25",
-    "icon": "categories-v3/c25.svg",
     "presentation": "text",
     "accent": "#cbecf7"
   },
@@ -817,5 +799,14 @@
     "icon": "redesign/categories/c93.webp",
     "presentation": "text",
     "accent": "#f7cbd6"
+  },
+  {
+    "id": "c95",
+    "name": "نقلات شطرنج",
+    "description": "نقلات شطرنج",
+    "iconId": "category-v3-95",
+    "icon": "redesign/categories/c95.webp",
+    "presentation": "text",
+    "accent": "#cbd6f7"
   }
 ]
