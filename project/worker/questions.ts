@@ -105,7 +105,7 @@ async function passwordHash(password: string, salt: Uint8Array) {
   return b64(new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", salt, iterations: 100000, hash: "SHA-256" }, key, 256)));
 }
 async function sha256(value: string) { return b64(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)))); }
-async function sessionCheck(req: Request, db: D1Database) {
+export async function sessionCheck(req: Request, db: D1Database) {
   const auth = req.headers.get("Authorization") || "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
   if (token.length < 40) return false;

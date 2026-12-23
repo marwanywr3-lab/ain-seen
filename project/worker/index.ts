@@ -5,7 +5,8 @@ import { DurableObject } from "cloudflare:workers";
 import { userLibrary } from "./user-library";
 import { cleanupExpired, privacyRoutes } from "./privacy";
 import { cleanName } from "../src/name-rules";
-import { activeQuestions, questionRoutes } from "./questions";
+import { activeQuestions, questionRoutes, sessionCheck } from "./questions";
+import { bannerRoutes } from "./banners";
 import { accessRoutes, accountOf, takeGame, NO_CODE, NO_GAMES, SIGN_IN } from "./access-codes";
 
 import {
@@ -183,9 +184,11 @@ export default {
         const privacyResponse = await privacyRoutes(req, env);
         const questionsResponse = privacyResponse ? null : await questionRoutes(req, env, () => isAdmin(req, env));
         const accessResponse = privacyResponse || questionsResponse ? null : await accessRoutes(req, env);
+        const bannerResponse = privacyResponse || questionsResponse || accessResponse ? null : await bannerRoutes(req, env.DB, async () => (await sessionCheck(req, env.DB)) || (await isAdmin(req, env)));
         if (privacyResponse) res = privacyResponse;
         else if (questionsResponse) res = questionsResponse;
         else if (accessResponse) res = accessResponse;
+        else if (bannerResponse) res = bannerResponse;
         else if (url.pathname === "/account/library") res = await userLibrary(req, env.DB);
       else if (url.pathname === "/rooms" && req.method === "POST") {
         const limit = await env.CREATE_LIMITER.limit({
