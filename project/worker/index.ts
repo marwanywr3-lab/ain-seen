@@ -590,7 +590,9 @@ export class GameRoom extends DurableObject<Env> {
       return json({ error: "طلب غير صالح" }, 400);
     this.expire();
     if (s.recent.includes(msg.id)) return json(this.view(role, memberId));
-    if (msg.revision !== s.revision)
+    // Stopping the time for a report changes nothing the others are deciding, so it never waits for the latest state.
+    const holding = msg.action.type === "HOLD_TIMER";
+    if (msg.revision !== s.revision && !holding)
       return json(
         { error: "تحدثت المباراة، حاول مرة أخرى", state: this.view(role, memberId) },
         409,
@@ -695,7 +697,8 @@ export class GameRoom extends DurableObject<Env> {
         if (s.game.auto && roles[0] === action.team && !action.writer)
           return json({ error: "القائد يشرح، فاختاروا لاعب ثاني يكتب الإجابات" }, 409);
       }
-      const next = transition(s.game, action, Date.now());
+      const next = transition(s.game, action.type === "HOLD_TIMER" ? { ...action, by: this.who(role, memberId) } : action, Date.now());
+      if (next === s.game && holding) return json(this.view(role, memberId));
       if (next === s.game) return json({ error: "الإجراء غير متاح الآن" }, 409);
       s.game = next;
     }
@@ -760,6 +763,22 @@ export class GameRoom extends DurableObject<Env> {
     wasClean: boolean,
   ) {
     ws.close(code, reason);
+    await this.ctx.blockConcurrencyWhile(async () => {
+      // A report cannot be finished on a device that is gone, so the time does not wait for it.
+      const a = ws.deserializeAttachment() as { role?: Role; memberId?: string } | null;
+      const by = a?.role && this.who(a.role, a.memberId);
+      const game = this.saved?.game;
+      const still = this.ctx.getWebSockets().some((other) => {
+        const b = other.deserializeAttachment() as { role?: Role; memberId?: string } | null;
+        return other !== ws && b?.role && this.who(b.role, b.memberId) === by;
+      });
+      if (!by || !game?.holders?.includes(by) || still) return;
+      this.expire();
+      this.saved!.game = transition(this.saved!.game!, { type: "HOLD_TIMER", hold: false, by }, Date.now());
+      this.saved!.revision++;
+      this.recordEvent("HOLD_TIMER");
+      await this.persist();
+    });
     this.broadcast();
   }
   async webSocketError(ws: WebSocket) {

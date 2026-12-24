@@ -3,7 +3,7 @@ import { builtInItems, categories, challenges, currentId } from "../src/catalog.
 import { isSpecial } from "../src/special-content.ts";
 import { adminContent } from "./admin-content.ts";
 import { keepSpecials, loadCatalog, loadSpecials, playable, publicItems, type QuestionRow } from "./catalog-store.ts";
-import { REPORT_DETAILS, reportReasons, type ReportReason } from "../src/report-reasons.ts";
+import { REPORT_DETAILS, reasonName } from "../src/report-reasons.ts";
 
 interface QuestionEnv {
   DB: D1Database;
@@ -32,10 +32,15 @@ export async function activeQuestions(db: D1Database) {
   keepSpecials(special);
   return { questions, special, catalog: publicItems(stored) };
 }
+/** Flags and logos became pictures; apps that show none get the written questions these categories had before. */
+async function writtenQuestions(db: D1Database): Promise<Question[]> {
+  const rows = await db.prepare("SELECT payload FROM questions_backup_20261224 WHERE status IN ('legacy','approved') ORDER BY id").all<{ payload: string }>();
+  return rows.results.map((row) => ({ ...JSON.parse(row.payload) as Question, hint: "" }));
+}
 const builtInNames = new Map(builtInItems().filter((i) => i.kind === "category" && i.state === "active").map((i) => [i.id, i.name]));
 /** Apps from before the admin's own categories know only the bundled ones, by their bundled names, and show no pictures. */
 export const forBundledApps = (questions: Question[]): Question[] =>
-  questions.flatMap((q) => (builtInNames.has(q.categoryId) && !q.image ? [{ ...q, category: builtInNames.get(q.categoryId)! }] : []));
+  questions.flatMap((q) => (builtInNames.has(q.categoryId) && q.categoryId !== "c96" && !q.image ? [{ ...q, category: builtInNames.get(q.categoryId)! }] : []));
 /** Apps from before the geography categories were joined refuse a bank with names they do not know, so they get the old ones. */
 export function forOlderApps(questions: Question[]): Question[] {
   return questions.filter((q) => q.categoryId !== "c95").map((q) => {
@@ -153,7 +158,7 @@ export async function questionRoutes(req: Request, env: QuestionEnv, isAdmin: Ad
   if (url.pathname === "/questions" && req.method === "GET") {
     const active = await activeQuestions(env.DB);
     if (url.searchParams.get("v") === "3") return json(active);
-    const questions = forBundledApps(active.questions);
+    const questions = forBundledApps([...await writtenQuestions(env.DB), ...active.questions]);
     return json({ questions: url.searchParams.get("v") === "2" ? questions : forOlderApps(questions) });
   }
   if (url.pathname === "/catalog" && req.method === "GET") return json({ catalog: publicItems((await loadCatalog(env.DB))!) });
@@ -202,11 +207,11 @@ export async function questionRoutes(req: Request, env: QuestionEnv, isAdmin: Ad
     const input = await readBody(req);
     const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
     const questionId = Number(input.questionId), category = text(input.category, 80), question = text(input.question, 600), answer = text(input.answer, 300), reason = String(input.reason), details = text(input.details, REPORT_DETAILS);
-    if (!Number.isSafeInteger(questionId) || !category || !question || !Object.hasOwn(reportReasons, reason)) throw Error("بيانات البلاغ غير صالحة");
+    if (!Number.isSafeInteger(questionId) || !category || !question || !reasonName(reason)) throw Error("بيانات البلاغ غير صالحة");
     if (reason === "other" && !details) throw Error("اكتب تفاصيل البلاغ");
     await env.DB.prepare("INSERT INTO content_reports(question_id,category,question,answer,reason,details,created_at) VALUES(?,?,?,?,?,?,?)")
       .bind(questionId, category, question, answer, reason, details, Date.now()).run();
-    await notifyOwner(env, "بلاغ عن سؤال في بلبل", `السبب: ${reportReasons[reason as ReportReason]}\nالتفاصيل: ${details || "لم تُكتب"}\nالفئة: ${category}\nرقم السؤال: ${questionId}\nالسؤال: ${question}\nالإجابة: ${answer || "غير معروضة للمبلّغ"}`);
+    await notifyOwner(env, "بلاغ عن سؤال في بلبل", `السبب: ${reasonName(reason)}\nالتفاصيل: ${details || "لم تُكتب"}\nالفئة: ${category}\nرقم السؤال: ${questionId}\nالسؤال: ${question}\nالإجابة: ${answer || "غير معروضة للمبلّغ"}`);
     return json({ ok: true }, 201);
   }
   if (url.pathname === "/admin/auth/status" && req.method === "GET") {
