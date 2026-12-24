@@ -3,7 +3,7 @@ import { builtInItems, catalogView, challenges, currentId, mergedItems, mimeGene
 import { searchKey } from "../src/category-kinds.ts";
 import { layout } from "../src/category-layout.ts";
 import type { Question } from "../src/engine.ts";
-import { buildQuestion, cleanDraft, draftOf, problems, ruleOf, STORED_IMAGE, storedPath } from "../src/question-rules.ts";
+import { awaitsImage, buildQuestion, cleanDraft, draftOf, problems, ruleOf, STORED_IMAGE, storedPath } from "../src/question-rules.ts";
 import { loadCatalog, playable, saveImage, storedItems, type QuestionRow } from "./catalog-store.ts";
 
 const json = (value: unknown, status = 200) => Response.json(value, { status });
@@ -14,7 +14,7 @@ export const ACTIVE_LEVEL = 4;
 export const ACTIVE_MEMBERS = 3;
 export const IMPORT_LIMIT = 100;
 
-type Counts = Record<string, { points: Record<number, number>; total: number; unreviewed: number; suggestions: number; reports: number }>;
+type Counts = Record<string, { points: Record<number, number>; total: number; unreviewed: number; suggestions: number; reports: number; drafts: number }>;
 type Row = QuestionRow & { id: number; category_id: string; status: string; submitter_email: string | null; ai_check: string | null };
 type Known = { id: string; name: string; parent?: string };
 
@@ -24,17 +24,22 @@ function everyCategory(stored: readonly CatalogItem[]): Map<string, Known> {
   const known = challenges.filter((c) => c.id !== "mime" && !view.mimes.some((m) => m.id === c.id));
   return new Map([...view.categories, ...view.mimes, ...known].map((c) => [c.id, c]));
 }
+/** Kept until its picture comes. The table knows no state for it, so it waits like a suggestion and is told apart by its mark. */
+const DRAFT = "(status='pending' AND json_extract(payload,'$.needsImage') IS 1)";
+const SUGGESTION = "(status='pending' AND source='player' AND json_extract(payload,'$.needsImage') IS NOT 1)";
+const statusOf = (q: Question) => (awaitsImage(q) ? "pending" : "approved");
 async function countAll(db: D1Database): Promise<Counts> {
   const rows = await db.prepare(
-    "SELECT category_id AS id,points,SUM(status IN ('legacy','approved')) AS total,SUM(status='legacy') AS unreviewed,SUM(status='pending' AND source='player') AS suggestions FROM questions GROUP BY category_id,points",
-  ).all<{ id: string; points: number; total: number; unreviewed: number; suggestions: number }>();
+    `SELECT category_id AS id,points,SUM(status IN ('legacy','approved')) AS total,SUM(status='legacy') AS unreviewed,SUM${SUGGESTION} AS suggestions,SUM${DRAFT} AS drafts FROM questions GROUP BY category_id,points`,
+  ).all<{ id: string; points: number; total: number; unreviewed: number; suggestions: number; drafts: number }>();
   const counts: Counts = {};
   for (const row of rows.results) {
-    const c = (counts[currentId(row.id)] ??= { points: { 200: 0, 400: 0, 600: 0 }, total: 0, unreviewed: 0, suggestions: 0, reports: 0 });
+    const c = (counts[currentId(row.id)] ??= { points: { 200: 0, 400: 0, 600: 0 }, total: 0, unreviewed: 0, suggestions: 0, reports: 0, drafts: 0 });
     c.points[row.points] = (c.points[row.points] ?? 0) + row.total;
     c.total += row.total;
     c.unreviewed += row.unreviewed;
     c.suggestions += row.suggestions;
+    c.drafts += row.drafts;
   }
   return counts;
 }
@@ -58,7 +63,7 @@ async function overview(db: D1Database) {
 
 async function listOf(db: D1Database, category: string, suggestions: boolean) {
   const rows = await db.prepare(
-    `SELECT id,category_id,payload,status,source,submitter_name,submitter_email,show_name,ai_check FROM questions WHERE category_id=? AND ${suggestions ? "status='pending' AND source='player'" : "status IN ('legacy','approved')"} ORDER BY points,id`,
+    `SELECT id,category_id,payload,status,source,submitter_name,submitter_email,show_name,ai_check FROM questions WHERE category_id=? AND ${suggestions ? SUGGESTION : `(status IN ('legacy','approved') OR ${DRAFT})`} ORDER BY points,id`,
   ).bind(category).all<Row>();
   const reports = await db.prepare(
     "SELECT r.id,r.question_id,r.reason,r.details,r.created_at FROM content_reports r JOIN questions q ON q.id=r.question_id WHERE r.status='open' AND q.category_id=? ORDER BY r.created_at",
@@ -71,6 +76,7 @@ async function listOf(db: D1Database, category: string, suggestions: boolean) {
       return {
         question,
         reviewed: row.status === "approved",
+        ...(row.status === "pending" && !suggestions ? { draft: true } : {}),
         reports: reports.results.filter((r) => r.question_id === row.id),
         // The admin sees who sent a suggestion even when players must not.
         ...(row.source === "player" ? { from: { name: row.submitter_name ?? "", email: row.submitter_email ?? "", showName: Boolean(row.show_name) }, check: row.ai_check } : {}),
@@ -81,8 +87,8 @@ async function listOf(db: D1Database, category: string, suggestions: boolean) {
 
 const newId = (offset = 0) => Date.now() * 100 + offset;
 const insert = (db: D1Database, q: Question) =>
-  db.prepare("INSERT INTO questions(id,category_id,category,points,payload,status,source,created_at,updated_at) VALUES(?,?,?,?,?,'approved','admin',?,?)")
-    .bind(q.id, q.categoryId, q.category, q.points, JSON.stringify(q), Date.now(), Date.now());
+  db.prepare("INSERT INTO questions(id,category_id,category,points,payload,status,source,created_at,updated_at) VALUES(?,?,?,?,?,?,'admin',?,?)")
+    .bind(q.id, q.categoryId, q.category, q.points, JSON.stringify(q), statusOf(q), Date.now(), Date.now());
 /** Dealing with a question deals with what was reported about it. */
 const closeReports = (db: D1Database, id: number) => db.prepare("UPDATE content_reports SET status='closed' WHERE question_id=? AND status='open'").bind(id);
 
@@ -216,7 +222,7 @@ export async function adminContent(req: Request, db: D1Database): Promise<Respon
     if (!category) throw Error("اختر الفئة");
     const question = buildQuestion(draft, category, newId(Math.floor(Math.random() * 100)));
     await insert(db, question).run();
-    return json({ ok: true, id: question.id }, 201);
+    return json({ ok: true, id: question.id, draft: awaitsImage(question) }, 201);
   }
   const close = /^\/(reports|ideas)\/(\d+)\/close$/.exec(path);
   if (close && req.method === "POST") {
@@ -236,11 +242,11 @@ export async function adminContent(req: Request, db: D1Database): Promise<Respon
     if (!category) throw Error("اختر الفئة");
     const question = buildQuestion(draft, category, id, before);
     await db.batch([
-      db.prepare("UPDATE questions SET category_id=?,category=?,points=?,payload=?,status='approved',updated_at=? WHERE id=?")
-        .bind(question.categoryId, question.category, question.points, JSON.stringify(question), Date.now(), id),
+      db.prepare("UPDATE questions SET category_id=?,category=?,points=?,payload=?,status=?,updated_at=? WHERE id=?")
+        .bind(question.categoryId, question.category, question.points, JSON.stringify(question), statusOf(question), Date.now(), id),
       closeReports(db, id),
     ]);
-    return json({ ok: true, question: playable({ payload: JSON.stringify(question), source: "admin", submitter_name: null, show_name: 0 }) });
+    return json({ ok: true, draft: awaitsImage(question), question: playable({ payload: JSON.stringify(question), source: "admin", submitter_name: null, show_name: 0 }) });
   }
   if (req.method !== "POST") return json({ error: "العملية غير مدعومة" }, 405);
   if (one[2] === "trial") {
@@ -251,6 +257,7 @@ export async function adminContent(req: Request, db: D1Database): Promise<Respon
   if (one[2] === "approve" && old.status === "pending") {
     // A suggestion goes in as it is only when nothing the admin must fill is missing.
     const wrong = problems(draftOf(before), known.get(before.categoryId));
+    if (awaitsImage(before)) return json({ error: "السؤال مسودة تنتظر صورتها. ارفعها من «تعديل السؤال»." }, 409);
     if (wrong.length) return json({ error: `الاقتراح ناقص: ${wrong.join("، ")}. عدّله أول.`, problems: wrong }, 409);
   }
   await db.batch([

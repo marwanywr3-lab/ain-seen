@@ -1,4 +1,4 @@
-import { DEFAULT_QUESTION_COUNT, hasExplainer, isGuessGame, isMimeGame, selection } from "../src/catalog";
+import { DEFAULT_QUESTION_COUNT, hasMime, isMimeGame, selection } from "../src/catalog";
 import { defaultOptions, validOptions, withOptions, type MatchOptions } from "../src/match-options";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { saveRoomToD1, removeRoomFromD1, type RoomEvent } from "./persistence";
@@ -591,7 +591,8 @@ export class GameRoom extends DurableObject<Env> {
     this.expire();
     if (s.recent.includes(msg.id)) return json(this.view(role, memberId));
     // Stopping the time for a report changes nothing the others are deciding, so it never waits for the latest state.
-    const holding = msg.action.type === "HOLD_TIMER";
+    // Two hands are played at the same moment, so neither may be refused because the other came first.
+    const holding = msg.action.type === "HOLD_TIMER" || msg.action.type === "RPS_PICK";
     if (msg.revision !== s.revision && !holding)
       return json(
         { error: "تحدثت المباراة، حاول مرة أخرى", state: this.view(role, memberId) },
@@ -660,9 +661,9 @@ export class GameRoom extends DurableObject<Env> {
         const p = this.presence();
         if (!p.red || !p.blue)
           return json({ error: "انتظر اتصال القائدين" }, 409);
-        // The captain types the guesses, so somebody else has to explain.
-        if (this.auto() && (hasExplainer(s.categoryIds) || isGuessGame(s.categoryIds) || isMimeGame(s.categoryIds)) && p.red + p.blue + p.viewer < 3)
-          return json({ error: "تحدي التخمين وبدون صوت يحتاجون لاعب ثالث على الأقل يدخل بالرمز: واحد يشرح وواحد يكتب" }, 409);
+        // The captain types the guesses, so somebody else has to act.
+        if (this.auto() && (hasMime(s.categoryIds) || isMimeGame(s.categoryIds)) && p.red + p.blue + p.viewer < 3)
+          return json({ error: "بدون صوت يحتاج لاعب ثالث على الأقل يدخل بالرمز: واحد يمثّل وواحد يكتب" }, 409);
       }
       const options = { ...defaultOptions, ...s.options };
       // A room keeps six questions per level to stay small; longer categories and customised lists need the whole bank.
@@ -695,7 +696,7 @@ export class GameRoom extends DurableObject<Env> {
         if (roles.some((r) => !r || (r !== "viewer" && r !== action.team)))
           return json({ error: "اختاروا لاعب متصل من فريقكم" }, 409);
         if (s.game.auto && roles[0] === action.team && !action.writer)
-          return json({ error: "القائد يشرح، فاختاروا لاعب ثاني يكتب الإجابات" }, 409);
+          return json({ error: "القائد يمثّل، فاختاروا لاعب ثاني يكتب الإجابات" }, 409);
       }
       const next = transition(s.game, action.type === "HOLD_TIMER" ? { ...action, by: this.who(role, memberId) } : action, Date.now());
       if (next === s.game && holding) return json(this.view(role, memberId));
