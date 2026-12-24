@@ -4,6 +4,7 @@ import type { ParticipantView, PublicGame } from "./protocol";
 import { AnswerArea } from "./AnswerInput";
 import { ExplainPlay, ExplainPrepare, ExplainWord } from "./ExplainRound";
 import { AwardControls, BackButton, HelperNotices, HelperTrays, OpenArt, QuestionNotes } from "./MatchExtras";
+import { ChessStage } from "./ChessBoard";
 import { ReportButton } from "./ReportButton";
 import { ScoreCorrection } from "./ScoreCorrection";
 
@@ -28,27 +29,32 @@ export interface StageProps {
   confirm?: boolean;
   /** The time can be stopped by hand: one shared screen only. */
   pausable?: boolean;
+  /** Stops the time while this device writes a report; without it the match on this screen is asked. */
+  onHold?: (hold: boolean) => void;
   dispatch: (action: GameAction) => void;
 }
 const ar = (n: number) => n.toLocaleString("ar-SA");
 
-function Timer({ game, remaining, pausable, disabled, dispatch }: StageProps) {
+function Timer({ game, remaining, pausable, disabled, me, dispatch }: StageProps) {
   const waiting = game.friend?.stage === "wait";
-  const stopped = game.pausedRemain ?? (waiting ? game.friend!.remain : null);
+  const stopped = game.hold?.remain ?? game.pausedRemain ?? (waiting ? game.friend!.remain : null);
   if (game.deadline === null && stopped == null) return null;
   const left = stopped ?? remaining;
   const whole = game.phase === "SUDDEN_ANSWER" ? 5000
     : game.friend?.stage === "call" ? (game.friendSeconds ?? 30) * 1000
     : game.phase === "REBOUND" && !game.coffin ? (game.reboundSeconds ?? 20) * 1000
     : (game.span ?? 60000);
-  const label = waiting ? "الوقت واقف" : game.pausedRemain != null ? "المؤقت موقوف"
+  const label = game.hold ? "المؤقت واقف لين يكتمل البلاغ أو الاقتراح، بحد أقصى ١٠ دقائق" : waiting ? "الوقت واقف" : game.pausedRemain != null ? "المؤقت موقوف"
     : game.friend ? "وقت الفزعة" : game.phase === "REBOUND" && !game.coffin ? "وقت الارتداد" : "الوقت";
   return (
     <div className={`timer ${left < 5000 ? "urgent" : ""} ${stopped != null ? "stopped" : ""}`}>
       <strong role="timer">{ar(Math.ceil(left / 1000))}</strong>
       <div className="track"><i style={{ width: `${Math.min(100, (left / whole) * 100)}%` }} /></div>
       <small>{label}{game.answerTeam ? ` · ${game.teams[game.answerTeam].name}` : ""}</small>
-      {pausable && !game.friend && ["MAIN", "REBOUND"].includes(game.phase) && (
+      {game.hold && me?.id === "host" && (
+        <button type="button" className="pause-timer" disabled={disabled} onClick={() => dispatch({ type: "HOLD_TIMER", hold: false, all: true })}>▶ تشغيل المؤقت</button>
+      )}
+      {pausable && !game.hold && !game.friend && ["MAIN", "REBOUND"].includes(game.phase) && (
         <button type="button" className="pause-timer" disabled={disabled} onClick={() => dispatch({ type: "PAUSE_TIMER", paused: game.pausedRemain == null })}>
           {game.pausedRemain == null ? "⏸ إيقاف المؤقت" : "▶ تشغيل المؤقت"}
         </button>
@@ -80,7 +86,7 @@ function careerHint({ game, remaining, me }: StageProps): string | undefined {
   const hint = game.current?.career?.hint;
   if (!hint || game.phase !== "MAIN") return hint;
   if (me?.seat && me.seat === other(game.turn)) return undefined;
-  const left = game.pausedRemain ?? game.friend?.remain ?? remaining;
+  const left = game.hold?.remain ?? game.pausedRemain ?? game.friend?.remain ?? remaining;
   return left <= (game.span ?? 0) / 2 ? hint : undefined;
 }
 
@@ -111,7 +117,7 @@ export function QuestionStage(props: StageProps & { extra?: ReactNode }) {
     );
   const shown = s.phase === "ANSWER" || s.phase === "RESOLUTION";
   const playing = ["MAIN", "REBOUND"].includes(s.phase);
-  const fixed = Object.values(s.picks ?? {}).some((p) => p?.length);
+  const fixed = Boolean(s.moves?.length) || Object.values(s.picks ?? {}).some((p) => p?.length);
   return (
     <>
       {s.suddenDeath && <p className="pill">سؤال الفاصل</p>}
@@ -119,11 +125,11 @@ export function QuestionStage(props: StageProps & { extra?: ReactNode }) {
       {(!explained || shown) && (
         <div className="question-title-row">
           <h2 className={q?.open?.kind === "dots" ? "dotless" : q?.open?.kind === "plot" ? "story" : ""}>{q && questionTitle(q)}</h2>
-          {q && !explained && <ReportButton question={q} />}
+          {q && !explained && <ReportButton question={q} onWriting={(hold) => (props.onHold ? props.onHold(hold) : dispatch({ type: "HOLD_TIMER", hold }))} />}
         </div>
       )}
-      {!explained && q && <OpenArt question={q} revealed={shown} hint={careerHint(props)} />}
-      {playing && !s.suddenDeath && s.phase === "REBOUND" && s.result && <p role="status" className="turn-over">⏱️ {s.result}</p>}
+      {!explained && q && <OpenArt question={q} revealed={shown} hint={careerHint(props)} board={q.chess && <ChessStage {...props} />} />}
+      {playing && !s.suddenDeath && s.phase === "REBOUND" && s.result && <p role="status" className="turn-over">{s.moves?.length ? "❌" : "⏱️"} {s.result}</p>}
       <Timer {...props} />
       <Friend {...props} />
       <HelperNotices game={s} />

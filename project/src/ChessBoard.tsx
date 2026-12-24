@@ -1,34 +1,104 @@
-const names: Record<string, string> = { k: "ملك", q: "وزير", r: "قلعة", b: "فيل", n: "حصان", p: "بيدق" };
-// The filled glyphs for both sides, coloured by us, look the same on every device.
-const glyphs: Record<string, string> = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
+import { useState } from "react";
+import { boardAfter, isWhite, movesFrom, moveOf, moveText, pieceNames, readBoard, whiteMoves } from "./chess-moves";
+import { TRIES_SAME, type TeamId } from "./engine";
+import type { StageProps } from "./QuestionStage";
 
-/** Draws a chess position (FEN), seen from the side that is about to move. */
-export function ChessBoard({ fen, last }: { fen: string; last?: string }) {
-  const [placement = "", side = "w"] = fen.split(" ");
-  const black = side === "b";
-  const squares = placement.split("/").flatMap((row, r) =>
-    [...row].flatMap((c) => (/\d/.test(c) ? Array<string>(Number(c)).fill("") : [c])).map((piece, f) => ({ piece, square: "abcdefgh"[f]! + (8 - r) })),
-  );
-  if (black) squares.reverse();
-  const moved = last ? [last.slice(0, 2), last.slice(2, 4)] : [];
+const base = <path d="M12 36h21v4H12z" />;
+/** Our own pieces: the same on every device, and no religious sign on any of them. */
+const shapes: Record<string, React.ReactNode> = {
+  k: <><path d="M22.5 5l4 5-4 6-4-6z" /><path d="M10 23c0-6 9-8 12.5-2C26 15 35 17 35 23c0 5-5 7-6 13H16c-1-6-6-8-6-13z" /><path d="M15 32h15" fill="none" />{base}</>,
+  q: <><path d="M8 14l7 22h15l7-22-8 9-2-13-4.500 12L18 10l-2 13z" />{[[8, 12], [18, 8], [27, 8], [37, 12]].map(([x, y]) => <circle key={x} cx={x} cy={y} r="2.500" />)}<path d="M15 32h15" fill="none" />{base}</>,
+  r: <><path d="M11 8h5v4h4V8h5v4h4V8h5v8l-4 4v16H15V20l-4-4z" /><path d="M15 20h15" fill="none" />{base}</>,
+  b: <><circle cx="22.5" cy="7.500" r="2.500" /><path d="M22.500 10c8 6 10 13 5 20l2 6h-14l2-6c-5-7-3-14 5-20z" /><path d="M25 16l-5 7M17 30h11" fill="none" />{base}</>,
+  n: <><path d="M20 9c11 0 16 9 14 27H14c0-9 9-8 8-17-3 2-6 3-8 6-2 2-5 2-5-1 0-4 5-7 6-12l-1-5z" /><circle cx="18.500" cy="15" r="1.200" />{base}</>,
+  p: <><circle cx="22.500" cy="14" r="6" /><path d="M18 20h9c0 6 4 9 4 16H14c0-7 4-10 4-16z" />{base}</>,
+};
+function Piece({ piece }: { piece: string }) {
+  return <svg viewBox="0 0 45 45" className={isWhite(piece) ? "white" : "black"} role="img" aria-label={`${pieceNames[piece.toLowerCase()]} ${isWhite(piece) ? "الأبيض" : "الأسود"}`}>{shapes[piece.toLowerCase()]}</svg>;
+}
+
+interface Play {
+  disabled?: boolean;
+  /** Moves already tried and found wrong. */
+  refused?: readonly string[];
+  onFix: (move: string) => void;
+}
+/** A position (FEN), seen from the side that is about to move. With `play` its pieces can be moved; `move` shows one that was made. */
+export function ChessBoard({ fen, last, move, play }: { fen: string; last?: string; move?: string; play?: Play }) {
+  const [from, setFrom] = useState<string | null>(null);
+  const [made, setMade] = useState<string | null>(null);
+  const start = readBoard(fen);
+  const shown = play ? made : move;
+  const board = shown ? boardAfter(start, shown) : start;
+  const black = !whiteMoves(fen);
+  const marked = shown ?? last ?? "";
+  const moved = [marked.slice(0, 2), marked.slice(2, 4)];
   const files = [..."abcdefgh"], ranks = [..."87654321"];
   if (black) { files.reverse(); ranks.reverse(); }
+  const targets = play && from && !made ? movesFrom(fen, from) : [];
+  const own = (square: string) => Boolean(start[square]) && isWhite(start[square]!) !== black;
+  const press = (square: string) => {
+    if (!play || play.disabled) return;
+    if (from && !made && targets.includes(square)) setMade(from + square);
+    else {
+      setMade(null);
+      setFrom(own(square) && square !== from ? square : null);
+    }
+  };
+  const again = Boolean(made && play?.refused?.includes(made));
   return (
     <figure className="chess" dir="ltr">
       <div className="chess-ranks" aria-hidden="true">{ranks.map((r) => <span key={r}>{r}</span>)}</div>
-      <div className="chess-board" role="img" aria-label={`رقعة شطرنج، الدور على ${black ? "الأسود" : "الأبيض"}`}>
-        {squares.map(({ piece, square }) => {
-          const dark = (square.charCodeAt(0) + Number(square[1])) % 2 === 0;
-          const white = piece !== "" && piece === piece.toUpperCase();
-          return (
-            <span key={square} className={`${dark ? "dark" : "light"} ${moved.includes(square) ? "moved" : ""}`}>
-              {piece && <b className={white ? "white" : "black"} title={names[piece.toLowerCase()]}>{glyphs[piece.toLowerCase()]}{"\uFE0E"}</b>}
-            </span>
-          );
-        })}
+      <div className={`chess-board ${play ? "playable" : ""}`} role={play ? "group" : "img"} aria-label={`رقعة شطرنج، الدور على ${black ? "الأسود" : "الأبيض"}`}>
+        {ranks.flatMap((r) => files.map((f) => {
+          const square = f + r, piece = board[square];
+          const look = `square ${(f.charCodeAt(0) + Number(r)) % 2 === 0 ? "dark" : "light"} ${moved.includes(square) ? "moved" : ""} ${from === square && !made ? "chosen" : ""} ${targets.includes(square) ? (piece ? "target take" : "target") : ""}`;
+          return play
+            ? <button type="button" key={square} data-square={square} className={look} disabled={play.disabled} aria-label={`${square}${piece ? ` ${pieceNames[piece.toLowerCase()]}` : ""}`} onClick={() => press(square)}>{piece && <Piece piece={piece} />}</button>
+            : <span key={square} data-square={square} className={look}>{piece && <Piece piece={piece} />}</span>;
+        }))}
       </div>
       <div className="chess-files" aria-hidden="true">{files.map((f) => <span key={f}>{f}</span>)}</div>
-      <figcaption dir="rtl">الدور على {black ? "الأسود ⚫" : "الأبيض ⚪"}</figcaption>
+      <figcaption dir="rtl">
+        الدور على {black ? "الأسود ⚫" : "الأبيض ⚪"}
+        {play && (
+          <>
+            <p role="status">{again ? "هذي النقلة انجربت وطلعت خطأ، شوفوا غيرها." : made ? `نقلتكم: ${moveText(fen, made)}` : from ? "اضغط المربع اللي تروح له القطعة." : "اضغط القطعة اللي تبي تحرّكها."}</p>
+            <div className="chess-actions">
+              <button type="button" className="primary" disabled={play.disabled || !made || again} onClick={() => { if (made) play.onFix(made); }}>تثبيت الإجابة</button>
+              <button type="button" disabled={play.disabled || !made} onClick={() => { setMade(null); setFrom(null); }}>↩ رجّع القطعة</button>
+            </div>
+          </>
+        )}
+      </figcaption>
     </figure>
+  );
+}
+
+/** «نقلات شطرنج» in a match: the team, or the host for it, moves the piece on the board and then fixes the move. */
+export function ChessStage({ game: s, disabled, can, host, dispatch }: StageProps) {
+  const { chess, answer } = s.current!;
+  const team: TeamId | null = s.answerTeam;
+  const playing = ["MAIN", "REBOUND"].includes(s.phase) && !s.suddenDeath && team !== null;
+  const mine = playing && (can(team) || host);
+  const shown = ["ANSWER", "RESOLUTION"].includes(s.phase);
+  const wrong = (s.moves ?? []).filter((m) => !m.correct);
+  const left = playing && s.phase === "MAIN" && s.twoAnswers ? TRIES_SAME - wrong.length : 0;
+  return (
+    <>
+      <ChessBoard
+        key={`${s.round}-${s.phase}-${wrong.length}`} fen={chess!.fen} last={chess!.last}
+        move={shown && answer ? moveOf(answer) : undefined}
+        play={mine ? { disabled: disabled || s.friend?.stage === "wait", refused: wrong.map((m) => m.move), onFix: (move) => dispatch({ type: "MOVE_PIECE", team, move }) } : undefined}
+      />
+      {playing && (
+        <p className="answer-turn">
+          {s.phase === "REBOUND" && !s.coffin ? "الارتداد" : "الدور"} على <b>{s.teams[team].name}</b>:{" "}
+          {left === 2 ? "لكم نقلتين." : left === 1 ? "باقي لكم نقلة ثانية." : "حرّكوا القطعة وثبّتوا إجابتكم."}
+        </p>
+      )}
+      {wrong.map((m) => <p key={m.team + m.move} role="status" className="chess-wrong">❌ {s.teams[m.team].name}: {moveText(chess!.fen, m.move)}. نقلة خطأ ورجعت القطعة.</p>)}
+      {s.phase === "ANSWER" && s.moves?.some((m) => m.correct) && <p role="status" className="chess-right">✅ {s.result}</p>}
+    </>
   );
 }

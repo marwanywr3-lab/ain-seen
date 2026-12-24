@@ -32,7 +32,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { api, useServiceUrl, useRoom } from "./client";
+import { api, holdTimer, useServiceUrl, useRoom } from "./client";
 import type { Mode, ParticipantView, RoomCommand, RoomView } from "./protocol";
 import { cardHelp, cardNames, helperCards, choiceCards, isExplained, type TeamId } from "./engine";
 import type { MatchOptions } from "./match-options";
@@ -279,6 +279,24 @@ export default function RemoteApp() {
       history.replaceState(null, "", `${location.pathname}#room=${code}`);
     }
   }, [code, key]);
+  // A player who leaves the room to suggest a question stops its time until coming back.
+  const lastRoom = useRef<{ code: string; key: string } | null>(null);
+  const [away, setAway] = useState<{ code: string; key: string } | null>(null);
+  useEffect(() => {
+    if (!base) return;
+    if (route === "#suggest") {
+      if (lastRoom.current && !away) {
+        setAway(lastRoom.current);
+        void holdTimer(base, lastRoom.current.code, lastRoom.current.key, true, "suggest");
+      }
+      return;
+    }
+    if (away) {
+      void holdTimer(base, away.code, away.key, false, "suggest");
+      setAway(null);
+    }
+    lastRoom.current = code && key ? { code, key } : null;
+  }, [route, code, key, base]);
   const joinRoom = async () => {
     try {
       setCreating(true);
@@ -343,7 +361,7 @@ export default function RemoteApp() {
       ) : route === "#trial" ? (
         <TrialPage base={base} />
       ) : route === "#suggest" ? (
-        <QuestionSuggestion base={base} />
+        <QuestionSuggestion base={base} back={away ? `#room=${away.code}` : undefined} />
       ) : route === "#solo" ? (
         <SoloChallenge base={base} />
       ) : route === "#offline" ? (
@@ -550,7 +568,7 @@ function Room({
   sessionKey: string;
 }) {
   const reducedMotion = useContext(ReducedMotion);
-  const { room: r, connected, error, send, remaining } = useRoom(base, code, sessionKey);
+  const { room: r, connected, error, send, hold, remaining } = useRoom(base, code, sessionKey);
   const [categoryDraft, setCategoryDraft] = useState<string[] | null>(null);
   const countKey = `bulbul-room-count-${code}`;
   const [count, setCountState] = useState(() => Number(sessionStorage.getItem(countKey)) || 0);
@@ -781,7 +799,7 @@ function Room({
               )}
               <QuestionStage
                 game={s} remaining={remaining} disabled={!connected || r.paused} can={can} host={visibleHost && !s.auto} runs={runs} mayAsk={mayAsk}
-                me={{ id: r.you, seat }} people={people} confirm dispatch={command}
+                me={{ id: r.you, seat }} people={people} confirm onHold={r.you ? hold : () => {}} dispatch={command}
               />
             </section>
           )}

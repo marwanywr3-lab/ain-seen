@@ -40,7 +40,7 @@ function ScoreEditor({ name, score, onSave, onClose }: { name: string; score: nu
     <Dialog title={`نقاط ${name}`} onClose={onClose}>
       <form className="score-editor" onSubmit={(e) => { e.preventDefault(); if (valid) onSave(number); }}>
         <div className="score-steps">
-          {[-200, -100, 100, 200].map((step) => (
+          {[-200, 200].map((step) => (
             <button type="button" key={step} dir="ltr" onClick={() => setValue(String((valid ? number : score) + step))}>{step > 0 ? "+" : "−"}{Math.abs(step)}</button>
           ))}
         </div>

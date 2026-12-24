@@ -55,6 +55,23 @@ export async function api<T>(
   if (!response.ok) throw Error(data.error || "تعذر الاتصال");
   return data as T;
 }
+/** Stops or resumes the time of a room for this device's report or suggestion. It is sent again when the connection fails. */
+export async function holdTimer(base: string, code: string, key: string, hold: boolean, why?: "suggest"): Promise<RoomView | undefined> {
+  const id = crypto.randomUUID();
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      return await api<RoomView>(base, `/rooms/${code}`, {
+        method: "POST", keepalive: true, headers: { Authorization: `Bearer ${key}` },
+        body: JSON.stringify({ action: { type: "HOLD_TIMER", hold, ...(why ? { why } : {}) }, revision: 0, id }),
+      });
+    } catch (e) {
+      // Only a failed connection is worth another try; the server's refusals stay refusals.
+      if (!(e instanceof TypeError)) return undefined;
+      await new Promise((done) => setTimeout(done, 1500));
+    }
+  }
+  return undefined;
+}
 export function useRoom(base: string, code: string, key: string) {
   const [room, setRoom] = useState<RoomView | null>(null);
   const [connected, setConnected] = useState(false);
@@ -177,7 +194,13 @@ export function useRoom(base: string, code: string, key: string) {
     },
     [base, code, key, accept],
   );
+  /** One after the other, so a quick open and close never arrive the wrong way round. */
+  const holding = useRef<Promise<unknown>>(Promise.resolve());
+  const hold = useCallback((on: boolean) => {
+    holding.current = holding.current.then(() => holdTimer(base, code, key, on)).then((view) => { if (view) accept(view); });
+  }, [base, code, key, accept]);
   return {
+    hold,
     room,
     connected,
     error,

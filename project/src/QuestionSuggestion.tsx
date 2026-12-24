@@ -42,7 +42,7 @@ const difficulties = { 200: "سهل", 400: "متوسط", 600: "صعب" } as cons
 type Points = keyof typeof difficulties;
 
 /** Two different forms: one question for a category, or an idea for a whole category. */
-export function QuestionSuggestion({ base }: { base: string }) {
+export function QuestionSuggestion({ base, back }: { base: string; back?: string }) {
   const account = useAccountLibrary();
   const [kind, setKind] = useState<"question" | "category">("question");
   const [person, setPerson] = useState<Person>({ name: "", email: "" });
@@ -50,7 +50,8 @@ export function QuestionSuggestion({ base }: { base: string }) {
   return (
     <main className="suggestion-page" dir="rtl">
       {account.enabled && account.userId && <SignedIn onPerson={fill} />}
-      <a href="#">العودة للرئيسية</a>
+      {back ? <a href={back}>← ارجع للمباراة</a> : <a href="#">العودة للرئيسية</a>}
+      {back && <p role="status" className="settings-note">مؤقت المباراة واقف لين ترجع، بحد أقصى ١٠ دقائق.</p>}
       <section className="panel">
         <div className="view-switch" role="group" aria-label="نوع الاقتراح">
           <button type="button" aria-pressed={kind === "question"} onClick={() => setKind("question")}>اقتراح سؤال</button>

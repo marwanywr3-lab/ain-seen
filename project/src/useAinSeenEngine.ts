@@ -7,7 +7,9 @@ export function useAinSeenEngine(storageKey = OFFLINE_MATCH) {
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey) || "null");
       if (!saved || saved.version !== 1 || !saved.game?.teams || !Array.isArray(saved.game?.cells)) return null;
-      return { ...saved.game, archiveId:saved.game.archiveId || crypto.randomUUID(), deadline: saved.game.deadline === null ? null : performance.now() + Math.max(0, saved.remaining) };
+      // Nobody is writing any more: the time goes on from where it stood.
+      const left = saved.game.hold ? saved.game.hold.remain : saved.remaining;
+      return { ...saved.game, hold: null, holders: [], archiveId:saved.game.archiveId || crypto.randomUUID(), deadline: saved.game.deadline === null ? null : performance.now() + Math.max(0, left) };
     } catch { return null; }
   });
   const ref = useRef(state);

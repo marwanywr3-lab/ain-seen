@@ -1,10 +1,11 @@
 // Making and changing categories and lists.
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { AdminCategories, adminItems, adminView, anyCategory, CategoryWindow, noCounts, num, stateNames, type AdminProps } from "./AdminCategories";
 import { ImageField, storeImage } from "./AdminQuestionForm";
 import { mimeGeneral, POINTS, type CatalogItem, type CatalogState } from "./catalog";
 import { layout } from "./category-layout";
 import { api } from "./client";
+import { coverPrompt } from "./cover-prompt";
 import { Dialog } from "./Dialog";
 
 type Draft = Omit<CatalogItem, "id" | "sub"> & { id: string | null; sub: boolean | null };
@@ -40,6 +41,29 @@ export function CatalogPage(props: AdminProps) {
       <AdminCategories data={data} only={(id) => items.some((i) => i.id === id)} note={(id) => `${num(data.counts[id]?.total ?? 0)} سؤال`} onPick={(c) => edit(c.id)} />
       {draft && <CatalogForm key={draft.id ?? `new-${draft.kind}-${draft.parent}`} {...props} start={draft} onClose={() => setDraft(null)} onChild={(parent) => setDraft(blank("category", parent))} />}
     </>
+  );
+}
+
+/** Copies the cover prompt of what is written in the form; where copying is refused the text shows, ready to be selected. */
+function CopyPrompt({ draft }: { draft: Draft }) {
+  const [state, setState] = useState<"" | "done" | "shown">("");
+  const text = coverPrompt(draft);
+  const ready = draft.name.trim() !== "" && draft.description.trim() !== "";
+  useEffect(() => setState((now) => (now === "done" ? "" : now)), [text]);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setState("done");
+    } catch {
+      setState("shown");
+    }
+  };
+  return (
+    <div className="wide cover-prompt">
+      <button type="button" disabled={!ready} onClick={() => void copy()}>{state === "done" ? "✓ انتسخ البرومبت" : "📋 نسخ برومبت الغلاف"}</button>
+      <small>{ready ? "الصقه في أي برنامج رسم بالذكاء الاصطناعي، وبعدها ارفع الصورة في خانة الغلاف." : "اكتب الاسم والشرح أول، والبرومبت ينبني عليهم."}</small>
+      {state === "shown" && <textarea readOnly value={text} aria-label="برومبت الغلاف" onFocus={(e) => e.currentTarget.select()} />}
+    </div>
   );
 }
 
@@ -81,6 +105,7 @@ function CatalogForm({ base, data, refresh, start, onClose, onChild }: AdminProp
           <label className="wide">{list ? "اسم اللستة" : "اسم الفئة"}{need}<input type="text" maxLength={40} value={draft.name} onChange={(e) => set({ name: e.target.value })} /></label>
           <ImageField label="الغلاف" required value={draft.image} onChange={(image) => set({ image })}><img className="cover-preview" src={draft.image} alt="الغلاف" /></ImageField>
           <label className="wide">{list ? "شرح اللستة (اختياري)" : `شرح الفئة${need}`}<textarea className="short" maxLength={500} value={draft.description} onChange={(e) => set({ description: e.target.value })} /></label>
+          <CopyPrompt draft={draft} />
           {!list && (
             <>
               <div className="wide pick-one">

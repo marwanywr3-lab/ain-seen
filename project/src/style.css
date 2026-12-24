@@ -1770,7 +1770,7 @@ button.score > b, button.score > strong, button.score > small { display:block; }
 .score .edit-score { opacity:.9; }
 .score-editor { display:grid; gap:12px; }
 .score-editor label { margin:0; }
-.score-steps { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+.score-steps { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }
 .score-steps button { margin:0; padding:10px 4px; }
 .question-column button.done { background:#e8e8e4; color:#5b6472; box-shadow:none; opacity:.75; }
 .wide-cards .paired-category:is(.slots-5,.slots-6,.slots-7,.slots-8) { grid-column:1/-1; }
@@ -1801,11 +1801,13 @@ button.score > b, button.score > strong, button.score > small { display:block; }
 .career td small { display:inline-block; margin-inline-start:6px; padding:0 8px; border-radius:999px; background:#fff0c9; }
 .career-hint { padding:10px; border-radius:12px; background:#fff3cf; text-align:center; font-weight:800; }
 .chess { display:grid; grid-template-columns:18px minmax(0,1fr); width:min(440px,100%); margin:12px auto; }
-.chess-board { display:grid; grid-template-columns:repeat(8,1fr); aspect-ratio:1; border:3px solid #0b2545; border-radius:6px; overflow:hidden; container-type:inline-size; }
-.chess-board span { display:grid; place-items:center; min-width:0; min-height:0; overflow:hidden; }
-.chess-board .light { background:#d3e0f0; } .chess-board .dark { background:#6f96c6; } .chess-board .moved { background:#f3d774; }
-.chess-board b { font-family:"Segoe UI Symbol","Noto Sans Symbols 2","Apple Symbols","DejaVu Sans",sans-serif; font-size:10.5cqw; font-weight:400; line-height:1; }
-.chess-board .white { color:#fff; -webkit-text-stroke:1.1cqw #14243c; paint-order:stroke fill; } .chess-board .black { color:#14243c; }
+.chess-board { display:grid; grid-template-columns:repeat(8,1fr); aspect-ratio:1; border:3px solid #0b2545; border-radius:6px; overflow:hidden; }
+.chess-board .square { position:relative; display:grid; place-items:center; min-width:0; min-height:0; width:auto; margin:0; padding:0; border:0; border-radius:0; box-shadow:none; overflow:hidden; transform:none; }
+.chess-board .light { background:#d3e0f0; } .chess-board .dark { background:#6f96c6; } .chess-board .moved { background:#f3d774; } .chess-board .chosen { background:#8fd6a3; }
+.chess-board.playable .square { cursor:pointer; opacity:1; } .chess-board .square:focus-visible { outline:3px solid #0b2545; outline-offset:-3px; }
+.chess-board .target::after { content:""; position:absolute; width:30%; height:30%; border-radius:50%; background:#1b7f45cc; } .chess-board .take::after { width:86%; height:86%; background:none; border:4px solid #1b7f45cc; box-sizing:border-box; }
+.chess-board svg { width:94%; height:94%; stroke-width:1.6; stroke-linejoin:round; stroke-linecap:round; pointer-events:none; } .chess-board .white { fill:#fff; stroke:#14243c; } .chess-board .black { fill:#14243c; stroke:#eaf1fa; stroke-width:1.1; }
+.chess figcaption p { margin:8px 0; font-weight:600; } .chess-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; } .chess-actions button { margin:0; } .chess-wrong { color:#a3222d; font-weight:700; } .chess-right { color:#1b7f45; font-weight:800; }
 .chess-ranks { display:grid; grid-template-rows:repeat(8,1fr); align-items:center; font-size:12px; }
 .chess-files { grid-column:2; display:grid; grid-template-columns:repeat(8,1fr); text-align:center; font-size:12px; }
 .chess figcaption { grid-column:1/-1; text-align:center; font-weight:800; }
@@ -1831,6 +1833,8 @@ button.score > b, button.score > strong, button.score > small { display:block; }
 .question-title-row > h2.dotless { flex-basis:100%; font-size:clamp(1.05rem,4.7vw,1.7rem); }
 .section-mark { width:max-content; max-width:100%; margin:0 auto 8px; padding:4px 14px; border-radius:999px; background:#e6f1ff; color:#1056ab; font-size:14px; font-weight:800; }
 .question-image { width:min(100%,520px); margin:12px auto; }
-.question-image img { display:block; width:100%; max-height:46vh; object-fit:contain; border-radius:18px; background:#0b2545; }
+.question-image img { display:block; width:auto; max-width:100%; max-height:46vh; margin:0 auto; border:1px solid #d6e3f2; border-radius:18px; background:#fff; }
 .answer-explanation { margin:12px auto; padding:12px 16px; border-radius:14px; background:#eef6ff; color:#0b2545; line-height:1.8; text-align:start; overflow-wrap:anywhere; }
 .suggester-note { display:block; margin:8px 0; text-align:center; color:#596577; }
+
+.cover-prompt { display:grid; gap:6px; justify-items:start; } .cover-prompt button { margin:0; } .cover-prompt textarea { width:100%; min-height:160px; }

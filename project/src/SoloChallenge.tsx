@@ -1,7 +1,9 @@
 import { ReportButton } from "./ReportButton";
 import { useEffect, useRef, useState } from "react";
 import { categories, DEFAULT_CHOICES, DEFAULT_QUESTION_COUNT, MAX_CHOICES, MIN_CHOICES, choiceImage, perTier, poolIds, POINTS, QUESTION_COUNTS, SOLO_SECONDS_PER_QUESTION } from "./catalog";
-import { askedAges, freshest, type Question, questionTitle } from "./engine";
+import { askedAges, freshest, HOLD_LIMIT, type Question, questionTitle } from "./engine";
+import { ChessBoard } from "./ChessBoard";
+import { moveOf, moveText } from "./chess-moves";
 import { OpenArt, QuestionNotes } from "./MatchExtras";
 import { askedQuestions, noteAsked } from "./asked";
 import { loadPool } from "./question-pool";
@@ -11,6 +13,9 @@ import { Slider } from "./MatchSettings";
 import { clearHandedCategories, handedCategories } from "./picked";
 
 type Stage = "loading" | "selecting" | "playing" | "finished";
+/** A challenge left to suggest a question, waiting for its player to come back. */
+interface Parked { deck: Question[]; index: number; chosen: string | null; score: number; answered: number; correct: number; selectedIds: string[]; count: number; perCategory: number; left: number; at: number }
+let parked: Parked | null = null;
 function shuffle<T>(items: T[]): T[] {
   const result = [...items];
   for (let i = result.length - 1; i > 0; i--) {
@@ -71,18 +76,41 @@ export function SoloChallenge({base}:{base:string}) {
   const [answered, setAnswered] = useState(0);
   const [correct, setCorrect] = useState(0);
   const deadline = useRef(0);
+  // While a report is being written the clock stands still, for ten minutes at most.
+  const heldAt = useRef<number | null>(null);
+  const clock = () => (heldAt.current === null ? Date.now() : Math.max(heldAt.current, Date.now() - HOLD_LIMIT));
+  const hold = (writing: boolean) => {
+    if (writing) heldAt.current = Date.now();
+    else if (heldAt.current !== null) {
+      deadline.current += Date.now() - clock();
+      heldAt.current = null;
+    }
+  };
+  const now = useRef<Parked | null>(null);
+  now.current = stage === "playing" ? { deck, index, chosen, score, answered, correct, selectedIds, count, perCategory, left: 0, at: 0 } : null;
+  useEffect(() => {
+    const back = parked;
+    parked = null;
+    if (back) {
+      setDeck(back.deck); setIndex(back.index); setChosen(back.chosen); setScore(back.score); setAnswered(back.answered); setCorrect(back.correct);
+      setSelectedIds(back.selectedIds); setCount(back.count); setPerCategory(back.perCategory);
+      deadline.current = Date.now() + back.left - Math.max(0, Date.now() - back.at - HOLD_LIMIT);
+      setStage("playing");
+    }
+    return () => { if (now.current && location.hash === "#suggest") parked = { ...now.current, left: deadline.current - clock(), at: Date.now() }; };
+  }, []);
 
   useEffect(() => {
     let live = true;
     void loadPool(base).then(({ questions }) => {
       if (live) {
         setBank(questions);
-        setStage("selecting");
+        setStage((stage) => (stage === "loading" ? "selecting" : stage));
       }
     }).catch((error: unknown) => {
       if (live) {
         setLoadError(error instanceof Error ? error.message : "تعذّر تحميل الأسئلة");
-        setStage("selecting");
+        setStage((stage) => (stage === "loading" ? "selecting" : stage));
       }
     });
     return () => { live = false; };
@@ -91,7 +119,7 @@ export function SoloChallenge({base}:{base:string}) {
   useEffect(() => {
     if (stage !== "playing") return;
     const update = () => {
-      const remaining = Math.max(0, Math.ceil((deadline.current - Date.now()) / 1000));
+      const remaining = Math.max(0, Math.ceil((deadline.current - clock()) / 1000));
       setSeconds(remaining);
       if (remaining === 0) setStage("finished");
     };
@@ -115,6 +143,7 @@ export function SoloChallenge({base}:{base:string}) {
       setAnswered(0);
       setCorrect(0);
       setSeconds(duration);
+      heldAt.current = null;
       deadline.current = Date.now() + duration * 1000;
       setStage("playing");
     } catch (error) {
@@ -129,7 +158,7 @@ export function SoloChallenge({base}:{base:string}) {
     if (stage === "playing" && question) noteAsked(question.id);
   }, [stage, question?.id]);
   const choose = (option: string) => {
-    if (!question || chosen !== null || Date.now() >= deadline.current) return;
+    if (!question || chosen !== null || clock() >= deadline.current) return;
     setChosen(option);
     setAnswered((value) => value + 1);
     if (option === question.answer) {
@@ -206,9 +235,12 @@ export function SoloChallenge({base}:{base:string}) {
           </div>
           <div className="solo-progress" aria-label={`السؤال ${index + 1} من ${deck.length}`}><i style={{ width: `${((index + 1) / deck.length) * 100}%` }} /></div>
           <p className="solo-category">{question.category} <span>· {question.points.toLocaleString("ar-SA")} نقطة</span></p>
-          <div className="question-title-row solo-question-title"><h1 className="solo-question">{questionTitle(question)}</h1><ReportButton question={question} /></div>
-          <OpenArt question={question} revealed={chosen !== null} />
-          <div className="solo-options">
+          <div className="question-title-row solo-question-title"><h1 className="solo-question">{questionTitle(question)}</h1><ReportButton question={question} onWriting={hold} /></div>
+          <OpenArt
+            question={question} revealed={chosen !== null}
+            board={question.chess && chosen === null && <ChessBoard key={question.id} {...question.chess} play={{ onFix: (move) => choose(move === moveOf(question.answer) ? question.answer : moveText(question.chess!.fen, move)) }} />}
+          />
+          {!question.chess && <div className="solo-options">
             {question.options.map((option, optionIndex) => (
               <button
                 key={option}
@@ -219,7 +251,7 @@ export function SoloChallenge({base}:{base:string}) {
                 <span>{String.fromCharCode(65 + optionIndex)}</span>{option}
               </button>
             ))}
-          </div>
+          </div>}
           <QuestionNotes question={question} shown={chosen !== null} />
           <div className="solo-actions">
             {chosen === null ? (

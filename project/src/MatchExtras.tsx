@@ -1,9 +1,11 @@
 import { answeredByChoice, cardHelp, cardNames, other, type GameState, type JokerCard, type Question, type TeamId } from "./engine";
+import type { ReactNode } from "react";
 import { ChessBoard } from "./ChessBoard";
+import { moveOf } from "./chess-moves";
 import { tableColumns } from "./extra-content";
 
-type HelperGame = Pick<GameState, "phase" | "turn" | "double" | "deadline" | "suddenDeath" | "teams" | "choices" | "hidden" | "twoAnswers" | "picks" | "friend"> & {
-  current: { options?: string[]; open?: Question["open"] } | null;
+type HelperGame = Pick<GameState, "phase" | "turn" | "double" | "deadline" | "suddenDeath" | "teams" | "choices" | "hidden" | "twoAnswers" | "picks" | "friend" | "hold" | "moves"> & {
+  current: { options?: string[]; open?: Question["open"]; chess?: Question["chess"] } | null;
 };
 /** Whether a helper can be pressed now; the engine applies the same rules. */
 export function helperReady(s: HelperGame, team: TeamId, card: JokerCard): boolean {
@@ -11,7 +13,7 @@ export function helperReady(s: HelperGame, team: TeamId, card: JokerCard): boole
   if (card === "FREEZE" ? team === s.turn : team !== s.turn) return false;
   if (card === "STEAL_POINTS") return s.phase === "PREPARE";
   if (card === "REST" && s.phase === "PREPARE") return true;
-  if (s.phase !== "MAIN" || s.deadline === null || s.picks?.[s.turn]?.length) return false;
+  if (s.phase !== "MAIN" || s.deadline === null || s.hold || s.picks?.[s.turn]?.length || s.moves?.length) return false;
   if (s.current?.open?.kind === "table" && ["TWO_ANSWERS", "COFFIN"].includes(card)) return false;
   if (card === "FIFTY_FIFTY") return answeredByChoice(s, s.current) && !s.hidden?.length && !s.twoAnswers;
   if (card === "TWO_ANSWERS") return !s.hidden?.length;
@@ -47,25 +49,25 @@ export function HelperNotices({ game }: { game: Pick<GameState, "phase" | "turn"
     <>
       {game.stealPoints && <p role="status">🫳 النشال: إذا جاوب {name(game.turn)} صح تنخصم النقاط من {name(other(game.turn))}.</p>}
       {game.hush && <p role="status">🤫 اص: {name(game.hush)} يختارون واحد من {name(other(game.hush))} يسكت هذا السؤال.</p>}
-      {game.coffin && <p role="status">⚰️ التابوت: السؤال صار على {name(other(game.turn))} وما يرجع. إذا غلطوا تنقص منهم نقاط السؤال.</p>}
+      {game.coffin && <p role="status">⚠️ التابوت: السؤال صار على {name(other(game.turn))} وما يرجع. إذا غلطوا تنقص منهم نقاط السؤال.</p>}
       {game.phase === "MAIN" && game.twoAnswers && <p role="status">🐦 عصفورين بحجر: لـ{name(game.turn)} إجابتين على هذا السؤال.</p>}
     </>
   );
 }
 
-/** What comes with the question: a career table, a chess position, a letter or a picture. */
-export function OpenArt(props: { question: Pick<Question, "open" | "career" | "chess" | "image" | "section">; revealed: boolean; hint?: string }) {
+/** What comes with the question: a career table, a chess position, a letter or a picture. `board` is a chess board to play on. */
+export function OpenArt(props: { question: Pick<Question, "open" | "career" | "chess" | "image" | "section"> & { answer?: string }; revealed: boolean; hint?: string; board?: ReactNode }) {
   const { image, section } = props.question;
   return (
     <>
       {section && <p className="section-mark">📂 {section}</p>}
       {image && <div className="question-image"><img src={image} alt="صورة السؤال" /></div>}
-      <OwnArt {...props} />
+      {props.board || <OwnArt {...props} />}
     </>
   );
 }
-function OwnArt({ question, revealed, hint }: { question: Pick<Question, "open" | "career" | "chess">; revealed: boolean; hint?: string }) {
-  const { open, career, chess } = question;
+function OwnArt({ question, revealed, hint }: { question: Pick<Question, "open" | "career" | "chess"> & { answer?: string }; revealed: boolean; hint?: string }) {
+  const { open, career, chess, answer } = question;
   if (career)
     return (
       <div className="career">
@@ -80,7 +82,7 @@ function OwnArt({ question, revealed, hint }: { question: Pick<Question, "open" 
         {hint && <p role="status" className="career-hint">💡 {hint}</p>}
       </div>
     );
-  if (chess) return <ChessBoard fen={chess.fen} last={chess.last} />;
+  if (chess) return <ChessBoard fen={chess.fen} last={chess.last} move={revealed && answer ? moveOf(answer) : undefined} />;
   if (open?.kind === "table")
     return (
       <div className="table-game">

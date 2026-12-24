@@ -3,6 +3,7 @@ import { anyCategory, CategoryWindow, num, type Overview } from "./AdminCategori
 import { shrink } from "./BannerAdmin";
 import { POINTS, choiceImage, type Choice } from "./catalog";
 import { ChessBoard } from "./ChessBoard";
+import { moveText } from "./chess-moves";
 import { api } from "./client";
 import { Dialog } from "./Dialog";
 import { guessTopics } from "./guess-words";
@@ -91,7 +92,15 @@ export function QuestionForm({ base, data, title, start, saveLabel = "حفظ", o
         ))}
       </fieldset>
     ),
-    answer: () => (
+    answer: () => rule === "chess" ? (
+      <div className="wide">
+        <b>{label("answer", "النقلة الصحيحة")}</b>
+        {validFen(draft.fen)
+          ? <ChessBoard key={draft.fen} fen={draft.fen} last={draft.last || undefined} play={{ onFix: (move) => set({ answer: moveText(draft.fen, move) }) }} />
+          : <p className="settings-note">اكتب وضع الرقعة أول عشان تظهر هنا.</p>}
+        {draft.answer && <p role="status" className="saved-note">النقلة المحفوظة: {draft.answer}</p>}
+      </div>
+    ) : (
       <label className="wide">
         {label("answer", rule === "dots" ? "البيت أو المثل كاملًا" : rule === "guess" || rule === "mime" ? "الكلمة" : rule.startsWith("letters") ? "أمثلة على الإجابة" : undefined)}
         <textarea className="short" value={draft.answer} maxLength={600} onChange={(e) => set({ answer: e.target.value })} />
@@ -139,7 +148,6 @@ export function QuestionForm({ base, data, title, start, saveLabel = "حفظ", o
     fen: () => (
       <div className="wide">
         <label>{label("fen")}<input type="text" dir="ltr" value={draft.fen} onChange={(e) => set({ fen: e.target.value })} /></label>
-        {validFen(draft.fen) && <ChessBoard fen={draft.fen} last={draft.last || undefined} />}
       </div>
     ),
     last: () => <label className="wide">{label("last")}<input type="text" dir="ltr" placeholder="e2e4" maxLength={5} value={draft.last} onChange={(e) => set({ last: e.target.value })} /></label>,

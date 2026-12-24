@@ -4,6 +4,8 @@ import { CategorySections } from "./CategoryGroups";
 import { api } from "./client";
 import { Dialog } from "./Dialog";
 import { isExplained, questionTitle, type Question } from "./engine";
+import { ChessBoard } from "./ChessBoard";
+import { moveOf, moveText } from "./chess-moves";
 import { OpenArt, QuestionNotes } from "./MatchExtras";
 import { isSpecial } from "./special-content";
 import { localTrial } from "./trial";
@@ -64,7 +66,7 @@ function TrialDialog({ base, choice, onClose }: { base: string; choice: Choice; 
     return () => { live = false; };
   }, [base, choice.id]);
   const explained = isExplained(question);
-  const tapping = question !== null && !question.open && !explained && question.options.length === 4;
+  const tapping = question !== null && !question.open && !question.chess && !explained && question.options.length === 4;
   return (
     <Dialog title={`تجربة ${choice.name}`} wide onClose={onClose}>
       {error && <p className="error" role="alert">{error}</p>}
@@ -73,7 +75,10 @@ function TrialDialog({ base, choice, onClose }: { base: string; choice: Choice; 
         <div className="trial question">
           <h2 className={question.open?.kind === "dots" ? "dotless" : question.open?.kind === "plot" ? "story" : ""}>{questionTitle(question)}</h2>
           {explained && <p>{question.mime ? "لاعب من الفريق يشوف الكلمة ويمثّلها بدون صوت، وفريقه يخمّن." : "لاعب من الفريق يشوف الكلمة ويشرحها بدون ما يقولها، وفريقه يخمّن."}</p>}
-          <OpenArt question={question} revealed={shown} hint={question.career?.hint} />
+          <OpenArt
+            question={question} revealed={shown} hint={question.career?.hint}
+            board={question.chess && !shown && <ChessBoard {...question.chess} play={{ onFix: (move) => { setChosen(move === moveOf(question.answer) ? question.answer : moveText(question.chess!.fen, move)); setShown(true); } }} />}
+          />
           {tapping && (
             <div className="options">
               {question.options.map((option, i) => (
@@ -83,7 +88,7 @@ function TrialDialog({ base, choice, onClose }: { base: string; choice: Choice; 
               ))}
             </div>
           )}
-          {!tapping && !shown && <button type="button" className="primary" onClick={() => setShown(true)}>{explained ? "عرض الكلمة" : "كشف الإجابة"}</button>}
+          {!tapping && !question.chess && !shown && <button type="button" className="primary" onClick={() => setShown(true)}>{explained ? "عرض الكلمة" : "كشف الإجابة"}</button>}
           {shown && <p className="shown-answer" role="status">{chosen !== null && (chosen === question.answer ? "✅ صح! " : "❌ ")}<b>{explained ? "الكلمة:" : "الإجابة:"}</b> {question.answer}</p>}
           <QuestionNotes question={question} shown={shown} />
           {shown && <button type="button" className="primary dialog-done" onClick={onClose}>جرّب فئة ثانية</button>}

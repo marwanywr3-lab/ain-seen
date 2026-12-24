@@ -1,12 +1,12 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, useServiceUrl } from "./client";
 import { Dialog } from "./Dialog";
 import { REPORT_DETAILS, reportReasons, type ReportReason } from "./report-reasons";
 
 type Reported = { id: number; category: string; question: string; answer?: string; open?: { image?: string } };
 
-/** «إبلاغ» beside a question. The report carries the question and what was written, nothing about who sent it. */
-export function ReportButton({ question }: { question: Reported }) {
+/** «إبلاغ» beside a question. The report carries the question and what was written, nothing about who sent it. `onWriting` says when the form opens and closes, so the time can wait. */
+export function ReportButton({ question, onWriting }: { question: Reported; onWriting?: (writing: boolean) => void }) {
   const { base } = useServiceUrl();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState<ReportReason | null>(null);
@@ -14,6 +14,13 @@ export function ReportButton({ question }: { question: Reported }) {
   const [sent, setSent] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const writing = useRef(onWriting);
+  writing.current = onWriting;
+  useEffect(() => {
+    if (!open) return;
+    writing.current?.(true);
+    return () => writing.current?.(false);
+  }, [open]);
   if (!base) return null;
   const done = sent === question.id;
   const ready = reason !== null && (reason !== "other" || details.trim() !== "");

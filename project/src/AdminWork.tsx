@@ -7,7 +7,7 @@ import { Dialog } from "./Dialog";
 import { questionTitle, type Question } from "./engine";
 import { OpenArt } from "./MatchExtras";
 import { draftOf, problems } from "./question-rules";
-import { reportReasons } from "./report-reasons";
+import { reasonName } from "./report-reasons";
 
 /** «المراجعة»، «البلاغات»، «الاقتراحات». */
 export type WorkMode = "review" | "reports" | "suggestions";
@@ -33,7 +33,7 @@ export function ReportNote({ report }: { report: Report }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="report-note">
-      <b>🚩 {reportReasons[report.reason] ?? report.reason}</b>
+      <b>🚩 {reasonName(report.reason) ?? report.reason}</b>
       <button type="button" className="report-more" aria-expanded={open} aria-label="بيانات البلاغ" onClick={() => setOpen(!open)}>؟</button>
       {open && (
         <dl>
@@ -164,7 +164,7 @@ function WorkGame({ base, data, mode, queue, start, onClose }: AdminProps & { mo
         {suggested && entry.from && <p className="settings-note">اقترحه: {entry.from.name || "بدون اسم"}{entry.from.email && ` · ${entry.from.email}`} · {entry.from.showName ? "يسمح بعرض اسمه" : "ما يسمح بعرض اسمه، ولن يظهر للاعبين"}</p>}
         <h2 className={q.open?.kind === "dots" ? "dotless" : q.open?.kind === "plot" ? "story" : ""}>{questionTitle(q)}</h2>
         <OpenArt question={q} revealed={false} />
-        {q.options.length > 1 ? (
+        {q.options.length > 1 && !q.chess ? (
           <div className="options">
             {q.options.map((option, i) => <div key={i} className={option === q.answer ? "correct" : ""}><span>{["أ", "ب", "ج", "د"][i]}</span>{option}{option === q.answer && " ✓"}</div>)}
           </div>

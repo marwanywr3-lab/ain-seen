@@ -1,4 +1,5 @@
 // What a question of each category must have. The admin's form, the JSON import and the server all go by this file.
+import { allMoves, isMove, moveOf, movesFrom, moveText } from "./chess-moves.ts";
 import { mimeGeneral, POINTS, type Category, type MimeChallenge } from "./catalog.ts";
 import type { Question } from "./engine.ts";
 import { guessTopics } from "./guess-words.ts";
@@ -32,7 +33,7 @@ export const blankDraft = (categoryId = "", points = 200): QuestionDraft => ({
 export const ruleFields: Record<Rule, { note: string; fields: Field[] }> = {
   choices: { note: "", fields: ["question", "options", "hint", "image", "explanation"] },
   career: { note: "يظهر للاعبين جدول المسيرة وأربعة خيارات. الموسم الأحدث أول.", fields: ["career", "options", "hint", "image", "explanation"] },
-  chess: { note: "تظهر للاعبين رقعة الشطرنج وأربع نقلات.", fields: ["fen", "last", "options", "hint", "explanation"] },
+  chess: { note: "يحرّك اللاعبون القطعة على الرقعة بدون خيارات. حرّك أنت النقلة الصحيحة على الرقعة هنا.", fields: ["fen", "last", "answer", "hint", "explanation"] },
   plot: { note: "بدون خيارات: القصة هي السؤال، والإجابة اسم الفلم.", fields: ["question", "answer", "image", "explanation"] },
   dots: { note: "اكتب البيت أو المثل كاملًا، واللعبة تشيل النقاط لحالها. افصل الشطرين بـ « … ».", fields: ["answer", "explanation"] },
   zoom: { note: "الصورة هي السؤال: تظهر مقرّبة على النقطة اللي تحددها، ثم كاملة مع الإجابة.", fields: ["picture", "answer", "explanation"] },
@@ -57,7 +58,7 @@ export const optionalFields: readonly Field[] = ["image", "hint", "explanation",
 export const STORED_IMAGE = /^\/images\/[a-f0-9]{32}$/;
 /** The server gives pictures at their full address; they are stored without it. */
 export const storedPath = (image: string): string => image.replace(/^https?:\/\/[^/]+(?=\/images\/[a-f0-9]{32}$)/, "");
-const usableImage = (image: string) => STORED_IMAGE.test(storedPath(image)) || /^\.\/redesign\/(zoom|cars)\/[a-z0-9-]+\.jpg$/.test(image);
+const usableImage = (image: string) => STORED_IMAGE.test(storedPath(image)) || /^\.\/redesign\/(zoom|cars|flags|states|logos)\/[a-z0-9-]+\.(jpg|webp)$/.test(image);
 const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 /** A position the board can draw: eight ranks of eight, one king each, and whose turn it is. */
 export function validFen(fen: string): boolean {
@@ -92,6 +93,9 @@ export function cleanDraft(input: unknown): QuestionDraft {
     last: text(v.last, 5),
   };
 }
+/** Questions of a picture category that all read alike; the stored text gets a number so they stay apart. */
+export const pictureQuestions = { flag: "ما الدولة صاحبة هذا العلم؟", state: "ما اسم هذه الولاية الأمريكية؟", logo: "ما الشركة صاحبة هذا الشعار؟", brand: "ما العلامة التجارية صاحبة هذا الشعار؟", app: "ما التطبيق صاحب هذا الشعار؟", body: "ما الجهة صاحبة هذا الشعار؟", club: "ما النادي صاحب هذا الشعار؟" };
+const sharedText = new Set<string>(Object.values(pictureQuestions));
 /** What keeps a draft from being a playable question; empty when nothing does. `pending` lets a picture through that is not uploaded yet. */
 export function problems(draft: QuestionDraft, category: { id: string; parent?: string } | undefined, pending = false): string[] {
   if (!category) return ["الفئة غير معروفة"];
@@ -117,6 +121,10 @@ export function problems(draft: QuestionDraft, category: { id: string; parent?: 
       if (!validFen(draft.fen)) list.push(draft.fen ? "وضع الرقعة غير صحيح" : `ينقصه: ${name}`);
     } else if (field === "last") {
       if (draft.last && !/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(draft.last)) list.push("آخر نقلة تُكتب مثل e2e4");
+    } else if (field === "answer" && ruleOf(category) === "chess") {
+      const move = moveOf(draft.answer);
+      if (!isMove(move)) list.push("حرّك النقلة الصحيحة على الرقعة");
+      else if (validFen(draft.fen) && !movesFrom(draft.fen, move.slice(0, 2)).includes(move.slice(2))) list.push("النقلة الصحيحة غير ممكنة في هذا الوضع");
     } else if (field === "topic") {
       if (!guessTopics.some((t) => t.name === draft.topic)) list.push(`الموضوع لازم يكون من: ${guessTopics.map((t) => t.name).join("، ")}`);
     } else if (!optionalFields.includes(field) && !draft[field as "question" | "answer" | "letter" | "ask"]) list.push(`ينقصه: ${name}`);
@@ -143,7 +151,11 @@ export function buildQuestion(draft: QuestionDraft, category: Category | MimeCha
     case "chess": {
       // The stored text only tells the positions apart; players see it without the number.
       const kept = before?.chess ? before.question : `ما هي النقلة الصحيحة؟ (الموقف ${id})`;
-      return { ...base, question: kept, chess: { fen: draft.fen, ...(draft.last ? { last: draft.last } : {}) } };
+      // Players move the piece themselves. Four moves are still stored, for apps that expect every question to have them.
+      const move = moveOf(draft.answer), answer = moveText(draft.fen, move);
+      const others = allMoves(draft.fen).filter((m) => m !== move).map((m) => moveText(draft.fen, m)).filter((t) => t !== answer);
+      const options = before?.chess?.fen === draft.fen && before.answer === answer ? before.options : [answer, ...others, "بدون نقلة ١", "بدون نقلة ٢", "بدون نقلة ٣"].slice(0, 4);
+      return { ...base, question: kept, answer, options, chess: { fen: draft.fen, ...(draft.last ? { last: draft.last } : {}) } };
     }
     case "plot": return { ...base, open: { kind: "plot" } };
     case "dots": return { ...base, question: itemTexts.dots(draft.answer), open: { kind: "dots" } };
@@ -161,7 +173,7 @@ export function buildQuestion(draft: QuestionDraft, category: Category | MimeCha
       const type = mimeTopics().find((t) => t.id === category.id)?.name ?? category.name;
       return { ...base, question: itemTexts.mime(type), mime: type };
     }
-    default: return base;
+    default: return base.image && sharedText.has(base.question) ? { ...base, question: `${base.question} (الصورة ${id})` } : base;
   }
 }
 /** A stored question back in the form. */

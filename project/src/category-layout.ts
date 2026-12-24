@@ -4,7 +4,7 @@ export const layout: readonly { id: string; name: string; icon: string; ids: rea
   { id: "islamic", name: "إسلاميات", icon: "🕌", ids: ["c03", "c07", "c15", "c16", "c30"] },
   { id: "saudi", name: "السعودية", icon: "🌴", ids: ["c04", "c05", "c06", "c08", "c10", "c21", "c36", "c76", "c82", "c83"] },
   { id: "gulf", name: "الخليج", icon: "🐪", ids: ["c73", "c74", "c09", "c31", "c29", "c75", "c84"] },
-  { id: "world", name: "دول وجغرافيا", icon: "🌍", ids: ["c01", "c13", "c17", "c33", "c34", "c18", "c28", "c77", "c78", "c79", "c80", "c81", "c85"] },
+  { id: "world", name: "دول وجغرافيا", icon: "🌍", ids: ["c01", "c13", "c17", "c33", "c34", "c18", "c28", "c77", "c78", "c79", "c96", "c80", "c81", "c85"] },
   { id: "knowledge", name: "تاريخ ولغة", icon: "📚", ids: ["c02", "c32", "c37", "c86", "c87"] },
   { id: "sports", name: "رياضة وسيارات", icon: "⚽", ids: ["c44", "c43", "c41", "c57", "c58", "c59", "c62", "c67", "c68"], open: ["cars"] },
   { id: "shops", name: "متاجر وماركات", icon: "🛍️", ids: ["c20", "c35", "c22", "c26", "c27", "c23", "c69", "c70", "c71"] },

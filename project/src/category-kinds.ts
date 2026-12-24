@@ -1,7 +1,7 @@
 /** Categories about one particular country, region, title, game, club or brand. The rest are primary. */
 export const builtInSubcategories: ReadonlySet<string> = new Set([
   // Countries and regions
-  "c04", "c05", "c06", "c08", "c10", "c09", "c29", "c31", "c73", "c74", "c75", "c77", "c78", "c79", "c80", "c81",
+  "c04", "c05", "c06", "c08", "c10", "c09", "c29", "c31", "c73", "c74", "c75", "c77", "c78", "c79", "c80", "c81", "c96",
   // One country's things
   "c21", "c35", "c36", "c70", "c71", "c76", "c82", "c83", "c84",
   // Films, series, anime and channels

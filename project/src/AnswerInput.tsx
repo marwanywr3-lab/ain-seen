@@ -31,6 +31,8 @@ export function AnswerArea({ game, disabled, confirm, me, can, host, dispatch }:
   const mine = answering && can(team);
   const kept = (playing && me?.seat && game.picks?.[me.seat]) || [];
   const table = game.current?.open?.kind === "table";
+  // A chess move is made and fixed on the board itself.
+  if (game.current?.chess && !game.suddenDeath) return null;
   const left = playing && team === game.turn && game.twoAnswers ? 2 - (game.picks?.[team]?.length ?? 0) : 0;
   return (
     <>
