@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import { createGame, mainSeconds, parseQuestions, transition, type GameState, type JokerCard } from "../src/engine.ts";
 import { categories, openCategories } from "../src/catalog.ts";
-import { arabicLetters, dotSentences, englishLetters, tableLetters, undot } from "../src/extra-content.ts";
+import { dotSentences, tableLetters, undot } from "../src/extra-content.ts";
+import { arabicLetters, englishLetters } from "../src/letter-items.ts";
 import { zoomItems } from "../src/zoom-items.ts";
 import { project, validCommand } from "../src/protocol.ts";
 import { answerMatches } from "../src/answer-match.ts";
@@ -29,8 +30,9 @@ const rich = (s: GameState): GameState => ({
 });
 const rival = (team: "red" | "blue") => (team === "red" ? "blue" : "red");
 
-test("each open category has ninety items, and zoom one hundred pictures", () => {
-  for (const levels of [dotSentences, arabicLetters, englishLetters]) assert.equal(levels.flat().length, 90);
+test("the open categories have their full number of items, and zoom one hundred pictures", () => {
+  assert.equal(dotSentences.flat().length, 90);
+  assert.deepEqual([arabicLetters, englishLetters].map((levels) => levels.map((l) => l.length)), [[45, 45, 45], [60, 60, 60]]);
   const zoom = zoomItems.flat();
   assert.equal(zoom.length, 100);
   assert.equal(new Set(zoom.map((z) => z[0])).size, 100);

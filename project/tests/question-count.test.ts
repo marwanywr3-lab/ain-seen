@@ -55,9 +55,9 @@ test("twelve questions can be asked from every category of the bank", () => {
 
 test("the settings are changed by the host before the match and checked by the server rules", () => {
   const set = (options: object) => ({ type: "SET_OPTIONS", options }) as Parameters<typeof allowed>[2];
-  for (const good of [{ questionCount: 9 }, { turnSeconds: 65, choices: true }, { tableSeconds: 17 }, { reboundSeconds: 10 }, { friendSeconds: 120 }, { helpers: ["REST", "SWAP", "COFFIN", "FRIEND"] }])
+  for (const good of [{ questionCount: 9 }, { turnSeconds: 65, choices: true }, { tableSeconds: 17 }, { anySeconds: 60, anyCount: 3 }, { reboundSeconds: 10 }, { friendSeconds: 120 }, { helpers: ["REST", "SWAP", "COFFIN", "FRIEND"] }])
     assert.ok(validCommand(set(good)), JSON.stringify(good));
-  for (const bad of [{}, { questionCount: 4 }, { questionCount: "6" }, { turnSeconds: 19 }, { tableSeconds: 121 }, { reboundSeconds: 12 }, { helpers: ["REST"] }, { other: 1 }, { choices: 1 }])
+  for (const bad of [{}, { questionCount: 4 }, { questionCount: "6" }, { turnSeconds: 19 }, { tableSeconds: 121 }, { anySeconds: 25 }, { anySeconds: 125 }, { anyCount: 2 }, { anyCount: 6 }, { reboundSeconds: 12 }, { helpers: ["REST"] }, { other: 1 }, { choices: 1 }])
     assert.ok(!validCommand(set(bad)), JSON.stringify(bad));
   assert.ok(allowed("host", "phones", set({ questionCount: 12 })));
   assert.ok(!allowed("red", "phones", set({ questionCount: 12 })));
@@ -71,7 +71,7 @@ test("the settings are changed by the host before the match and checked by the s
 test("one challenge list holds guessing, the general «بدون صوت» with its categories, and the open ones", () => {
   const top = challengeList.map((e) => e.choice.id);
   assert.deepEqual(top.slice(0, 2), ["guess", "mime-general"]);
-  for (const id of ["dots", "zoom", "letters-ar", "letters-en", "table"]) assert.ok(top.includes(id), id);
+  for (const id of ["dots", "zoom", "letters-ar", "letters-en", "table", "any"]) assert.ok(top.includes(id), id);
   // The specialised categories are nested, never listed as challenges of their own.
   for (const c of mimeCategories) assert.ok(!top.includes(c.id), c.id);
   assert.deepEqual(challengeList[1]!.children, mimeCategories);

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { parseQuestions, createGame, questionTitle } from "../src/engine.ts";
-import { categories, choiceFor, currentId, currentIds, lists, selection, challenges, isChallengeList, hasMime, hasTable, cleanListOptions, totalQuestions } from "../src/catalog.ts";
+import { categories, choiceFor, currentId, currentIds, lists, selection, challenges, isChallengeList, hasMime, hasTable, cleanListOptions, poolIds, totalQuestions } from "../src/catalog.ts";
 const read = (path: string) =>
   JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 const data = read("../src/data.json");
@@ -13,8 +13,8 @@ const questions = parseQuestions(
   data.categories.flatMap((c: { questions: { categoryId: string }[] }) => c.questions)
     .map((q: { categoryId: string }) => ({ ...q, categoryId: currentId(q.categoryId), category: choiceFor(q.categoryId)!.name })),
 );
-test("source texts, answers and points preserved; 91 categories", () => {
-  assert.equal(categories.length, 91);
+test("source texts, answers and points preserved; 95 categories", () => {
+  assert.equal(categories.length, 95);
   assert.equal(questions.length, source.length);
   for (const q of questions) {
     assert.equal(q.question, source[q.sourceIndex!].question);
@@ -27,7 +27,7 @@ test("source texts, answers and points preserved; 91 categories", () => {
     assert.ok(c.icon.endsWith(".svg") ? icon.includes("<svg") : icon.length > 0);
     for (const tier of [200, 400, 600])
       assert.ok(
-        bank.filter((q) => q.categoryId === c.id && q.points === tier)
+        bank.filter((q) => poolIds(c).includes(q.categoryId) && q.points === tier)
           .length >= 3,
       );
   }
