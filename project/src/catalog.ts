@@ -1,5 +1,5 @@
 import metadata from "./categories.json" with { type: "json" };
-import { builtInSubcategories, subcategoryIds } from "./category-kinds.ts";
+import { builtInParents, builtInSubcategories, subcategoryIds } from "./category-kinds.ts";
 import { layout } from "./category-layout.ts";
 import { builtInUpcoming } from "./upcoming.ts";
 export interface Category {
@@ -63,7 +63,7 @@ export interface MimeChallenge {
 }
 /** A category whose cells have no options: the host judges what is said. */
 export interface OpenCategory {
-  id: "plot" | "dots" | "zoom" | "cars" | "letters-ar" | "letters-en" | "table";
+  id: "plot" | "dots" | "zoom" | "cars" | "letters-ar" | "letters-en" | "table" | "any";
   name: string;
   image: string;
   open: true;
@@ -77,6 +77,7 @@ export const openCategories: readonly OpenCategory[] = [
   { id: "letters-ar", name: "حروف عربي", image: "./redesign/lists/letters-ar.png", open: true },
   { id: "letters-en", name: "حروف إنجليزي", image: "./redesign/lists/letters-en.png", open: true },
   { id: "table", name: "إنسان حيوان جماد", image: "./redesign/lists/table.png", open: true },
+  { id: "any", name: "إنسان حيوان أيّا كان", image: "./redesign/lists/any.png", open: true },
 ];
 export const guessChallenge: GuessChallenge = {
   id: "guess", name: "تحدي التخمين", image: "./redesign/lists/guess.png", guess: true,
@@ -152,7 +153,7 @@ const builtInLists: readonly CategoryList[] = [
   // Its members are challenges, not bank categories: each cell is one of them.
   {
     id: "list-challenges", name: "لستة التحديات", image: "./redesign/lists/list-challenges.png",
-    members: ["guess", "mime-general", "dots", "zoom", "letters-ar", "letters-en", "table"],
+    members: ["guess", "mime-general", "dots", "zoom", "letters-ar", "letters-en", "table", "any"],
   },
 ];
 export const lists: CategoryList[] = [...builtInLists];
@@ -164,7 +165,7 @@ const pictureOf = (id: string) => `./redesign/categories/${id}.webp`;
 const layoutGroup = (id: string) => layout.find((g) => g.ids.includes(id))?.id ?? "";
 /** Everything that comes with the game, in the shape the admin edits. The challenges are fixed and not among them. */
 export const builtInItems = (): CatalogItem[] => [
-  ...builtInCategories.map((c): CatalogItem => ({ id: c.id, kind: "category", name: c.name, image: pictureOf(c.id), description: c.description, group: layoutGroup(c.id), sub: builtInSubcategories.has(c.id), parent: "", members: [], state: "active" })),
+  ...builtInCategories.map((c): CatalogItem => ({ id: c.id, kind: "category", name: c.name, image: pictureOf(c.id), description: c.description, group: layoutGroup(c.id), sub: builtInSubcategories.has(c.id), parent: builtInParents[c.id] ?? "", members: [], state: "active" })),
   ...builtInUpcoming.map((c): CatalogItem => ({ id: c.id, kind: "category", name: c.name, image: pictureOf(c.id), description: "", group: layoutGroup(c.id), sub: builtInSubcategories.has(c.id), parent: "", members: [], state: "soon" })),
   ...builtInLists.map((l): CatalogItem => ({ id: l.id, kind: "list", name: l.name, image: l.image, description: "", group: "", sub: false, parent: "", members: [...l.members], state: "active" })),
 ];
@@ -255,6 +256,7 @@ export const isChallengeList = (choice: Choice): choice is CategoryList =>
 const holds = (ids: readonly string[], wanted: readonly string[]): boolean =>
   ids.some((id) => wanted.includes(id) || lists.find((l) => l.id === id)?.members.some((m) => wanted.includes(m)));
 export const hasTable = (ids: readonly string[]): boolean => holds(ids, ["table"]);
+export const hasAny = (ids: readonly string[]): boolean => holds(ids, ["any"]);
 /** Whether a question belongs to a category, or to any category of a list. */
 export const questionInChoice = (q: { categoryId: string }, choice: Choice): boolean =>
   poolIds(choice).includes(q.categoryId);

@@ -73,7 +73,7 @@ const hostHelps = ["LOCK_ANSWER", "MOVE_PIECE", "FRIEND_START", "FRIEND_NO_ANSWE
 /** Who sends a command, for the few that belong to one player and not to a seat. */
 export interface Sender {
   id?: string;
-  game?: Pick<GameState, "explainer" | "writer" | "turn" | "phase"> | null;
+  game?: Pick<GameState, "explainer" | "writer" | "turn" | "phase" | "current"> | null;
 }
 export function allowed(
   role: Role,
@@ -94,6 +94,8 @@ export function allowed(
   const captain = role === "red" || role === "blue";
   // Both captains and the host may bring the question up.
   if (command.type === "REVEAL_QUESTION") return role === "host" || (captain && mode === "phones");
+  // Nobody hosts from outside, so the two captains settle who won.
+  if (command.type === "AWARD" && captain && scoresItself(mode, hostTeam, hostless)) return game?.phase === "ANSWER" && game.current?.open?.kind === "any";
   if (hostless && captain && captainRuns.includes(command.type)) return true;
   if (
     [
@@ -138,14 +140,14 @@ export function project(
   const seat = role === "red" || role === "blue" ? role : role === "host" ? hostTeam : null;
   // Before a word round everybody may know its topic; the word itself is held back below.
   if (current && (game.phase !== "PREPARE" || outside || isExplained(current))) {
-    const { answer, explanation, hint: _hint, wordIds, options, ...open } = current;
+    const { answer, explanation, hint: _hint, wordIds, options, price, ...open } = current;
     // The choices leave the server only when the match is played with them.
     question = {
       ...open,
-      options: game.choices && !current.chess ? options : [],
+      options: game.choices && !current.chess && !current.unit ? options : [],
       // The number of a word tells which one it is, so an explained one goes without until the answer.
       ...(isExplained(current) && !reveal ? { id: 0 } : {}),
-      ...(reveal ? { answer, ...(explanation ? { explanation } : {}) } : {}),
+      ...(reveal ? { answer, ...(explanation ? { explanation } : {}), ...(price ? { price } : {}) } : {}),
       ...(shown && wordIds ? { wordIds } : {}),
       ...(isExplained(current) && id && id === game.explainer && ["MAIN", "REBOUND"].includes(game.phase) ? { myWord: answer } : {}),
     };

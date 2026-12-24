@@ -817,5 +817,41 @@
     "icon": "redesign/categories/c96.webp",
     "presentation": "text",
     "accent": "#cbe4f7"
+  },
+  {
+    "id": "c97",
+    "name": "خمن سعر المنتج",
+    "description": "خمن سعر المنتج",
+    "iconId": "category-v3-97",
+    "icon": "redesign/categories/c97.webp",
+    "presentation": "text",
+    "accent": "#f7e6cb"
+  },
+  {
+    "id": "c100",
+    "name": "طب",
+    "description": "طب",
+    "iconId": "category-v3-100",
+    "icon": "redesign/categories/c100.webp",
+    "presentation": "text",
+    "accent": "#cbf7e2"
+  },
+  {
+    "id": "c98",
+    "name": "طب (عام)",
+    "description": "طب (عام)",
+    "iconId": "category-v3-98",
+    "icon": "redesign/categories/c98.webp",
+    "presentation": "text",
+    "accent": "#cbf7ef"
+  },
+  {
+    "id": "c99",
+    "name": "طب (متخصصين)",
+    "description": "طب (متخصصين)",
+    "iconId": "category-v3-99",
+    "icon": "redesign/categories/c99.webp",
+    "presentation": "text",
+    "accent": "#cbeef7"
   }
 ]

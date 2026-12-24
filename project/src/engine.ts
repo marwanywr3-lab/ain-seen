@@ -30,6 +30,8 @@ import {
 import { guessTopics } from "./guess-words.ts";
 import { mimeTopics, specialItems } from "./special-content.ts";
 import { answerMatches } from "./answer-match.ts";
+import { drawAsks } from "./extra-content.ts";
+import { inPrice, type PriceRange } from "./price.ts";
 import { isMove, moveOf, moveText } from "./chess-moves.ts";
 export type TeamId = "red" | "blue";
 export type JokerCard =
@@ -103,11 +105,16 @@ export const PLOT_SECONDS = 60;
 /** Five words on one letter take writing: «إنسان حيوان جماد» has its own time, chosen before the match. */
 export const TABLE_SECONDS = 90;
 export const TABLE_RANGE = { min: 15, max: 120 } as const;
+/** «إنسان حيوان أيّا كان»: its own time, and how many things are asked on the letter. */
+export const ANY_SECONDS = 90;
+export const ANY_RANGE = { min: 30, max: 120, step: 5 } as const;
+export const ANY_COUNTS = [3, 4, 5] as const;
+export const DEFAULT_ANY_COUNT = 5;
 export const inRange = (v: unknown, r: { min: number; max: number; step?: number }): v is number =>
   Number.isInteger(v) && Number(v) >= r.min && Number(v) <= r.max && (Number(v) - r.min) % (r.step ?? 1) === 0;
 /** The answering time of a question in the main phase. */
 export const mainSeconds = (
-  s: { turnSeconds?: number; tableSeconds?: number; mimeSeconds?: number },
+  s: { turnSeconds?: number; tableSeconds?: number; anySeconds?: number; mimeSeconds?: number },
   q: { open?: { kind: string }; mime?: string } | null,
 ) =>
   q?.mime
@@ -116,7 +123,11 @@ export const mainSeconds = (
       ? Math.max(PLOT_SECONDS, s.turnSeconds ?? 20)
       : q?.open?.kind === "table"
         ? (s.tableSeconds ?? TABLE_SECONDS)
-        : (s.turnSeconds ?? 20);
+        : q?.open?.kind === "any"
+          ? (s.anySeconds ?? ANY_SECONDS)
+          : (s.turnSeconds ?? 20);
+/** Both teams answer at the same time, so nobody is asked after the other. */
+export const isShared = (q: { open?: { kind: string } } | null | undefined): boolean => ["table", "any"].includes(q?.open?.kind ?? "");
 /** One player explains or acts for the team; everything else is answered by the whole team. */
 export const isExplained = (q: { guess?: string; mime?: string } | null | undefined): boolean => Boolean(q?.guess || q?.mime);
 export type Phase =
@@ -148,6 +159,9 @@ export interface Question {
   explanation?: string;
   /** A picture that comes with the question. */
   image?: string;
+  /** A price is typed or said, never picked; `price` holds what counts as right. */
+  unit?: string;
+  price?: PriceRange;
   /** A player's suggestion: the name when it may be shown, otherwise empty. */
   suggester?: string;
   /** In a general category: the secondary category the question comes from. */
@@ -159,7 +173,7 @@ export interface Question {
   guess?: string;
   wordIds?: number[];
   /** No options: the host judges the spoken answer. */
-  open?: { kind: "plot" | "dots" | "zoom" | "car" | "letter" | "table"; letter?: string; image?: string; focus?: [number, number]; credit?: string; original?: string };
+  open?: { kind: "plot" | "dots" | "zoom" | "car" | "letter" | "table" | "any"; letter?: string; asks?: string[]; image?: string; focus?: [number, number]; credit?: string; original?: string };
   /** «بدون صوت»: the type of the word; the word itself is the answer. */
   mime?: string;
   /** «مسيرة لاعب»: the moves, newest season first, with a late hint (position and foot). */
@@ -212,6 +226,7 @@ export interface GameState {
   currentHelpers?: RoundRecord["helpers"];
   turnSeconds?: number;
   tableSeconds?: number;
+  anySeconds?: number;
   phase: Phase;
   teams: Record<TeamId, Team>;
   turn: TeamId;
@@ -312,11 +327,11 @@ export type GameAction =
   | { type: "END_MATCH" };
 export const other = (team: TeamId): TeamId =>
   team === "red" ? "blue" : "red";
-/** Whether this question is answered by tapping a choice. Guessing, acting, open questions and chess moves are not. */
+/** Whether this question is answered by tapping a choice. Guessing, acting, open questions, prices and chess moves are not. */
 export const answeredByChoice = (
   s: { choices?: boolean },
-  q: { options?: string[]; chess?: unknown } | null | undefined,
-): boolean => Boolean(s.choices && !q?.chess && q?.options?.length === 4);
+  q: { options?: string[]; chess?: unknown; unit?: string } | null | undefined,
+): boolean => Boolean(s.choices && !q?.chess && !q?.unit && q?.options?.length === 4);
 export function parseQuestions(input: unknown): Question[] {
   if (!Array.isArray(input) || !input.length)
     throw Error("ملف الأسئلة يجب أن يحتوي مصفوفة غير فارغة");
@@ -375,8 +390,8 @@ export function freshest(pool: Question[], ages: ReadonlyMap<string, number>): Q
   return pool.filter((q) => ages.get(q.question) === oldest);
 }
 /** What the screen shows above a career table, a chess board or a picture; the stored text also tells such questions apart. */
-export const questionTitle = (q: Pick<Question, "question" | "career" | "chess">): string =>
-  q.career ? "من صاحب هذه المسيرة؟" : q.question.replace(/ \((الموقف|الصورة) \d+\)$/, "");
+export const questionTitle = (q: Pick<Question, "question" | "career" | "chess" | "open">): string =>
+  q.career ? "من صاحب هذه المسيرة؟" : q.open?.kind === "any" ? "إنسان حيوان أيّا كان" : q.question.replace(/ \((الموقف|الصورة) \d+\)$/, "");
 type Next = (size: number) => number;
 /** One of the items that were never shown to this device, or else of those shown longest ago. */
 function drawItem(items: readonly Question[], asked: readonly number[], next: Next): Question {
@@ -530,8 +545,9 @@ function mimeCells(choice: MimeChallenge, asked: readonly number[], next: Next, 
   return cells;
 }
 /** `per` cells per level, each with a replacement and spares for «تثبيت المخ»; unseen items come first. */
-function openCells(choice: OpenCategory, asked: readonly number[], next: Next, per = 2): Cell[] {
+function openCells(choice: OpenCategory, asked: readonly number[], next: Next, per = 2, anyCount: number = DEFAULT_ANY_COUNT): Cell[] {
   const cells: Cell[] = [];
+  const askedFor = new Map<string, number>();
   for (const points of POINTS) {
     const every = specialItems([choice.id]).filter((q) => q.points === points);
     if (!every.length) throw noItems(choice.name, points);
@@ -541,7 +557,8 @@ function openCells(choice: OpenCategory, asked: readonly number[], next: Next, p
       if (!left.length) left.push(...every);
       const question = drawItem(left, asked, next);
       left.splice(left.indexOf(question), 1);
-      return itemAs(question, choice);
+      const item = itemAs(question, choice);
+      return item.open?.kind === "any" ? { ...item, open: { ...item.open, asks: drawAsks(item.open.letter ?? "", anyCount, next, askedFor) } } : item;
     };
     // The questions are drawn first, so the replacements and spares never take one a cell needs.
     const picked = Array.from({ length: per }, take);
@@ -571,6 +588,7 @@ function challengeCells(
   mimed: Set<number>,
   per: number,
   members: readonly string[] = list.members,
+  anyCount?: number,
 ): Cell[] {
   const order = [...members];
   for (let i = order.length - 1; i > 0; i--) {
@@ -586,7 +604,7 @@ function challengeCells(
         ? guessCells(member, asked, next, per)
         : isMime(member)
           ? mimeCells(member, asked, next, mimed, per)
-          : openCells(member as OpenCategory, asked, next, per);
+          : openCells(member as OpenCategory, asked, next, per, anyCount);
       built.set(id, cells);
     }
     return cells;
@@ -622,6 +640,8 @@ export interface MatchSettings {
   friendSeconds: number;
   mimeSeconds: number;
   tableSeconds: number;
+  anySeconds: number;
+  anyCount: number;
   questionCount: number;
   helpers: readonly JokerCard[];
   allowNegative: boolean;
@@ -641,7 +661,7 @@ export function createGame(
 ): GameState {
   const {
     categoryIds = defaultCategories, turnSeconds = DEFAULT_TURN_SECONDS, reboundSeconds = REBOUND_SECONDS.initial,
-    friendSeconds = FRIEND_SECONDS.initial, mimeSeconds = DEFAULT_MIME_SECONDS, tableSeconds = TABLE_SECONDS,
+    friendSeconds = FRIEND_SECONDS.initial, mimeSeconds = DEFAULT_MIME_SECONDS, tableSeconds = TABLE_SECONDS, anySeconds = ANY_SECONDS, anyCount = DEFAULT_ANY_COUNT,
     questionCount = DEFAULT_QUESTION_COUNT, allowNegative = false, allowDouble = true, doublePenalty = true,
     auto = false, phones = false, asked = [],
   } = settings;
@@ -680,8 +700,8 @@ export function createGame(
 
   // The deciding question comes from another category when it can: a small one may need every question it has.
   const playing = new Set(categories.flatMap(poolIds));
-  // A chess move needs the board and more than one try, so it never decides a match.
-  const plain = questions.filter((q) => !q.chess);
+  // A chess move needs the board and more than one try, and a price is judged by a range, so neither decides a match.
+  const plain = questions.filter((q) => !q.chess && !q.unit);
   const deciders = riddles.length ? riddles : plain.length ? plain : questions;
   const outside = deciders.filter((q) => !playing.has(q.categoryId));
   const sudden = pick(freshest(outside.length ? outside : deciders, ages));
@@ -699,7 +719,7 @@ export function createGame(
     if (isChallengeList(category)) {
       const members = category.members.filter((id) => !auto || !HOST_ONLY.includes(id));
       if (!members.length) throw Error("تحديات اللستة المختارة تحتاج مقدم");
-      cells.push(...challengeCells(category, asked, next, mimed, per, members));
+      cells.push(...challengeCells(category, asked, next, mimed, per, members, anyCount));
       continue;
     }
     if (isGuess(category)) {
@@ -707,7 +727,7 @@ export function createGame(
       continue;
     }
     if (isOpenCategory(category)) {
-      cells.push(...openCells(category, asked, next, per));
+      cells.push(...openCells(category, asked, next, per, anyCount));
       continue;
     }
     if (isMime(category)) {
@@ -784,6 +804,7 @@ export function createGame(
     friendSeconds,
     mimeSeconds,
     tableSeconds,
+    anySeconds,
     phase: "BOARD",
     teams: {
       red: { ...newTeam("red", names[0]), inventory: [...helpers] },
@@ -806,7 +827,7 @@ export function createGame(
   };
 }
 /** Whether an answer a team fixed is right. */
-const isRight = (q: Question, pick: string) => (q.options.length ? pick === q.answer : answerMatches(q, pick));
+const isRight = (q: Question, pick: string) => (q.price ? inPrice(q.price, pick) : q.options.length ? pick === q.answer : answerMatches(q, pick));
 /** The longest typed answer: a verse of two lines fits. */
 export const TYPED_LIMIT = 200;
 export function transition(
@@ -928,6 +949,12 @@ export function transition(
   };
   /** The owners are done: the same question goes to the other team, whatever they answered. */
   const toRebound = (text: string) => {
+    // The players agree among themselves who won, with or without a host, so there is no answer to show first.
+    if (s.current!.open?.kind === "any") {
+      stop("ANSWER");
+      s.result = text;
+      return;
+    }
     // Both teams fill the table in at the same time, so there is nobody left to ask.
     if (s.current!.open?.kind === "table") {
       stop("REVIEW");
@@ -1162,7 +1189,7 @@ export function transition(
       if ((action.card === "TWO_ANSWERS" && s.hidden?.length) || (action.card === "FIFTY_FIFTY" && (s.hidden?.length || s.twoAnswers)))
         return state;
       // The table is judged as a whole, so there is no second answer and nobody to pass it to.
-      if (s.current.open?.kind === "table" && ["TWO_ANSWERS", "COFFIN"].includes(action.card)) return state;
+      if (isShared(s.current) && ["TWO_ANSWERS", "COFFIN"].includes(action.card)) return state;
       if ((action.card === "FREEZE" && s.friend) || (action.card === "FRIEND" && s.friend) || (action.card === "COFFIN" && s.double)) return state;
       if (action.card === "FREEZE") {
         s.deadline = now + (s.deadline! - now) / 2;
@@ -1242,7 +1269,7 @@ export function transition(
     }
     case "TYPE_ANSWER": {
       const text = action.text.trim().slice(0, TYPED_LIMIT);
-      if (!s.auto || !text || s.suddenDeath || s.friend?.stage === "wait" || !answering(action.team) || s.current!.options.length) return state;
+      if (!s.auto || !text || s.suddenDeath || s.friend?.stage === "wait" || !answering(action.team) || s.current!.chess || isShared(s.current) || answeredByChoice(s, s.current)) return state;
       if (!isExplained(s.current)) {
         fix(action.team, text);
         break;
