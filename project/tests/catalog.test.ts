@@ -13,8 +13,8 @@ const questions = parseQuestions(
   data.categories.flatMap((c: { questions: { categoryId: string }[] }) => c.questions)
     .map((q: { categoryId: string }) => ({ ...q, categoryId: currentId(q.categoryId), category: choiceFor(q.categoryId)!.name })),
 );
-test("source texts, answers and points preserved; 90 categories", () => {
-  assert.equal(categories.length, 90);
+test("source texts, answers and points preserved; 91 categories", () => {
+  assert.equal(categories.length, 91);
   assert.equal(questions.length, source.length);
   for (const q of questions) {
     assert.equal(q.question, source[q.sourceIndex!].question);

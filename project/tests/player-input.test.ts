@@ -11,6 +11,8 @@ const sql = (name: string) => readFileSync(new URL(`../migrations/${name}`, impo
 function make() {
   const db = new DatabaseSync(":memory:");
   for (const name of ["0011_question_moderation.sql", "0012_player_contact_and_reports.sql", "0015_content_reports.sql", "0032_player_input.sql", "0036_admin_catalog.sql"]) db.exec(sql(name));
+  // Left by 0038: the written questions of the categories that became pictures.
+  db.exec("CREATE TABLE questions_backup_20261224 AS SELECT * FROM questions WHERE 0");
   const statement = (text: string, params: unknown[] = []) => ({
     bind: (...p: unknown[]) => statement(text, p),
     async all() { return { results: db.prepare(text).all(...(params as never[])) }; },
@@ -112,4 +114,32 @@ test("the content migrations turn the previous bank into the bundled one, and ol
   for (const q of now) if (q.id !== 303111) assert.deepEqual(q, bundled.find((x) => x.id === q.id), String(q.id));
   const old = (await call("/questions")).data.questions as { id: number; category: string }[];
   assert.deepEqual(old.map((q) => q.category).sort(), ["رؤساء الدول", "سياحة وسفر", "عواصم", "مسيرة لاعب"].sort());
+});
+
+test("the pictures replace the written questions, which only apps without pictures still get", async () => {
+  const { db, call } = make();
+  db.exec("DROP TABLE questions_backup_20261224");
+  const put = db.prepare("INSERT INTO questions(id,category_id,category,points,payload,status,source,created_at,updated_at) VALUES(?,?,?,200,?,'legacy',?,1,1)");
+  const q = (id: number, categoryId: string, category: string, hint: string) => ({ id, categoryId, category, points: 200, difficulty: "سهل", question: `سؤال ${id}`, options: ["١", "٢", "٣", "٤"], answer: "١", hint });
+  const add = (id: number, categoryId: string, category: string, hint = "", source = "bank") => put.run(id, categoryId, category, JSON.stringify(q(id, categoryId, category, hint)), source);
+  add(300001, "c01", "أعلام", "تبدأ الإجابة بالحرف «أ».");
+  add(303371, "c21", "شعارات سعودية");
+  add(70, "c01", "أعلام", "", "player");
+  add(301000, "c02", "عواصم", "حرف الإجابة الأول: ب");
+  add(301001, "c02", "عواصم", "يقع في آسيا");
+  add(980000, "table", "إنسان حيوان جماد");
+  db.prepare("INSERT INTO question_reports(question_id,reporter_name,reporter_email,reason,created_at) VALUES(300001,'','','typo',1)").run();
+  db.prepare("INSERT INTO category_trials(category_id,question_id,updated_at) VALUES('c01',300001,1)").run();
+  db.exec("PRAGMA foreign_keys=ON");
+  db.exec(sql("0038_pictures_and_states.sql"));
+  const bundled = parseQuestions(JSON.parse(readFileSync(new URL("../src/questions.json", import.meta.url), "utf8")));
+  const stored = (db.prepare("SELECT payload FROM questions WHERE category_id IN ('c01','c21','c22','c96') AND source='bank' ORDER BY id").all() as { payload: string }[]).map((r) => JSON.parse(r.payload));
+  assert.deepEqual(stored, bundled.filter((x) => ["c01", "c21", "c22", "c96"].includes(x.categoryId)).sort((a, b) => a.id - b.id));
+  assert.deepEqual(db.prepare("SELECT json_extract(payload,'$.hint') h FROM questions WHERE id IN (301000,301001) ORDER BY id").all().map((r) => (r as { h: string }).h), ["", "يقع في آسيا"]);
+  assert.equal((db.prepare("SELECT COUNT(*) n FROM questions WHERE category_id='table'").get() as { n: number }).n, 28);
+  for (const path of ["/questions", "/questions?v=2"]) {
+    const old = (await call(path)).data.questions as { id: number; image?: string; hint: string; categoryId: string }[];
+    assert.ok(old.every((x) => !x.image && x.categoryId !== "c96"), path);
+    for (const id of [300001, 303371, 70]) assert.equal(old.find((x) => x.id === id)?.hint, "", `${path} ${id}`);
+  }
 });

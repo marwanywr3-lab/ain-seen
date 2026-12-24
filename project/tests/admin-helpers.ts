@@ -12,6 +12,8 @@ export const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAA
 export function makeDb(admin = true) {
   const db = new DatabaseSync(":memory:");
   for (const name of ["0011_question_moderation.sql", "0012_player_contact_and_reports.sql", "0015_content_reports.sql", "0032_player_input.sql", "0036_admin_catalog.sql"]) db.exec(migration(name));
+  // Left by 0038: the written questions of the categories that became pictures.
+  db.exec("CREATE TABLE questions_backup_20261224 AS SELECT * FROM questions WHERE 0");
   const statement = (text: string, params: unknown[] = []) => ({
     bind: (...p: unknown[]) => statement(text, p),
     async all() { return { results: db.prepare(text).all(...(params as never[])) }; },
