@@ -1,5 +1,5 @@
 /** The app's package name on Google Play. */
-export const PLAY_PACKAGE = "com.marwanbarbood.bulbul";
+export const PLAY_PACKAGE = "com.barbood_dev.bulbul";
 
 /**
  * Packages sold inside the Android app. Each id must exist in Play Console as a one-time product;
