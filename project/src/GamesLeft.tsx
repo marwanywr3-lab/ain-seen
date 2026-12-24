@@ -32,7 +32,7 @@ export function GamesLeft() {
 
   if (error) return <p role="alert">{error}</p>;
   if (!packs) return <p role="status">جارٍ تحميل ألعابك المتبقية…</p>;
-  if (packs.length === 0) return <section className="games-left"><p>ما عندك كود مفعّل. فعّل كودًا لتبدأ اللعب.</p></section>;
+  if (packs.length === 0) return <section className="games-left"><p>ما عندك ألعاب. اشترِ باقة أو فعّل كودًا لتبدأ اللعب.</p></section>;
   return (
     <section className="games-left" aria-label="الألعاب المتبقية">
       {packs.map((p) => {

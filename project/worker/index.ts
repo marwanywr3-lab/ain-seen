@@ -10,6 +10,7 @@ import { activeQuestions, questionRoutes, sessionCheck } from "./questions";
 import { imageResponse, loadCatalog, loadSpecials, setOrigin } from "./catalog-store";
 import { bannerRoutes } from "./banners";
 import { accessRoutes, accountOf, takeGame, NO_CODE, NO_GAMES, SIGN_IN } from "./access-codes";
+import { playRoutes } from "./play-billing";
 
 import {
   ASKED_LIMIT,
@@ -44,6 +45,7 @@ interface Env {
   AI_PRECHECK_MODEL?: string;
   CLERK_SECRET_KEY?: string;
   CLERK_WEBHOOK_SECRET?: string;
+  PLAY_SERVICE_ACCOUNT?: string;
   CREATE_LIMITER: RateLimit;
   JOIN_LIMITER?: RateLimit;
   ACTION_LIMITER?: RateLimit;
@@ -199,7 +201,7 @@ export default {
       else {
         const privacyResponse = await privacyRoutes(req, env);
         const questionsResponse = privacyResponse ? null : await questionRoutes(req, env, () => isAdmin(req, env));
-        const accessResponse = privacyResponse || questionsResponse ? null : await accessRoutes(req, env);
+        const accessResponse = privacyResponse || questionsResponse ? null : (await accessRoutes(req, env)) ?? (await playRoutes(req, env));
         const bannerResponse = privacyResponse || questionsResponse || accessResponse ? null : await bannerRoutes(req, env.DB, async () => (await sessionCheck(req, env.DB)) || (await isAdmin(req, env)));
         if (privacyResponse) res = privacyResponse;
         else if (questionsResponse) res = questionsResponse;

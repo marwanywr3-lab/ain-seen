@@ -2,7 +2,8 @@ import { useState, type FormEvent } from "react";
 import { SignInButton, SignUpButton } from "@clerk/react";
 import { Banners } from "./Banners";
 import { categories, choiceImage, guessChallenge, mimeChallenge } from "./catalog";
-import { BUY_EMAIL, PackageCards } from "./Packages";
+import { BuyNote, PackageCards } from "./Packages";
+import { playStore } from "./play-billing";
 import "./welcome.css";
 
 const WORDMARK = "./redesign/brand/bulbul-logo.png";
@@ -15,7 +16,7 @@ const WAYS: [string, string, string][] = [
   ["تحدي فردي", "أسئلة على ذوقك لوحدك، و١٠ ثواني لكل سؤال.", "solo"],
 ];
 const STEPS: [string, string, string][] = [
-  ["سجّل وفعّل الكود", "أنشئ حسابك، واشترِ باقة، واكتب الكود أو صوّر الـ QR.", ""],
+  playStore ? ["سجّل واشترِ باقة", "أنشئ حسابك، واشترِ باقة، وتنضاف الألعاب لحسابك.", ""] : ["سجّل وفعّل الكود", "أنشئ حسابك، واشترِ باقة، واكتب الكود أو صوّر الـ QR.", ""],
   ["اختاروا فئاتكم", "من فئة وحدة إلى ١٦ فئة على ذوقكم.", "pick"],
   ["اختاروا سؤالًا", "على اللوحة أسئلة بـ٢٠٠ و٤٠٠ و٦٠٠ نقطة.", "board"],
   ["جاوبوا قبل الوقت", "بصوت عالي، أو من أربعة خيارات إذا فعّلتوها.", "question"],
@@ -83,7 +84,7 @@ export function Welcome({ base }: { base: string }) {
     <section className="w-section">
       <h2>الباقات</h2>
       <PackageCards />
-      <p className="w-note">للشراء راسلنا على <a href={`mailto:${BUY_EMAIL}`}>{BUY_EMAIL}</a>.</p>
+      <BuyNote className="w-note" />
     </section>
     <section className="w-section w-final">
       <h2>جاهزين للتحدي؟</h2>

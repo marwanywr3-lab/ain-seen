@@ -53,8 +53,8 @@ export async function takeGame(db: D1Database, userId: string, replayOf?: string
   return claimed.meta.changes === 1 ? "ok" : "empty";
 }
 
-export const NO_CODE = "فعّل كودًا لتبدأ اللعب. اضغط «تفعيل كود» أو اطّلع على «الباقات».";
-export const NO_GAMES = "انتهت ألعابك. فعّل كودًا جديدًا لتكمل.";
+export const NO_CODE = "اشترِ باقة من «الباقات» أو فعّل كودًا لتبدأ اللعب.";
+export const NO_GAMES = "انتهت ألعابك. اشترِ باقة أو فعّل كودًا جديدًا لتكمل.";
 export const SIGN_IN = "سجّل الدخول وفعّل كودًا لتبدأ اللعب.";
 
 /** The signed-in account behind a request, or null for guests and invalid sessions. */
