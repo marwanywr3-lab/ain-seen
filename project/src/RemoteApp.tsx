@@ -11,6 +11,7 @@ import { OfflineApp } from "./OfflineApp";
 import { currentToken } from "./auth-token";
 import { CategoriesPage } from "./CategoriesPage";
 import { GuessGame, RoomMode, TopicPick } from "./GuessGame";
+import { DuelSettings } from "./DuelRound";
 import { ExplainOffline } from "./ExplainOffline";
 import { handCategories, type PlayMode } from "./picked";
 import { CategoryPicker } from "./CategoryPicker";
@@ -21,7 +22,7 @@ import { SoloChallenge } from "./SoloChallenge";
 import { QuestionDashboard } from "./QuestionDashboard";
 import { QuestionSuggestion } from "./QuestionSuggestion";
 import { TrialPage } from "./TrialPage";
-import { choiceFor, choiceImage, DEFAULT_CHOICES, GUESS_GAME, guessChallenge, hasExplainer, HOST_ONLY, isGuessGame, isMimeGame, MIME_GAME, mimeChallenge, needsHost, totalQuestions } from "./catalog";
+import { choiceFor, choiceImage, DEFAULT_CHOICES, GUESS_GAME, guessChallenge, hasMime, HOST_ONLY, isGuessGame, isMimeGame, MIME_GAME, mimeChallenge, needsHost, totalQuestions } from "./catalog";
 import { Dialog } from "./Dialog";
 import { ExplainSeconds, HelperPicker, MatchSettings, ReboundSeconds } from "./MatchSettings";
 import { QuestionStage } from "./QuestionStage";
@@ -36,7 +37,7 @@ import {
 } from "react";
 import { api, holdTimer, useServiceUrl, useRoom } from "./client";
 import type { Mode, ParticipantView, RoomCommand, RoomView } from "./protocol";
-import { cardHelp, cardNames, helperCards, choiceCards, isExplained, type TeamId } from "./engine";
+import { cardHelp, cardNames, helperCards, choiceCards, isExplained, turnNow, type TeamId } from "./engine";
 import type { MatchOptions } from "./match-options";
 import { Admin } from "./admin";
 import { create as createQR } from "qrcode";
@@ -617,7 +618,7 @@ function Room({
   const missing = guessRoom ? 0 : count - chosen.length;
   const auto = Boolean(r.auto);
   const blocked = auto && !guessRoom && needsHost(chosen);
-  const explains = r.mode === "phones" && (guessRoom || hasExplainer(chosen));
+  const explains = r.mode === "phones" && (mimeRoom || hasMime(chosen));
   const seat = captain ? (r.role as TeamId) : host ? r.hostTeam : null;
   const people: ParticipantView[] = r.hostTeam
     ? [{ id: "host", name: r.hostless ? "صاحب الغرفة" : "المقدم", role: r.hostTeam, connected: true }, ...r.participants]
@@ -677,8 +678,12 @@ function Room({
           <h2>إعدادات المباراة</h2>
           {guessRoom ? (
             <div className="match-settings">
-              <ExplainSeconds value={r.options.mimeSeconds} disabled={!connected} onChange={(mimeSeconds) => setOptions({ mimeSeconds })} />
-              <ReboundSeconds value={r.options.reboundSeconds} disabled={!connected} onChange={(reboundSeconds) => setOptions({ reboundSeconds })} />
+              {!mimeRoom ? <DuelSettings seconds={r.options.duelSeconds} turn={r.options.duelTurn} disabled={!connected} onChange={setOptions} /> : (
+                <>
+                  <ExplainSeconds value={r.options.mimeSeconds} disabled={!connected} onChange={(mimeSeconds) => setOptions({ mimeSeconds })} />
+                  <ReboundSeconds value={r.options.reboundSeconds} disabled={!connected} onChange={(reboundSeconds) => setOptions({ reboundSeconds })} />
+                </>
+              )}
             </div>
           ) : (
             <MatchSettings options={r.options} ids={chosen} count={count} auto={auto} disabled={!connected} onChange={setOptions} onCount={setCount} />
@@ -735,8 +740,8 @@ function Room({
           )}
           {warning && (
             <Dialog title="قبل ما تبدأون 📹" onClose={() => setWarning(false)}>
-              <p>في مباراتكم لاعب يشرح أو يمثّل لفريقه، فلازم تكون كاميرته مفتوحة في مكالمة بينكم عشان الكل يشوفه. بلبل ما يشغّل كاميرا ولا يفتح مكالمة.</p>
-              {auto && <p>وبدون مقدم لازم يدخل الغرفة لاعب ثالث على الأقل: واحد يشرح وواحد يكتب الإجابات.</p>}
+              <p>في مباراتكم لاعب يمثّل لفريقه، فلازم تكون كاميرته مفتوحة في مكالمة بينكم عشان الكل يشوفه. بلبل ما يشغّل كاميرا ولا يفتح مكالمة.</p>
+              {auto && <p>وبدون مقدم لازم يدخل الغرفة لاعب ثالث على الأقل: واحد يمثّل وواحد يكتب الإجابات.</p>}
               <div className="consent-actions">
                 <button className="primary" disabled={!connected} onClick={() => { setWarning(false); command({ type: "START" }); }}>جاهزين، ابدأ</button>
                 <button onClick={() => setWarning(false)}>رجوع</button>
@@ -757,7 +762,7 @@ function Room({
                 ? `الجولة ${(s.phase === "BOARD" ? s.round + 1 : s.round).toLocaleString("ar-SA")}`
                 : `${s.cells.filter((c) => c.status === "exhausted").length.toLocaleString("ar-SA")} / ${s.cells.length.toLocaleString("ar-SA")}`}
             </span>
-            <b>الدور على {s.teams[s.turn].name}</b>
+            <b>الدور على {s.teams[turnNow(s)].name}</b>
             {visibleHost && (
               <>
                 <button disabled={!connected || !["BOARD", "RESOLUTION"].includes(s.phase)} onClick={() => command({ type: "PAUSE", paused: !r.paused })}>

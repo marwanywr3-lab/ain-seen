@@ -64,9 +64,9 @@ function NewQuestions({ base, data, refresh }: AdminProps) {
           start={blankDraft(category, points)}
           saveLabel="إضافة السؤال"
           onSave={async (draft) => {
-            await api(base, "/admin/content/questions", { method: "POST", body: JSON.stringify({ draft }) });
+            const { draft: waits } = await api<{ draft?: boolean }>(base, "/admin/content/questions", { method: "POST", body: JSON.stringify({ draft }) });
             // The form stays open and empty: questions of one category usually come one after the other.
-            setNote("انضاف السؤال، ودخل اللعبة إذا كانت فئته فعالة.");
+            setNote(waits ? "انحفظ السؤال مسودة. تلقاه في مراجعة فئته، ويدخل اللعبة بعد رفع صورته." : "انضاف السؤال، ودخل اللعبة إذا كانت فئته فعالة.");
             setCategory(draft.categoryId);
             setPoints(draft.points);
             setRound(round + 1);

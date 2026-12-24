@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { isExplained, other, questionTitle, type GameAction, type TeamId } from "./engine";
 import type { ParticipantView, PublicGame } from "./protocol";
 import { AnswerArea } from "./AnswerInput";
-import { ExplainPlay, ExplainPrepare, ExplainWord } from "./ExplainRound";
+import { DuelEnd, DuelHands, DuelPlay } from "./DuelRound";
+import { ExplainPlay, ExplainPrepare, ExplainReady, ExplainWord } from "./ExplainRound";
 import { AwardControls, BackButton, HelperNotices, HelperTrays, OpenArt, QuestionNotes } from "./MatchExtras";
 import { ChessStage } from "./ChessBoard";
 import { ReportButton } from "./ReportButton";
@@ -97,8 +98,11 @@ export function QuestionStage(props: StageProps & { extra?: ReactNode }) {
   const q = s.current;
   const explained = isExplained(q);
   const back = runs && <BackButton disabled={disabled} onBack={() => dispatch({ type: "SKIP_QUESTION" })} />;
-  if (s.phase === "PREPARE" && explained) return <>{!s.guessGame && back}<ExplainPrepare {...props} /></>;
+  if (s.phase === "PREPARE" && explained) return <>{!s.guessGame && !s.reveals && back}<ExplainPrepare {...props} /></>;
   if (s.phase === "WORD") return <ExplainWord {...props} />;
+  if (s.phase === "READY") return <ExplainReady {...props} />;
+  if (s.phase === "DUEL" && s.duel) return <>{<DuelPlay key={`${s.round}-${s.duel.asker}`} {...props} />}{props.extra}</>;
+  if (s.phase === "RPS" && s.duel?.rps) return <DuelHands {...props} />;
   if (s.phase === "PREPARE")
     return (
       <div className="prepare">
@@ -145,7 +149,8 @@ export function QuestionStage(props: StageProps & { extra?: ReactNode }) {
             : <p>المقدم يكشف الإجابة…</p>}
         </div>
       )}
-      {shown && !any && (
+      {shown && q?.guess && <DuelEnd game={s} />}
+      {shown && !any && !q?.pair && (
         <p className="shown-answer"><b>{explained ? "الكلمة:" : "الإجابة:"}</b> {q?.answer}</p>
       )}
       {shown && q?.price && (
@@ -158,7 +163,7 @@ export function QuestionStage(props: StageProps & { extra?: ReactNode }) {
       {s.phase === "ANSWER" && (awards
         ? (
           <AwardControls
-            title={any ? "مين ياخذ النقاط؟" : q?.open?.kind === "table" ? "من فاز بالجدول؟" : undefined}
+            title={any ? "مين ياخذ النقاط؟" : q?.guess ? "مين فاز بالجولة؟" : q?.open?.kind === "table" ? "من فاز بالجدول؟" : undefined}
             names={{ red: s.teams.red.name, blue: s.teams.blue.name }}
             only={s.coffin ? other(s.turn) : null}
             disabled={disabled}

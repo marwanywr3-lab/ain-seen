@@ -2,13 +2,14 @@ import { guessChallenge, mimeChallenge } from "./catalog";
 import { guessTopics } from "./guess-words";
 import { mimeTopics } from "./special-content";
 import type { Mode } from "./protocol";
+import { DuelRules } from "./DuelRound";
 
 const pages = {
   guess: {
     ...guessChallenge,
-    rule: "لاعب من الفريق يشرح الكلمة بدون ما يقولها، وفريقه يخمّن قبل ما يخلص الوقت. إذا ما عرفوها، الفريق الثاني يخمّنها من نفس الشرح.",
-    offline: "الكل يغمّض عيونه إلا اللي بيشرح.",
-    online: "القائد يرشّح لاعب، وتظهر الكلمة على جواله هو بس. لازم كاميرته تكون مفتوحة في مكالمتكم.",
+    rule: "كل فريق يعرف كلمة الفريق الثاني وما يعرف كلمته. اسألوا بالدور لين تعرفون كلمتكم قبلهم.",
+    offline: "كل فريق يشوف كلمة الثاني وهم مغمضين، بعدها تبدأ الأسئلة. يحتاج مقدم يعطي النقاط، ويقدر يلعب مع أي فريق.",
+    online: "تظهر لكل قائد كلمة الفريق الثاني على جواله. تحتاجون مكالمة بينكم عشان تسألون وتجاوبون.",
   },
   mime: {
     ...mimeChallenge,
@@ -65,6 +66,7 @@ export function GuessGame({
       <section className="panel guess-eyes">
         <img src={page.image} alt="" width="180" height="180" />
         <p>{page.rule}</p>
+        {kind === "guess" && <DuelRules />}
       </section>
       <section className="panel">
         <h2>الفريقين</h2>

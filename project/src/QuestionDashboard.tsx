@@ -98,7 +98,7 @@ function ReviewPage(props: AdminProps) {
       data={props.data}
       note={(id) => {
         const c = props.data.counts[id];
-        return <>{num(c?.total ?? 0)} سؤال{c && c.unreviewed > 0 && <i className="red-text">{num(c.unreviewed)} لم تُراجع</i>}</>;
+        return <>{num(c?.total ?? 0)} سؤال{c && c.unreviewed > 0 && <i className="red-text">{num(c.unreviewed)} لم تُراجع</i>}{c?.drafts ? <i className="draft-text">{num(c.drafts)} مسودة</i> : null}</>;
       }}
       onPick={(c) => setCategory(c.id)}
     />

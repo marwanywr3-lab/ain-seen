@@ -1846,3 +1846,21 @@ button.score > b, button.score > strong, button.score > small { display:block; }
 .suggester-note { display:block; margin:8px 0; text-align:center; color:#596577; }
 
 .cover-prompt { display:grid; gap:6px; justify-items:start; } .cover-prompt button { margin:0; } .cover-prompt textarea { width:100%; min-height:160px; }
+
+/* «تحدي التخمين»: two words, two clocks */
+.duel-rules { display:grid; gap:6px; max-width:62ch; margin:0 auto; padding-inline-start:22px; text-align:start; }
+.duel { width:100%; }
+.duel > * { max-width:100%; }
+.duel-clocks { width:min(520px,100%); }
+.duel-times { display:flex; justify-content:center; gap:36px; }
+.duel-times span { display:grid; justify-items:center; }
+.duel-asked { width:min(420px,100%); min-height:64px; font-size:1.3rem; }
+.duel-guess, .duel-hands { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:10px; }
+.duel-guess button, .duel-hands button { margin:0; }
+.duel-hands button { min-width:104px; min-height:72px; font-size:1.2rem; }
+.duel-counts { display:flex; flex-wrap:wrap; justify-content:center; gap:8px 20px; margin:0; font-size:.95rem; }
+.pair-words { display:flex; flex-wrap:wrap; justify-content:center; gap:12px; width:100%; }
+.pair-words p { display:grid; gap:4px; flex:1 1 180px; max-width:320px; margin:0; padding:14px; border:2px solid currentColor; border-radius:16px; text-align:center; }
+.pair-words b { font-size:1.5rem; overflow-wrap:anywhere; }
+.guess-eyes details { width:min(640px,100%); }
+.guess-eyes summary { cursor:pointer; font-weight:800; }

@@ -4,7 +4,7 @@ import { CategorySections } from "./CategoryGroups";
 import { Dialog } from "./Dialog";
 import type { ReportReason } from "./report-reasons";
 
-export interface CategoryCounts { points: Record<number, number>; total: number; unreviewed: number; suggestions: number; reports: number }
+export interface CategoryCounts { points: Record<number, number>; total: number; unreviewed: number; suggestions: number; reports: number; drafts?: number }
 export interface Report { id: number; question_id: number; category?: string; question?: string; answer?: string; reason: ReportReason; details?: string; created_at: number }
 export interface Idea { id: number; name: string; email: string; description: string; example: string; created_at: number }
 export interface Overview {

@@ -7,7 +7,7 @@ import { moveText } from "./chess-moves";
 import { api } from "./client";
 import { Dialog } from "./Dialog";
 import { guessTopics } from "./guess-words";
-import { fieldNames, optionalFields, problems, ruleFields, ruleOf, validFen, type Field, type QuestionDraft } from "./question-rules";
+import { fieldNames, optionalFields, problems, ruleFields, ruleOf, takesImage, validFen, type Field, type QuestionDraft } from "./question-rules";
 import { levelOf } from "./special-content";
 
 /** Sends a picture chosen on this device to the server and gives its path; one already there stays as it is. */
@@ -172,10 +172,21 @@ export function QuestionForm({ base, data, title, start, saveLabel = "حفظ", o
           </div>
           {note && <p className="wide settings-note">{note}</p>}
           {category && fields.map((field) => <FieldSlot key={field}>{input[field]()}</FieldSlot>)}
+          {category && takesImage(category) && (
+            <div className="wide pick-one">
+              <b>صورة السؤال</b>
+              <div className="view-switch" role="group" aria-label="هل الصورة إلزامية؟">
+                <button type="button" aria-pressed={!draft.needsImage} onClick={() => set({ needsImage: false })}>مطابق للفئة</button>
+                <button type="button" aria-pressed={draft.needsImage} onClick={() => set({ needsImage: true })}>إلزامية</button>
+              </div>
+              <small>{draft.needsImage ? "بدون صورة ينحفظ السؤال مسودة، وما يظهر للاعبين إلا بعد رفع صورته." : fields.includes("picture") ? "هذه الفئة ما ينحفظ سؤالها بدون صورة." : "الصورة اختيارية في هذه الفئة."}</small>
+              {draft.needsImage && !draft.image && <p className="draft-note" role="status">📝 راح ينحفظ كمسودة لأن صورته ناقصة.</p>}
+            </div>
+          )}
           {tried && missing.length > 0 && <ul className="wide error" role="alert">{missing.map((m) => <li key={m}>{m}</li>)}</ul>}
           {error && <p className="wide error" role="alert">{error}</p>}
           <div className="toolbar wide">
-            <button className="primary" disabled={busy}>{busy ? "جارٍ الحفظ…" : saveLabel}</button>
+            <button className="primary" disabled={busy}>{busy ? "جارٍ الحفظ…" : draft.needsImage && !draft.image && category && takesImage(category) ? "حفظ كمسودة" : saveLabel}</button>
             <button type="button" onClick={onClose}>إلغاء</button>
           </div>
         </form>

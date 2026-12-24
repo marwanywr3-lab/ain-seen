@@ -3,13 +3,15 @@ import { guessTopics } from "./guess-words.ts";
 import { mimeTopics } from "./special-content.ts";
 import { isMove } from "./chess-moves.ts";
 import { validOptions, type MatchOptions } from "./match-options.ts";
-import { helperCards, isExplained, TYPED_LIMIT, type GameState, type Question, type TeamId, type GameAction } from "./engine.ts";
+import { helperCards, isExplained, other, RPS, TYPED_LIMIT, type GameState, type Question, type TeamId, type GameAction } from "./engine.ts";
 export type Role = "host" | "red" | "blue" | "viewer";
 export type Mode = "single" | "phones";
 export type PublicQuestion = Omit<Question, "answer" | "hint"> &
   Partial<Pick<Question, "answer" | "hint">> & {
     /** «تحدي التخمين» and «بدون صوت»: the word, sent only to the player who explains or acts it. */
     myWord?: string;
+    /** «تحدي التخمين»: the word of the other team, sent to a team's captain. */
+    rivalWord?: string;
   };
 export type PublicGame = Omit<
   GameState,
@@ -69,7 +71,7 @@ export const scoresItself = (mode: Mode, hostTeam: TeamId | null | undefined, ho
 /** What either captain may also do when there is no host. */
 const captainRuns = ["SKIP_QUESTION", "RESOLVE_ROUND"];
 /** What an outside host may do in a team's place. */
-const hostHelps = ["LOCK_ANSWER", "MOVE_PIECE", "FRIEND_START", "FRIEND_NO_ANSWER"];
+const hostHelps = ["DUEL_ASKED", "DUEL_GUESS", "DUEL_OBJECT", "DUEL_APPEAL", "DUEL_SETTLE", "LOCK_ANSWER", "MOVE_PIECE", "FRIEND_START", "FRIEND_NO_ANSWER"];
 /** Who sends a command, for the few that belong to one player and not to a seat. */
 export interface Sender {
   id?: string;
@@ -93,7 +95,7 @@ export function allowed(
   if (role === "viewer") return false;
   const captain = role === "red" || role === "blue";
   // Both captains and the host may bring the question up.
-  if (command.type === "REVEAL_QUESTION") return role === "host" || (captain && mode === "phones");
+  if (command.type === "REVEAL_QUESTION" || command.type === "START_PLAY") return role === "host" || (captain && mode === "phones");
   // Nobody hosts from outside, so the two captains settle who won.
   if (command.type === "AWARD" && captain && scoresItself(mode, hostTeam, hostless)) return game?.phase === "ANSWER" && game.current?.open?.kind === "any";
   if (hostless && captain && captainRuns.includes(command.type)) return true;
@@ -103,6 +105,7 @@ export function allowed(
       "SET_OPTIONS",
       "KICK",
       "JUDGE",
+      "WORD_DONE",
       "SET_CATEGORIES",
       "SET_HOST_TEAM",
       "ASSIGN_CAPTAIN",
@@ -140,14 +143,15 @@ export function project(
   const seat = role === "red" || role === "blue" ? role : role === "host" ? hostTeam : null;
   // Before a word round everybody may know its topic; the word itself is held back below.
   if (current && (game.phase !== "PREPARE" || outside || isExplained(current))) {
-    const { answer, explanation, hint: _hint, wordIds, options, price, ...open } = current;
+    const { answer, explanation, hint: _hint, wordIds, options, price, pair, ...open } = current;
     // The choices leave the server only when the match is played with them.
     question = {
       ...open,
       options: game.choices && !current.chess && !current.unit ? options : [],
       // The number of a word tells which one it is, so an explained one goes without until the answer.
       ...(isExplained(current) && !reveal ? { id: 0 } : {}),
-      ...(reveal ? { answer, ...(explanation ? { explanation } : {}), ...(price ? { price } : {}) } : {}),
+      ...(reveal ? { answer, ...(explanation ? { explanation } : {}), ...(price ? { price } : {}), ...(pair ? { pair } : {}) } : {}),
+      ...(pair && seat && ["DUEL", "RPS"].includes(game.phase) ? { rivalWord: pair[other(seat)] } : {}),
       ...(shown && wordIds ? { wordIds } : {}),
       ...(isExplained(current) && id && id === game.explainer && ["MAIN", "REBOUND"].includes(game.phase) ? { myWord: answer } : {}),
     };
@@ -165,6 +169,8 @@ export function project(
       ...(question.guess ? { kind: "guess" as const } : question.mime ? { kind: "mime" as const } : {}),
     })),
     current: question,
+    // A hand stays hidden until both are shown.
+    ...(game.duel?.rps && game.phase === "RPS" ? { duel: { ...game.duel, rps: { ...game.duel.rps, picks: seat && game.duel.rps.picks[seat] ? { [seat]: game.duel.rps.picks[seat] } : {} } } } : {}),
   };
 }
 export function validCommand(v: unknown): v is RoomCommand {
@@ -189,7 +195,19 @@ export function validCommand(v: unknown): v is RoomCommand {
     case "SKIP_QUESTION":
     case "REVEAL_QUESTION":
     case "SHOW_WORD":
+    case "WORD_DONE":
+    case "START_PLAY":
       return true;
+    case "DUEL_ASKED":
+    case "DUEL_OBJECT":
+    case "DUEL_APPEAL":
+      return team;
+    case "DUEL_GUESS":
+      return team && typeof a.correct === "boolean";
+    case "DUEL_SETTLE":
+      return team && typeof a.repeated === "boolean";
+    case "RPS_PICK":
+      return team && (RPS as readonly unknown[]).includes(a.pick);
     case "JUDGE":
       return typeof a.correct === "boolean";
     case "GUESS_ROUND":

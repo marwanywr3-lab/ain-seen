@@ -318,8 +318,7 @@ export const totalQuestions = (ids: readonly string[], questionCount: number, op
 /** Categories only a person can judge: closed when the game itself scores the match. */
 export const HOST_ONLY = ["letters-ar", "letters-en", "table"];
 export const needsHost = (ids: readonly string[]): boolean => ids.some((id) => HOST_ONLY.includes(id));
-/** Whether a match has a category in which one player explains or acts for the team. */
-export const hasExplainer = (ids: readonly string[]): boolean => holds(ids, [guessChallenge.id]) || hasMime(ids);
+export const hasGuess = (ids: readonly string[]): boolean => holds(ids, [guessChallenge.id]);
 export const categoryFor = (name: string) =>
   categories.find((c) => c.name === name);
 applyCatalog([]);

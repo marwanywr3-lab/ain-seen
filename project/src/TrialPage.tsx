@@ -74,7 +74,7 @@ function TrialDialog({ base, choice, onClose }: { base: string; choice: Choice; 
       {question && (
         <div className="trial question">
           <h2 className={question.open?.kind === "dots" ? "dotless" : question.open?.kind === "plot" ? "story" : ""}>{questionTitle(question)}</h2>
-          {explained && <p>{question.mime ? "لاعب من الفريق يشوف الكلمة ويمثّلها بدون صوت، وفريقه يخمّن." : "لاعب من الفريق يشوف الكلمة ويشرحها بدون ما يقولها، وفريقه يخمّن."}</p>}
+          {explained && <p>{question.mime ? "لاعب من الفريق يشوف الكلمة ويمثّلها بدون صوت، وفريقه يخمّن." : "لكل فريق كلمة ما يعرفها، والفريق الثاني يشوفها ويجاوب على أسئلته لين يعرفها. هذي وحدة من الكلمات."}</p>}
           <OpenArt
             question={question} revealed={shown} hint={question.career?.hint}
             board={question.chess && !shown && <ChessBoard {...question.chess} play={{ onFix: (move) => { setChosen(move === moveOf(question.answer) ? question.answer : moveText(question.chess!.fen, move)); setShown(true); } }} />}

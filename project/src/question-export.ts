@@ -16,25 +16,27 @@ function sheet(questions: Question[]) {
 
 const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
 const crc32 = (b: Uint8Array) => { let c = 0xffffffff; for (const x of b) c = crcTable[(c ^ x) & 255]! ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
-const deflate = async (text: string) => new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer());
+const deflate = async (raw: Uint8Array) => new Uint8Array(await new Response(new Blob([raw as BlobPart]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer());
 
-async function zip(files: [string, string][]) {
+const SHEET = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+/** Texts are packed; pictures already are, so their bytes go in as they came. */
+export async function zip(files: [string, string | Uint8Array][], type = SHEET) {
   const parts: BlobPart[] = [], central: BlobPart[] = [];
   let offset = 0, centralSize = 0;
-  for (const [name, text] of files) {
-    const id = new TextEncoder().encode(name), raw = new TextEncoder().encode(text), data = await deflate(text);
+  for (const [name, content] of files) {
+    const id = new TextEncoder().encode(name), text = typeof content === "string", raw = text ? new TextEncoder().encode(content) : content, data = text ? await deflate(raw) : raw;
     const common = (v: DataView, at: number) => {
-      v.setUint16(at, 20, true); v.setUint16(at + 2, 0x800, true); v.setUint16(at + 4, 8, true); v.setUint16(at + 8, 0x21, true);
+      v.setUint16(at, 20, true); v.setUint16(at + 2, 0x800, true); v.setUint16(at + 4, text ? 8 : 0, true); v.setUint16(at + 8, 0x21, true);
       v.setUint32(at + 10, crc32(raw), true); v.setUint32(at + 14, data.length, true); v.setUint32(at + 18, raw.length, true); v.setUint16(at + 22, id.length, true);
     };
     const local = new DataView(new ArrayBuffer(30)); local.setUint32(0, 0x04034b50, true); common(local, 4);
     const entry = new DataView(new ArrayBuffer(46)); entry.setUint32(0, 0x02014b50, true); entry.setUint16(4, 20, true); common(entry, 6); entry.setUint32(42, offset, true);
-    parts.push(local.buffer as ArrayBuffer, id, data); central.push(entry.buffer as ArrayBuffer, id);
+    parts.push(local.buffer as ArrayBuffer, id, data as BlobPart); central.push(entry.buffer as ArrayBuffer, id);
     offset += 30 + id.length + data.length; centralSize += 46 + id.length;
   }
   const end = new DataView(new ArrayBuffer(22));
   end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, centralSize, true); end.setUint32(16, offset, true);
-  return new Blob([...parts, ...central, end.buffer as ArrayBuffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  return new Blob([...parts, ...central, end.buffer as ArrayBuffer], { type });
 }
 
 const REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships", PKG = "http://schemas.openxmlformats.org/package/2006", MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main", TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml";
@@ -48,7 +50,8 @@ export const questionsToExcel = (questions: Question[]) => zip([
   ["xl/worksheets/sheet1.xml", sheet(questions)],
 ]);
 
-export const questionsToJson = (questions: Question[]) => new Blob([JSON.stringify(questions, null, 2)], { type: "application/json" });
+export const jsonFile = (value: unknown) => new Blob([JSON.stringify(value, null, 2)], { type: "application/json" });
+export const questionsToJson = (questions: Question[]) => jsonFile(questions);
 
 export function saveFile(blob: Blob, name: string) {
   const a = document.createElement("a");

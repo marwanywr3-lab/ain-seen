@@ -2,29 +2,39 @@ import { useState } from "react";
 import type { ParticipantView } from "./protocol";
 import type { StageProps } from "./QuestionStage";
 import { other, WORD_SECONDS, type TeamId } from "./engine";
+import { DuelPrepare, DuelRules } from "./DuelRound";
 import { TypeAnswer } from "./AnswerInput";
 
 const ar = (n: number) => n.toLocaleString("ar-SA");
-const NOTE = "رشحوا اللاعب اللي يشرح منكم والباقين يغمضون عيونهم";
 
-/** «تحدي التخمين» or «بدون صوت»: what the nominated player does with the word. */
-const isActing = (game: StageProps["game"]) => Boolean(game.current?.mime);
+/** One shared screen: the team that looks now, and the one whose word it is and whose eyes are closed. */
+const looking = (game: StageProps["game"]) => {
+  const viewer = game.reveals ? other(game.turn) : game.turn;
+  return { viewer: game.teams[viewer], hidden: game.teams[other(viewer)], id: other(viewer) };
+};
 
 /** Before the word: one shared screen, or the captain names a player and that player's phone starts the round. */
-export function ExplainPrepare({ game, disabled, me, people, host, dispatch }: StageProps) {
+export function ExplainPrepare(props: StageProps) {
+  const { game, disabled, me, people, host, dispatch } = props;
   const team = game.teams[game.turn];
-  const acting = isActing(game);
-  const verb = acting ? "يمثّل" : "يشرح";
-  const title = <h2>{game.current?.question ?? (acting ? "بدون صوت" : "تحدي التخمين")}</h2>;
-  if (!game.phones)
+  const guess = Boolean(game.current?.guess);
+  const verb = "يمثّل";
+  const title = <h2>{game.current?.question ?? "بدون صوت"}</h2>;
+  if (!game.phones) {
+    const { viewer, hidden } = looking(game);
     return (
       <div className="guess-eyes">
         {title}
-        <p className="nominee-note">🙈 {team.name}: {acting ? NOTE.replace("يشرح", "يمثّل") : NOTE}</p>
-        <p>الفريق الثاني يغمّض بعد. الكلمة تطلع بعد ٣ ثواني وتبقى {ar(WORD_SECONDS)} ثواني.</p>
-        {host ? <button className="primary" disabled={disabled} onClick={() => dispatch({ type: "SHOW_WORD" })}>عرض السؤال</button> : <p>المقدم يعرض السؤال…</p>}
+        {guess
+          ? <p className="nominee-note">🙈 يغمّض {hidden.name} أعينهم</p>
+          : <p className="nominee-note">🙈 {team.name}: رشحوا اللاعب اللي يمثّل منكم. الباقين من الفريقين يغمضون عيونهم.</p>}
+        <p>{guess ? `بعد ما يغمضون، يضغط أي واحد من ${viewer.name} الزر.` : "بعد ما يغمضون، يضغط اللاعب المرشّح الزر."} الكلمة تطلع بعد ٣ ثواني.</p>
+        {host ? <button className="primary" disabled={disabled} onClick={() => dispatch({ type: "SHOW_WORD" })}>{guess ? `كشف كلمة ${hidden.name}` : "كشف الكلمة"}</button> : <p>المقدم يكشف الكلمة…</p>}
+        {guess && !game.reveals && <details><summary>طريقة اللعب</summary><DuelRules /></details>}
       </div>
     );
+  }
+  if (guess) return <DuelPrepare {...props} />;
   const mine = me?.seat === game.turn;
   const explaining = Boolean(me?.id && me.id === game.explainer);
   const chosen = people?.find((p) => p.id === game.explainer);
@@ -83,25 +93,40 @@ function Nominate({ game, disabled, me, people, verb, dispatch }: Pick<StageProp
 }
 
 /** The count, then the word: on the shared screen for ten seconds, or on the nominated player's phone only. */
-export function ExplainWord({ game, remaining, host }: StageProps) {
+export function ExplainWord({ game, remaining, host, disabled, dispatch }: StageProps) {
   const word = game.phones ? 0 : WORD_SECONDS;
   const count = Math.ceil(remaining / 1000 - word);
+  const guess = Boolean(game.current?.guess);
+  const { viewer, hidden, id } = looking(game);
+  const shownWord = guess ? game.current?.pair?.[id] : game.current?.answer;
   if (count > 0)
     return (
       <div className="guess-eyes">
-        <p>{game.phones ? "جاهزين؟" : "اللي يشرح يطالع الشاشة، والباقين مغمضين 🙈"}</p>
+        <p>{game.phones ? "جاهزين؟" : guess ? `${viewer.name} يطالعون الشاشة، و${hidden.name} مغمضين 🙈` : "اللي يمثّل يطالع الشاشة، والباقين مغمضين 🙈"}</p>
         <strong className="mime-count" role="timer">{ar(count)}</strong>
       </div>
     );
   return (
     <div className="guess-eyes">
-      {game.current?.answer && host ? (
+      {shownWord && host ? (
         <>
-          <p>الكلمة (لا تقولها):</p>
-          <strong className="guess-word">{game.current.answer}</strong>
+          <p>{guess ? `كلمة ${hidden.name}` : "الكلمة"} (لا تقولونها):</p>
+          <strong className="guess-word">{shownWord}</strong>
+          {!game.phones && <button className="primary" disabled={disabled} onClick={() => dispatch({ type: "WORD_DONE" })}>{!guess ? "خلصت" : game.reveals ? "خلصنا" : `خلص ${viewer.name}`}</button>}
         </>
-      ) : <p>الكلمة الحين عند اللي يشرح…</p>}
+      ) : <p>الكلمة الحين عند {guess ? viewer.name : "اللي يمثّل"}…</p>}
       <p role="timer">تختفي بعد {ar(Math.max(0, Math.ceil(remaining / 1000)))}</p>
+    </div>
+  );
+}
+
+/** Everybody has opened their eyes again; the time starts only when they say so. */
+export function ExplainReady({ game, disabled, host, dispatch }: StageProps) {
+  return (
+    <div className="guess-eyes">
+      <h2>الكل جاهز؟</h2>
+      <p>افتحوا عيونكم. {game.current?.guess ? <>يبدأ بالسؤال: <b>{game.teams[game.turn].name}</b></> : <>المرشّح من <b>{game.teams[game.turn].name}</b> يمثّل، وفريقه يخمّن.</>}</p>
+      {host ? <button className="primary" disabled={disabled} onClick={() => dispatch({ type: "START_PLAY" })}>بدء اللعب</button> : <p>ننتظر بدء اللعب…</p>}
     </div>
   );
 }
@@ -111,7 +136,6 @@ export function ExplainPlay({ game, disabled, me, people, host, can, dispatch }:
   const [judging, setJudging] = useState(false);
   const rebound = game.phase === "REBOUND";
   const team: TeamId = game.answerTeam ?? game.turn;
-  const acting = isActing(game);
   const explaining = Boolean(me?.id && me.id === game.explainer);
   const word = game.current?.myWord;
   const writer = rebound ? undefined : game.writer;
@@ -120,11 +144,11 @@ export function ExplainPlay({ game, disabled, me, people, host, can, dispatch }:
   return (
     <div className="guess-eyes">
       {rebound
-        ? <p className="nominee-note">✋ {acting ? "التمثيل" : "الشرح"} وقف. {game.teams[team].name} يخمّن من نفس {acting ? "التمثيل" : "الشرح"}.</p>
-        : <p className="nominee-note">{acting ? "🤐 بدون صوت" : "🗣️ شرح بدون ذكر الكلمة"} · {game.teams[team].name} يخمّن</p>}
+        ? <p className="nominee-note">✋ التمثيل وقف. {game.teams[team].name} يخمّن من نفس التمثيل.</p>
+        : <p className="nominee-note">🤐 بدون صوت · {game.teams[team].name} يخمّن</p>}
       {word && (
         <div className="guess-card">
-          <p>{rebound ? "وقف، دورك خلص. الكلمة:" : `كلمتك (${acting ? "مثّلها" : "اشرحها"} ولا تقولها):`}</p>
+          <p>{rebound ? "وقف، دورك خلص. الكلمة:" : "كلمتك (مثّلها ولا تقولها):"}</p>
           <strong className="guess-word">{word}</strong>
         </div>
       )}

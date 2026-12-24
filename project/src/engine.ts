@@ -93,13 +93,24 @@ export const HOLD_LIMIT = 10 * 60_000;
 export const TRIES_SAME = 2;
 /** The answering time offered first. */
 export const DEFAULT_TURN_SECONDS = 60;
-/** Offered lengths of a «بدون صوت» turn, in seconds; the separate guessing game offers them too. */
+/** Offered lengths of a «بدون صوت» turn, in seconds. */
 export const MIME_SECONDS = [30, 60, 90, 120, 180] as const;
 export const DEFAULT_MIME_SECONDS = 60;
 /** The count before the word of an explaining or acting round shows. */
 export const WORD_COUNTDOWN = 3;
 /** How long the word stays on a shared screen before it goes and the time starts. */
 export const WORD_SECONDS = 10;
+/** «تحدي التخمين»: the time of the whole round, and of one question inside it. */
+export const DUEL_SECONDS = { min: 60, max: 300, step: 15, initial: 180 } as const;
+export const DUEL_TURN = { min: 20, max: 120, step: 5, initial: 30 } as const;
+/** An objection to a repeated question that was wrong this many times gives the round away. */
+export const FALSE_OBJECTIONS = 2;
+/** Rock, paper, scissors after the time of a round: the seconds to choose, and how often nobody may turn up. */
+export const RPS_SECONDS = 10;
+const RPS_MISSES = 3;
+export const RPS = ["rock", "paper", "scissors"] as const;
+export type RpsPick = (typeof RPS)[number];
+const beats = (a: RpsPick, b: RpsPick) => (RPS.indexOf(a) - RPS.indexOf(b) + 3) % 3 === 1;
 /** A whole story takes reading: «قصة فلم» never gets less than this. */
 export const PLOT_SECONDS = 60;
 /** Five words on one letter take writing: «إنسان حيوان جماد» has its own time, chosen before the match. */
@@ -128,13 +139,20 @@ export const mainSeconds = (
           : (s.turnSeconds ?? 20);
 /** Both teams answer at the same time, so nobody is asked after the other. */
 export const isShared = (q: { open?: { kind: string } } | null | undefined): boolean => ["table", "any"].includes(q?.open?.kind ?? "");
-/** One player explains or acts for the team; everything else is answered by the whole team. */
+/** Whose turn the screen shows: inside a duel it moves with every question. */
+export const turnNow = (s: Pick<GameState, "phase" | "turn"> & { duel?: Duel | null }): TeamId => (s.phase === "DUEL" && s.duel ? s.duel.asker : s.turn);
+/** A secret word stands behind the question: one player acts it, or each team asks about its own. */
 export const isExplained = (q: { guess?: string; mime?: string } | null | undefined): boolean => Boolean(q?.guess || q?.mime);
 export type Phase =
   | "BOARD"
   | "PREPARE"
   /** The word of an explaining or acting round is about to show, or is on the shared screen. */
   | "WORD"
+  /** One shared screen: every word has been seen, and the time waits for everybody. */
+  | "READY"
+  /** «تحدي التخمين»: the teams ask about their words in turn. */
+  | "DUEL"
+  | "RPS"
   | "MAIN"
   /** The other team answers the same question. */
   | "REBOUND"
@@ -169,8 +187,12 @@ export interface Question {
   sourcePoints?: number;
   sourceIndex?: number;
   hintSource?: string;
-  /** «تحدي التخمين»: the topic of the word; the word itself is the answer. */
+  /** «تحدي التخمين»: the topic of the two words. */
   guess?: string;
+  /** The admin will not have it in the game without its picture. */
+  needsImage?: boolean;
+  /** The word each team has to find out; only the other team sees it. */
+  pair?: Record<TeamId, string>;
   wordIds?: number[];
   /** No options: the host judges the spoken answer. */
   open?: { kind: "plot" | "dots" | "zoom" | "car" | "letter" | "table" | "any"; letter?: string; asks?: string[]; image?: string; focus?: [number, number]; credit?: string; original?: string };
@@ -218,7 +240,26 @@ export interface Cell {
   /** Further replacements for «تخطي السؤال», used in order. */
   spares?: Question[];
 }
+/** A round of «تحدي التخمين». */
+export interface Duel {
+  /** Whose question it is; the other team sees the word and answers. */
+  asker: TeamId;
+  asked: Record<TeamId, number>;
+  /** Objections that turned out to be wrong. */
+  wrong: Record<TeamId, number>;
+  /** What is left of the question's and of the round's time once the deadline has passed; one of them is zero. */
+  turnAfter: number;
+  roundAfter: number;
+  /** «سؤال مكرر»: the time stands still until the two captains settle it. */
+  objection?: { appealed: boolean; turn: number; round: number } | null;
+  rps?: { picks: Partial<Record<TeamId, RpsPick>>; last?: Record<TeamId, RpsPick> | null; missed: number };
+}
 export interface GameState {
+  duelSeconds?: number;
+  duelTurn?: number;
+  duel?: Duel | null;
+  /** One shared screen: how many teams have seen the word they are shown. */
+  reveals?: number;
   archiveId?: string;
   startedAt?: number;
   history?: RoundRecord[];
@@ -305,6 +346,18 @@ export type GameAction =
   | { type: "GUESS_ROUND"; topic: number | null }
   | { type: "NOMINATE"; team: TeamId; explainer: string; writer?: string | null }
   | { type: "SHOW_WORD" }
+  /** The word was seen; the shared screen goes on. */
+  | { type: "WORD_DONE" }
+  | { type: "START_PLAY" }
+  /** The answering team: the question was asked and answered, or the guess was right or wrong. */
+  | { type: "DUEL_ASKED"; team: TeamId }
+  | { type: "DUEL_GUESS"; team: TeamId; correct: boolean }
+  | { type: "DUEL_OBJECT"; team: TeamId }
+  /** The asking team does not accept the objection. */
+  | { type: "DUEL_APPEAL"; team: TeamId }
+  /** Either side settles it: the question was repeated, or the objection is taken back. */
+  | { type: "DUEL_SETTLE"; team: TeamId; repeated: boolean }
+  | { type: "RPS_PICK"; team: TeamId; pick: RpsPick }
   | { type: "JUDGE"; correct: boolean }
   | { type: "USE_JOKER"; team: TeamId; card: JokerCard }
   | { type: "FRIEND_START"; team: TeamId }
@@ -422,16 +475,43 @@ function wordRound(s: GameState, choice: { id: string; name: string }, items: re
     status: "available", question, fallback: question,
   };
 }
+/** The first word gets a second of the same topic and level; which team asks about which is left to chance. */
+function pairOf(first: Question, items: readonly Question[], asked: readonly number[], next: Next, used: ReadonlySet<number> = new Set()): Question {
+  const same = items.filter((q) => q.guess === first.guess && q.points === first.points && q.id !== first.id && q.answer !== first.answer);
+  if (!same.length) throw noItems(guessChallenge.name, first.points);
+  const fresh = same.filter((q) => !used.has(q.id));
+  const second = drawItem(fresh.length ? fresh : same, asked, next);
+  const [red, blue] = next(2) ? [first, second] : [second, first];
+  return { ...first, answer: `${red.answer} × ${blue.answer}`, pair: { red: red.answer, blue: blue.answer }, wordIds: [first.id, second.id] };
+}
+/** Words that have at least one other of their topic and level. */
+const pairable = (items: readonly Question[]): Question[] => {
+  const count = new Map<string, number>();
+  for (const q of items) count.set(`${q.guess}:${q.points}`, (count.get(`${q.guess}:${q.points}`) ?? 0) + 1);
+  return items.filter((q) => count.get(`${q.guess}:${q.points}`)! > 1);
+};
+/** Gives a single word its second one; matches saved before the teams asked in turn hold single words. */
+function paired(s: GameState, question: Question): Question {
+  if (!question.guess || question.pair) return question;
+  return pairOf(question, specialItems([guessChallenge.id]), s.guessAsked ?? [], (size) => {
+    s.seed = random(s.seed);
+    return (s.seed >>> 8) % size;
+  });
+}
 /**
- * One round of the separate «تحدي التخمين»: one word that a player explains to the team.
+ * One round of the separate «تحدي التخمين»: two words of one topic and level.
  * Words never shown to this device come first; when none are left, the oldest ones return.
  */
 function guessRound(s: GameState, chosen: number | null): Cell {
-  const items = specialItems([guessChallenge.id]);
-  return wordRound(s, guessChallenge, items, (next) => {
+  const items = pairable(specialItems([guessChallenge.id]));
+  const cell = wordRound(s, guessChallenge, items, (next) => {
     const topic = guessTopics[chosen ?? next(guessTopics.length)]!.name;
     return items.filter((q) => q.guess === topic);
   });
+  const question = paired(s, cell.question);
+  const ids = question.wordIds!;
+  s.guessAsked = [...(s.guessAsked ?? []).filter((id) => !ids.includes(id)), ...ids].slice(-ASKED_LIMIT);
+  return { ...cell, question, fallback: question };
 }
 const newTeam = (id: TeamId, name: string): Team => ({
   id,
@@ -446,7 +526,7 @@ export function createGuessGame(
   seed: number,
   asked: readonly number[] = [],
   seconds: number = DEFAULT_MIME_SECONDS,
-  rules: Pick<GameState, "auto" | "phones" | "reboundSeconds"> = {},
+  rules: Pick<GameState, "auto" | "phones" | "reboundSeconds" | "duelSeconds" | "duelTurn"> = {},
 ): GameState {
   const cursor = random(seed >>> 0);
   return {
@@ -483,17 +563,17 @@ export function createMimeGame(
   seed: number,
   asked: readonly number[] = [],
   seconds: number = DEFAULT_MIME_SECONDS,
-  rules: Pick<GameState, "auto" | "phones" | "reboundSeconds"> = {},
+  rules: Pick<GameState, "auto" | "phones" | "reboundSeconds" | "duelSeconds" | "duelTurn"> = {},
 ): GameState {
   const game = createGuessGame(names, seed, asked, seconds, rules);
   return { ...game, mimeGame: true, sudden: { ...game.sudden, category: mimeChallenge.name, categoryId: mimeChallenge.id } };
 }
 /**
- * The cells of «تحدي التخمين» inside a match: one word each, with replacements for a round that is played again.
+ * The cells of «تحدي التخمين» inside a match: two words each, with replacements for a round that is played again.
  * Words never shown to this device come first; when none are left, the oldest ones return.
  */
 function guessCells(choice: Choice, asked: readonly number[], next: Next, per = 2): Cell[] {
-  const items = specialItems([guessChallenge.id]);
+  const items = pairable(specialItems([guessChallenge.id]));
   const seen = new Set(asked);
   const used = new Set<number>();
   const cells: Cell[] = [];
@@ -505,8 +585,9 @@ function guessCells(choice: Choice, asked: readonly number[], next: Next, per = 
       const topics = [...new Set((fresh.length ? fresh : level).map((q) => q.guess))].map((topic) => (fresh.length ? fresh : level).filter((q) => q.guess === topic));
       const open = topics.filter((words) => words.some((q) => !seen.has(q.id)));
       const word = drawItem((open.length ? open : topics)[next((open.length ? open : topics).length)]!, asked, next);
-      used.add(word.id);
-      return itemAs(word, choice);
+      const { answer, pair, wordIds } = pairOf(word, level, asked, next, used);
+      wordIds!.forEach((id) => used.add(id));
+      return { ...itemAs(word, choice), answer, pair, wordIds };
     };
     for (let slot = 0; slot < per; slot++)
       cells.push({
@@ -642,6 +723,8 @@ export interface MatchSettings {
   tableSeconds: number;
   anySeconds: number;
   anyCount: number;
+  duelSeconds: number;
+  duelTurn: number;
   questionCount: number;
   helpers: readonly JokerCard[];
   allowNegative: boolean;
@@ -662,7 +745,7 @@ export function createGame(
   const {
     categoryIds = defaultCategories, turnSeconds = DEFAULT_TURN_SECONDS, reboundSeconds = REBOUND_SECONDS.initial,
     friendSeconds = FRIEND_SECONDS.initial, mimeSeconds = DEFAULT_MIME_SECONDS, tableSeconds = TABLE_SECONDS, anySeconds = ANY_SECONDS, anyCount = DEFAULT_ANY_COUNT,
-    questionCount = DEFAULT_QUESTION_COUNT, allowNegative = false, allowDouble = true, doublePenalty = true,
+    duelSeconds = DUEL_SECONDS.initial, duelTurn = DUEL_TURN.initial, questionCount = DEFAULT_QUESTION_COUNT, allowNegative = false, allowDouble = true, doublePenalty = true,
     auto = false, phones = false, asked = [],
   } = settings;
   // The game can only check a bank question itself when the teams tap one of its choices.
@@ -672,9 +755,10 @@ export function createGame(
     throw Error("مدة الدور يجب أن تكون من ٢٠ إلى ١٢٠ ثانية");
   if (!inRange(reboundSeconds, REBOUND_SECONDS)) throw Error("مدة الارتداد من ١٠ إلى ٦٠ ثانية");
   if (!inRange(friendSeconds, FRIEND_SECONDS)) throw Error("وقت الفزعة من ١٥ إلى ١٢٠ ثانية");
+  if (!inRange(duelSeconds, DUEL_SECONDS) || !inRange(duelTurn, DUEL_TURN)) throw Error("وقت تحدي التخمين غير صالح");
   if (!validQuestionCount(questionCount)) throw Error("عدد الأسئلة لكل فئة: ٣ أو ٦ أو ٩ أو ١٢");
   const selected = selection(categoryIds);
-  const rules = { auto, phones, reboundSeconds };
+  const rules = { auto, phones, reboundSeconds, duelSeconds, duelTurn };
   if (isGuessGame(selected)) return createGuessGame(names, seed, asked, mimeSeconds, rules);
   if (isMimeGame(selected)) return createMimeGame(names, seed, asked, mimeSeconds, rules);
   if (auto && needsHost(selected)) throw Error("الحروف وإنسان حيوان جماد تحتاج مقدم يحكم بين الفريقين");
@@ -805,6 +889,8 @@ export function createGame(
     mimeSeconds,
     tableSeconds,
     anySeconds,
+    duelSeconds,
+    duelTurn,
     phase: "BOARD",
     teams: {
       red: { ...newTeam("red", names[0]), inventory: [...helpers] },
@@ -850,6 +936,11 @@ export function transition(
     );
   if (state.phase === "FINISHED") return state;
   let s = structuredClone(state);
+  // A round saved under the earlier rules, where one player explained the word, starts again under these.
+  if (s.current?.guess && !s.current.pair && !["ANSWER", "RESOLUTION"].includes(s.phase)) {
+    s.current = paired(s, s.current);
+    if (s.phase !== "PREPARE") return { ...s, phase: "PREPARE", reveals: 0, deadline: null, pausedRemain: null, result: "", answerTeam: s.turn, timerId: s.timerId + 1 };
+  }
   /** The time stands still while somebody writes, as long as this question may still wait. */
   const freeze = () => {
     const left = HOLD_LIMIT - (s.held ?? 0);
@@ -931,6 +1022,82 @@ export function transition(
     }
     resolve(winner ? `النقاط لـ ${s.teams[winner].name}` : "بدون نقاط");
   };
+  /** What is left of a question and of its round. */
+  const clocks = () => {
+    const left = s.pausedRemain ?? s.deadline! - now;
+    return { turn: left + s.duel!.turnAfter, round: left + s.duel!.roundAfter };
+  };
+  const run = (turn: number, round: number) => {
+    const ms = Math.min(turn, round);
+    s.duel!.turnAfter = turn - ms;
+    s.duel!.roundAfter = round - ms;
+    timed("DUEL", ms);
+  };
+  /** The next team asks. Whatever the turn held counts as a question. */
+  const pass = (round: number, text = "") => {
+    const d = s.duel!;
+    d.asked[d.asker]++;
+    d.asker = other(d.asker);
+    d.objection = null;
+    s.answerTeam = d.asker;
+    s.result = text;
+    if (round <= 0) timeUp();
+    else run((s.duelTurn ?? DUEL_TURN.initial) * 1000, round);
+  };
+  /** The round has a winner: the game gives the points, or the host does. */
+  const settle = (team: TeamId | null, text: string) => {
+    if (s.auto) {
+      award(team);
+      s.result = team ? `${text} · ${s.result}` : text;
+    } else {
+      stop("ANSWER");
+      s.result = text;
+    }
+  };
+  const chooseHands = () => {
+    s.duel!.rps!.picks = {};
+    timed("RPS", RPS_SECONDS * 1000);
+  };
+  const timeUp = () => {
+    s.answerTeam = null;
+    s.result = "انتهى وقت الجولة";
+    // Around one screen the teams play it by hand.
+    if (!s.phones) {
+      stop("ANSWER");
+      return;
+    }
+    s.duel!.rps = { picks: {}, last: null, missed: 0 };
+    chooseHands();
+  };
+  const showHands = () => {
+    const rps = s.duel!.rps!, { red, blue } = rps.picks;
+    if (!red && !blue) {
+      if (++rps.missed >= RPS_MISSES) settle(null, "ما أحد لعب حجرة ورقة مقص");
+      else chooseHands();
+      return;
+    }
+    rps.missed = 0;
+    rps.last = red && blue ? { red, blue } : null;
+    if (red && red === blue) {
+      s.result = "تعادل! العبوا مرة ثانية";
+      chooseHands();
+      return;
+    }
+    const winner: TeamId = !blue || (red && beats(red, blue)) ? "red" : "blue";
+    settle(winner, `فاز ${s.teams[winner].name} بحجرة ورقة مقص`);
+  };
+  const beginDuel = () => {
+    const zero = () => ({ red: 0, blue: 0 });
+    s.duel = { asker: s.turn, asked: zero(), wrong: zero(), turnAfter: 0, roundAfter: 0 };
+    s.answerTeam = s.turn;
+    s.result = "";
+    run((s.duelTurn ?? DUEL_TURN.initial) * 1000, (s.duelSeconds ?? DUEL_SECONDS.initial) * 1000);
+  };
+  /** One shared screen: the next team closes its eyes, or everybody gets ready. */
+  const nextReveal = () => {
+    s.reveals = (s.reveals ?? 0) + 1;
+    stop(s.reveals < (s.current!.guess ? 2 : 1) ? "PREPARE" : "READY");
+  };
   const right = (team: TeamId) => (s.picks?.[team] ?? []).some((pick) => isRight(s.current!, pick));
   /** The other team is done too: the game gives the points itself, or waits for the host to show the answer. */
   const afterRebound = (text: string) => {
@@ -994,6 +1161,8 @@ export function transition(
     s.holders = (s.holders ?? []).filter((id) => id.endsWith(":suggest"));
     s.explainer = null;
     s.writer = null;
+    s.duel = null;
+    s.reveals = 0;
     s.twoAnswers = false;
     s.stealPoints = false;
     s.coffin = false;
@@ -1002,6 +1171,7 @@ export function transition(
   const open = (cell: Cell) => {
     cell.status = "active";
     s.activeId = cell.id;
+    cell.question = paired(s, cell.question);
     s.current = cell.question;
     s.round++;
     clean();
@@ -1058,15 +1228,76 @@ export function transition(
       begin();
       break;
     case "NOMINATE":
-      if (s.phase !== "PREPARE" || !s.phones || !isExplained(s.current) || action.team !== s.turn || !action.explainer) return state;
+      if (s.phase !== "PREPARE" || !s.phones || !s.current?.mime || action.team !== s.turn || !action.explainer) return state;
       s.explainer = action.explainer;
       s.writer = action.writer ?? null;
       break;
     case "SHOW_WORD":
-      if (s.phase !== "PREPARE" || !isExplained(s.current) || (s.phones && !s.explainer)) return state;
+      if (s.phase !== "PREPARE" || !isExplained(s.current) || (s.phones && (s.current?.guess || !s.explainer))) return state;
       // On a phone the word stays with its player; a shared screen shows it for a while, then hides it.
       timed("WORD", (WORD_COUNTDOWN + (s.phones ? 0 : WORD_SECONDS)) * 1000);
       break;
+    case "WORD_DONE":
+      // Only once the word is up, so a double tap does not skip it.
+      if (s.phase !== "WORD" || s.phones || s.deadline! - now > WORD_SECONDS * 1000) return state;
+      nextReveal();
+      break;
+    case "START_PLAY":
+      if (s.phase === "READY") {
+        if (s.current!.guess) beginDuel();
+        else begin();
+      } else if (s.phase === "PREPARE" && s.phones && s.current?.guess) beginDuel();
+      else return state;
+      break;
+    case "DUEL_ASKED":
+      if (s.phase !== "DUEL" || s.duel!.objection || action.team === s.duel!.asker) return state;
+      pass(clocks().round);
+      break;
+    case "DUEL_GUESS": {
+      if (s.phase !== "DUEL" || s.duel!.objection || action.team === s.duel!.asker) return state;
+      const { asker } = s.duel!;
+      note(asker, action.correct ? "تخمين صحيح" : "تخمين خاطئ", action.correct);
+      if (action.correct) {
+        s.duel!.asked[asker]++;
+        settle(asker, `عرف ${s.teams[asker].name} كلمته`);
+      } else pass(clocks().round, `تخمين ${s.teams[asker].name} خطأ`);
+      break;
+    }
+    case "DUEL_OBJECT":
+      if (s.phase !== "DUEL" || s.duel!.objection || action.team === s.duel!.asker) return state;
+      s.duel!.objection = { appealed: false, ...clocks() };
+      s.result = "";
+      stop("DUEL");
+      break;
+    case "DUEL_APPEAL":
+      if (s.phase !== "DUEL" || !s.duel!.objection || s.duel!.objection.appealed || action.team !== s.duel!.asker) return state;
+      s.duel!.objection.appealed = true;
+      break;
+    case "DUEL_SETTLE": {
+      const d = s.duel;
+      if (s.phase !== "DUEL" || !d?.objection) return state;
+      // Before an appeal the asking team can only accept; after it the objecting team insists or takes it back.
+      if (action.team !== (d.objection.appealed ? other(d.asker) : d.asker) || (!d.objection.appealed && !action.repeated)) return state;
+      const { turn, round } = d.objection, rival = other(d.asker);
+      if (action.repeated) {
+        pass(round, `سؤال مكرر: راح دور ${s.teams[d.asker].name}`);
+        break;
+      }
+      d.objection = null;
+      if (++d.wrong[rival] >= FALSE_OBJECTIONS) settle(d.asker, `اعتراض ${s.teams[rival].name} باطل مرتين`);
+      else {
+        s.result = `اعتراض ${s.teams[rival].name} باطل (${d.wrong[rival]} من ${FALSE_OBJECTIONS})`;
+        run(turn, round);
+      }
+      break;
+    }
+    case "RPS_PICK": {
+      const picks = s.phase === "RPS" ? s.duel!.rps!.picks : null;
+      if (!picks || picks[action.team]) return state;
+      picks[action.team] = action.pick;
+      if (picks.red && picks.blue) showHands();
+      break;
+    }
     case "JUDGE":
       // The host heard a guess. A wrong one changes nothing: the team keeps guessing until its time ends.
       if (s.auto || !isExplained(s.current) || !["MAIN", "REBOUND"].includes(s.phase)) return state;
@@ -1126,7 +1357,7 @@ export function transition(
     case "SKIP_QUESTION": {
       // Once an answer has been fixed the question can no longer be skipped.
       // An explained word can be left only before it shows, for when nobody is there to explain it.
-      if (s.phase !== (isExplained(s.current) ? "PREPARE" : "MAIN") || !s.current || s.guessGame || s.suddenDeath || s.currentAttempts?.length) return state;
+      if (s.phase !== (isExplained(s.current) ? "PREPARE" : "MAIN") || !s.current || s.guessGame || s.suddenDeath || s.reveals || s.currentAttempts?.length) return state;
       const cell = s.cells.find((c) => c.id === s.activeId)!;
       replace(cell, s.current.id === cell.fallback.id ? [cell.question.id, cell.fallback.id] : [cell.question.id]);
       s.activeId = null;
@@ -1159,7 +1390,7 @@ export function transition(
     case "PAUSE_TIMER":
       if (s.hold) return state;
       if (action.paused) {
-        if (s.deadline === null || !["MAIN", "REBOUND"].includes(s.phase)) return state;
+        if (s.deadline === null || !["MAIN", "REBOUND", "DUEL"].includes(s.phase)) return state;
         s.pausedRemain = s.deadline - now;
         s.deadline = null;
       } else {
@@ -1297,7 +1528,14 @@ export function transition(
         // Waited long enough: the time goes on from where it stood.
         s.holders = [];
         thaw();
-      } else if (s.phase === "WORD") begin();
+      } else if (s.phase === "WORD") {
+        if (s.phones) begin();
+        else nextReveal();
+      } else if (s.phase === "DUEL") {
+        const { round } = clocks();
+        if (round <= 0) timeUp();
+        else pass(round, `انتهى وقت سؤال ${s.teams[s.duel!.asker].name}`);
+      } else if (s.phase === "RPS") showHands();
       else if (s.phase === "MAIN") {
         if (!s.picks?.[s.turn]?.length && !s.moves?.length) note(s.turn, null, null);
         toRebound(`انتهى وقت ${s.teams[s.turn].name}`);

@@ -1,29 +1,31 @@
 import { useEffect, useRef, useState } from "react";
-import { hasAny, hasExplainer, hasTable, MAX_CHOICES, MIN_CHOICES, QUESTION_COUNTS } from "./catalog";
+import { hasAny, hasGuess, hasMime, hasTable, MAX_CHOICES, MIN_CHOICES, QUESTION_COUNTS } from "./catalog";
 import { ANY_COUNTS, ANY_RANGE, cardHelp, cardNames, FRIEND_SECONDS, helpersFor, MIME_SECONDS, MIN_HELPERS, REBOUND_SECONDS, TABLE_RANGE } from "./engine";
+import { DuelSettings } from "./DuelRound";
 import { TURN_RANGE, type MatchOptions } from "./match-options";
 
 const ar = (n: number) => n.toLocaleString("ar-SA");
 
 /** A slider that shows its value while it moves and reports it once it is let go. */
-export function Slider({ label, value, min, max, step = 1, unit = "ثانية", note, disabled = false, onChange }: {
-  label: string; value: number; min: number; max: number; step?: number; unit?: string; note?: string; disabled?: boolean; onChange: (value: number) => void;
+export function Slider({ label, value, min, max, step = 1, unit = "ثانية", text, note, disabled = false, onChange }: {
+  label: string; value: number; min: number; max: number; step?: number; unit?: string; /** Writes the whole value, instead of a number and its unit. */ text?: (value: number) => string; note?: string; disabled?: boolean; onChange: (value: number) => void;
 }) {
   const [draft, setDraft] = useState(value);
   useEffect(() => setDraft(value), [value]);
+  const write = text ?? ((n: number) => `${ar(n)} ${unit}`);
   const settle = (next: number) => { if (next !== value) onChange(next); };
   return (
     <label className="turn-duration">
-      <span>{label}: <output>{ar(draft)} {unit}</output></span>
+      <span>{label}: <output>{write(draft)}</output></span>
       <input
         type="range" min={min} max={max} step={step} value={draft} disabled={disabled}
-        aria-label={label} aria-valuetext={`${draft} ${unit}`}
+        aria-label={label} aria-valuetext={text ? text(draft) : `${draft} ${unit}`}
         onChange={(e) => setDraft(Number(e.target.value))}
         onPointerUp={(e) => settle(Number(e.currentTarget.value))}
         onKeyUp={(e) => settle(Number(e.currentTarget.value))}
         onBlur={(e) => settle(Number(e.currentTarget.value))}
       />
-      <small>من {ar(min)} إلى {ar(max)} {unit}{note ? ` · ${note}` : ""}</small>
+      <small>من {text ? text(min) : ar(min)} إلى {write(max)}{note ? ` · ${note}` : ""}</small>
     </label>
   );
 }
@@ -50,9 +52,9 @@ function Counts<T extends number>({ label, values, value, unit = "", disabled, o
   );
 }
 
-/** The acting and explaining time, also used by the two separate challenge games. */
+/** The acting time, also used by the separate «بدون صوت» game. */
 export const ExplainSeconds = ({ value, disabled = false, onChange }: { value: number; disabled?: boolean; onChange: (seconds: number) => void }) => (
-  <Counts label="وقت الشرح والتمثيل (بالثواني)" values={MIME_SECONDS} value={value} disabled={disabled} onChange={onChange} />
+  <Counts label="وقت التمثيل (بالثواني)" values={MIME_SECONDS} value={value} disabled={disabled} onChange={onChange} />
 );
 export const ReboundSeconds = ({ value, disabled = false, onChange }: { value: number; disabled?: boolean; onChange: (seconds: number) => void }) => (
   <Slider label="مدة الارتداد" {...REBOUND_SECONDS} value={value} disabled={disabled} note="وقت الفريق الثاني بعد أصحاب السؤال" onChange={onChange} />
@@ -88,7 +90,8 @@ export function MatchSettings({ options, ids, count, auto = false, disabled = fa
           <Counts label="عدد الأسئلة على الحرف في «أيّا كان»" values={ANY_COUNTS} value={options.anyCount} disabled={disabled} onChange={(anyCount) => onChange({ anyCount })} />
         </>
       )}
-      {hasExplainer(ids) && <ExplainSeconds value={options.mimeSeconds} disabled={disabled} onChange={(mimeSeconds) => onChange({ mimeSeconds })} />}
+      {hasGuess(ids) && <DuelSettings seconds={options.duelSeconds} turn={options.duelTurn} disabled={disabled} onChange={onChange} />}
+      {hasMime(ids) && <ExplainSeconds value={options.mimeSeconds} disabled={disabled} onChange={(mimeSeconds) => onChange({ mimeSeconds })} />}
       {auto
         ? <p className="settings-note">بدون مقدم خارجي: الأسئلة بأربعة خيارات، والصور والقصص تُكتب إجابتها، والنظام يحسب النقاط.</p>
         : <Check label="خيارات للإجابة" note="أربعة خيارات لكل سؤال، وكل فريق يختار إجابته" checked={options.choices} disabled={disabled} onChange={(choices) => onChange({ choices })} />}

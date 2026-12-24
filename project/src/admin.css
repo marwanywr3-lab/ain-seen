@@ -85,3 +85,20 @@
   .work-actions button { flex:1 1 100%; margin:0; }
   .work-buttons { flex:1 1 100%; } .work-buttons button { flex:1; }
 }
+
+.work-legend .draft { background:#8a6100; }
+.work-list li.draft { border-inline-start-color:#8a6100; border-style:dashed; border-inline-start-style:solid; background:#fff9e8; } .work-list li.draft p { color:#6b4b00; }
+.draft-text { color:#8a6100; font-style:normal; } .admin-count .draft-text { display:block; }
+.draft-note { margin:8px 0 0; padding:8px 12px; border-radius:12px; background:#fff3cf; color:#5c4100; font-weight:800; }
+.review-tools { margin:12px 0; }
+.review-tools .toolbar { justify-content:flex-start; gap:8px; } .review-tools button { margin:0; }
+.review-tools textarea { width:100%; min-height:160px; }
+.edit-list { display:grid; gap:10px; max-height:52vh; margin:0; padding:2px; overflow:auto; list-style:none; }
+.edit-list li { display:grid; gap:6px; padding:12px 14px; border:1px solid #cfdcec; border-radius:12px; background:#f7fafe; }
+.edit-list li.bad { border-color:#e8b1b1; background:#fff5f5; }
+.edit-list label { display:flex; align-items:center; gap:8px; margin:0; } .edit-list input { width:20px; height:20px; margin:0; }
+.edit-list p, .edit-list dl, .edit-list dd { margin:0; overflow-wrap:anywhere; }
+.edit-list dl { display:grid; gap:8px; } .edit-list dt { font-size:13px; font-weight:800; }
+.edit-list dd { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr)); gap:6px; }
+.edit-list del, .edit-list ins { padding:6px 10px; border-radius:8px; text-decoration:none; white-space:pre-line; }
+.edit-list del { background:#fde8e8; color:#8e1c1c; } .edit-list ins { background:#e2f5e8; color:#14532d; }

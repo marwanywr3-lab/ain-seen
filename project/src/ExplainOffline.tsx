@@ -3,18 +3,19 @@ import { askedQuestions, noteAsked } from "./asked";
 import { useOneGame } from "./auth-token";
 import { useServiceUrl } from "./client";
 import { loadSpecials } from "./question-pool";
-import { createGuessGame, createMimeGame } from "./engine";
+import { createGuessGame, createMimeGame, turnNow } from "./engine";
 import { FinishScreen } from "./FinishScreen";
 import { useArchiveGame } from "./GameArchive";
 import { TopicPick } from "./GuessGame";
 import { defaultOptions } from "./match-options";
+import { DuelSettings } from "./DuelRound";
 import { ExplainSeconds, ReboundSeconds } from "./MatchSettings";
 import { QuestionStage } from "./QuestionStage";
 import { ScoreCards } from "./ScoreCards";
 import { useAinSeenEngine } from "./useAinSeenEngine";
 
 const games = {
-  guess: { title: "تحدي التخمين", key: "bulbul-guess-match-v3", create: createGuessGame },
+  guess: { title: "تحدي التخمين", key: "bulbul-guess-match-v4", create: createGuessGame },
   mime: { title: "بدون صوت", key: "bulbul-mime-match-v2", create: createMimeGame },
 };
 /** «تحدي التخمين» and «بدون صوت» on one shared screen. The words that come with the game do until the server's arrive. */
@@ -23,6 +24,7 @@ export function ExplainOffline({ kind, names }: { kind: keyof typeof games; name
   const { state: s, start, reset, dispatch, remaining } = useAinSeenEngine(page.key);
   useArchiveGame(s, s?.archiveId, "offline", s?.startedAt);
   const [seconds, setSeconds] = useState(defaultOptions.mimeSeconds);
+  const [duel, setDuel] = useState({ duelSeconds: defaultOptions.duelSeconds, duelTurn: defaultOptions.duelTurn });
   const [reboundSeconds, setRebound] = useState(defaultOptions.reboundSeconds);
   useEffect(() => {
     if (s?.phase !== "PREPARE") s?.current?.wordIds?.forEach(noteAsked);
@@ -37,7 +39,7 @@ export function ExplainOffline({ kind, names }: { kind: keyof typeof games; name
       if (busy.current) return;
       busy.current = true;
       try { await useOneGame(base); setError(""); } catch (e) { setError((e as Error).message); return; } finally { busy.current = false; }
-      start(page.create(names, crypto.getRandomValues(new Uint32Array(1))[0]!, askedQuestions(), seconds, { reboundSeconds }));
+      start(page.create(names, crypto.getRandomValues(new Uint32Array(1))[0]!, askedQuestions(), seconds, { reboundSeconds, ...duel }));
     }
     dispatch({ type: "GUESS_ROUND", topic });
   };
@@ -56,15 +58,19 @@ export function ExplainOffline({ kind, names }: { kind: keyof typeof games; name
             <>
               <ScoreCards game={s} note={() => "جولات فاز بها"} onEdit={["BOARD", "RESOLUTION"].includes(s.phase) ? (team, score) => dispatch({ type: "CORRECT_SCORE", team, score }) : undefined} />
               <div className="toolbar">
-                <b>الجولة {(s.phase === "BOARD" ? s.round + 1 : s.round).toLocaleString("ar-SA")} · الدور: {s.teams[s.turn].name}</b>
+                <b>الجولة {(s.phase === "BOARD" ? s.round + 1 : s.round).toLocaleString("ar-SA")} · الدور: {s.teams[turnNow(s)].name}</b>
                 <button onClick={() => dispatch({ type: "END_MATCH" })}>إنهاء اللعبة</button>
               </div>
             </>
           )}
           {!s && (
             <section className="panel match-settings">
-              <ExplainSeconds value={seconds} onChange={setSeconds} />
-              <ReboundSeconds value={reboundSeconds} onChange={setRebound} />
+              {kind === "guess" ? <DuelSettings seconds={duel.duelSeconds} turn={duel.duelTurn} onChange={(change) => setDuel((now) => ({ ...now, ...change }))} /> : (
+                <>
+                  <ExplainSeconds value={seconds} onChange={setSeconds} />
+                  <ReboundSeconds value={reboundSeconds} onChange={setRebound} />
+                </>
+              )}
             </section>
           )}
           <section className="panel question">

@@ -3,7 +3,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { CategoryPicker } from "./CategoryPicker";
 import { DEFAULT_CHOICES, totalQuestions, validChoiceCount } from "./catalog";
 import { clearHandedCategories, handedCategories } from "./picked";
-import { createGame, type GameAction, type Question } from "./engine";
+import { createGame, turnNow, type GameAction, type Question } from "./engine";
 import { Dialog } from "./Dialog";
 import { defaultOptions, withOptions, type MatchOptions } from "./match-options";
 import { ColorPicker, HelperPicker, MatchSettings } from "./MatchSettings";
@@ -173,7 +173,7 @@ export function OfflineApp() {
         <>
           <ScoreCards game={s} colors={ownColors} onEdit={["BOARD", "RESOLUTION"].includes(s.phase) ? (team, score) => send({ type: "CORRECT_SCORE", team, score }) : undefined} />
           <div className="toolbar">
-            <b>الدور: {s.teams[s.turn].name}</b>
+            <b>الدور: {s.teams[turnNow(s)].name}</b>
             <span>
               {s.cells.filter((c) => c.status === "exhausted").length} / {s.cells.length.toLocaleString("ar-SA")}
             </span>

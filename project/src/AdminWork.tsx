@@ -6,7 +6,8 @@ import { api } from "./client";
 import { Dialog } from "./Dialog";
 import { questionTitle, type Question } from "./engine";
 import { OpenArt } from "./MatchExtras";
-import { draftOf, problems } from "./question-rules";
+import { awaitsImage, draftOf, problems } from "./question-rules";
+import { ReviewTools } from "./AdminReviewTools";
 import { reasonName } from "./report-reasons";
 
 /** «المراجعة»، «البلاغات»، «الاقتراحات». */
@@ -14,6 +15,8 @@ export type WorkMode = "review" | "reports" | "suggestions";
 interface Entry {
   question: Question;
   reviewed: boolean;
+  /** Out of the game until its mandatory picture is there. */
+  draft?: boolean;
   reports: Report[];
   from?: { name: string; email: string; showName: boolean };
   check?: string | null;
@@ -23,8 +26,8 @@ const words: Record<WorkMode, { open: string; start: string; empty: string }> = 
   reports: { open: "مراجعة السؤال", start: "بدء المعالجة", empty: "ما بقى بلاغات على هذه الفئة." },
   suggestions: { open: "معالجة الاقتراح", start: "بدء المعالجة", empty: "ما بقى اقتراحات لهذه الفئة." },
 };
-const kindOf = (e: Entry) => (e.from && !e.reviewed ? "" : e.reports.length ? "reported" : e.reviewed ? "reviewed" : "unreviewed");
-const kindNames = { reported: "عليه بلاغ", reviewed: "تمت مراجعته", unreviewed: "لم يُراجع", "": "" };
+const kindOf = (e: Entry) => (e.draft ? "draft" : e.from && !e.reviewed ? "" : e.reports.length ? "reported" : e.reviewed ? "reviewed" : "unreviewed");
+const kindNames = { draft: "مسودة تنتظر صورتها", reported: "عليه بلاغ", reviewed: "تمت مراجعته", unreviewed: "لم يُراجع", "": "" };
 /** A question in one line: pictures and words share one text, so their answer says more. */
 const lineOf = (q: Question) => (q.guess || q.mime || q.open?.image ? q.answer : questionTitle(q).replaceAll("\n", " "));
 
@@ -50,6 +53,7 @@ export function CategoryWork({ base, data, refresh, categoryId, mode, onBack }: 
   const [entries, setEntries] = useState<Entry[] | null>(null);
   const [trial, setTrial] = useState<number | null>(null);
   const [hideReviewed, setHideReviewed] = useState(false);
+  const [hideSuggested, setHideSuggested] = useState(false);
   const [game, setGame] = useState<{ queue: Entry[]; at: number } | null>(null);
   const [error, setError] = useState("");
   const category = anyCategory(data, categoryId);
@@ -69,7 +73,7 @@ export function CategoryWork({ base, data, refresh, categoryId, mode, onBack }: 
   };
   if (game)
     return <WorkGame base={base} data={data} refresh={refresh} mode={mode} queue={game.queue} start={game.at} onClose={() => { setGame(null); setEntries(null); void load(); void refresh(); }} />;
-  const shown = (entries ?? []).filter((e) => !hideReviewed || kindOf(e) !== "reviewed");
+  const shown = (entries ?? []).filter((e) => (!hideReviewed || kindOf(e) !== "reviewed") && (!hideSuggested || !e.from));
   // The review starts with what still needs it; when nothing does, it goes through everything.
   const waiting = shown.filter((e) => kindOf(e) !== "reviewed");
   return (
@@ -82,10 +86,12 @@ export function CategoryWork({ base, data, refresh, categoryId, mode, onBack }: 
       {mode === "review" && entries && (
         <div className="work-filter">
           <label><input type="checkbox" checked={hideReviewed} onChange={(e) => setHideReviewed(e.target.checked)} />لم يتم مراجعته</label>
-          <span>{num(entries.length)} سؤال، منها <b className="red-text">{num(entries.filter((e) => !e.reviewed).length)} لم تُراجع</b></span>
-          <span className="work-legend"><i className="reviewed" />تمت مراجعته<i className="unreviewed" />لم يُراجع<i className="reported" />عليه بلاغ</span>
+          <label><input type="checkbox" checked={hideSuggested} onChange={(e) => setHideSuggested(e.target.checked)} />غير مقترح</label>
+          <span>{num(entries.length)} سؤال، منها <b className="red-text">{num(entries.filter((e) => !e.reviewed && !e.draft).length)} لم تُراجع</b>{entries.some((e) => e.draft) && <>، و<b className="draft-text">{num(entries.filter((e) => e.draft).length)} مسودة</b></>}</span>
+          <span className="work-legend"><i className="reviewed" />تمت مراجعته<i className="unreviewed" />لم يُراجع<i className="reported" />عليه بلاغ<i className="draft" />مسودة</span>
         </div>
       )}
+      {mode === "review" && entries && entries.length > 0 && <ReviewTools base={base} data={data} categoryId={categoryId} shown={shown.map((e) => e.question)} all={entries.map((e) => e.question)} onSaved={() => { void load(); void refresh(); }} />}
       {error && <p className="error" role="alert">{error}</p>}
       {!entries && !error && <p role="status">جارٍ التحميل…</p>}
       {entries && !shown.length && <p className="panel" role="status">{words[mode].empty}</p>}
@@ -100,7 +106,7 @@ export function CategoryWork({ base, data, refresh, categoryId, mode, onBack }: 
                 {mode !== "suggestions" && e.reports.map((r) => <ReportNote key={r.id} report={r} />)}
               </div>
               <div className="work-buttons">
-                {mode === "review" && trial !== e.question.id && <button type="button" className="quiet" onClick={() => void makeTrial(e.question.id)}>⭐ اجعله التجريبي</button>}
+                {mode === "review" && !e.draft && trial !== e.question.id && <button type="button" className="quiet" onClick={() => void makeTrial(e.question.id)}>⭐ اجعله التجريبي</button>}
                 <button type="button" onClick={() => setGame({ queue: shown, at: i })}>{words[mode].open}</button>
               </div>
             </li>
@@ -151,7 +157,7 @@ function WorkGame({ base, data, mode, queue, start, onClose }: AdminProps & { mo
   const suggested = Boolean(entry.from) && !entry.reviewed;
   const removed = gone.includes(q.id);
   // A suggestion is accepted as it is only when nothing the admin must fill is missing.
-  const missing = suggested ? problems(draftOf(q), anyCategory(data, q.categoryId)) : [];
+  const missing = entry.draft ? ["السؤال مسودة تنتظر صورتها"] : suggested ? problems(draftOf(q), anyCategory(data, q.categoryId)) : [];
   return (
     <section className="admin-page">
       <div className="toolbar admin-bar">
@@ -163,7 +169,7 @@ function WorkGame({ base, data, mode, queue, start, onClose }: AdminProps & { mo
         {entry.reports.map((r) => <ReportNote key={r.id} report={r} />)}
         {suggested && entry.from && <p className="settings-note">اقترحه: {entry.from.name || "بدون اسم"}{entry.from.email && ` · ${entry.from.email}`} · {entry.from.showName ? "يسمح بعرض اسمه" : "ما يسمح بعرض اسمه، ولن يظهر للاعبين"}</p>}
         <h2 className={q.open?.kind === "dots" ? "dotless" : q.open?.kind === "plot" ? "story" : ""}>{questionTitle(q)}</h2>
-        <OpenArt question={q} revealed={false} />
+        {!awaitsImage(q) && <OpenArt question={q} revealed={false} />}
         {q.options.length > 1 && !q.chess ? (
           <div className="options">
             {q.options.map((option, i) => <div key={i} className={option === q.answer ? "correct" : ""}><span>{["أ", "ب", "ج", "د"][i]}</span>{option}{option === q.answer && " ✓"}</div>)}
@@ -194,9 +200,9 @@ function WorkGame({ base, data, mode, queue, start, onClose }: AdminProps & { mo
           start={draftOf(q)}
           saveLabel={suggested ? "حفظ وقبول" : "حفظ التعديل"}
           onSave={async (draft) => {
-            const { question } = await api<{ question: Question }>(base, `/admin/content/questions/${q.id}`, { method: "PUT", body: JSON.stringify({ draft }) });
+            const { question, draft: waits } = await api<{ question: Question; draft?: boolean }>(base, `/admin/content/questions/${q.id}`, { method: "PUT", body: JSON.stringify({ draft }) });
             setEditing(false);
-            done({ question });
+            done({ question, draft: waits, reviewed: !waits });
           }}
           onClose={() => setEditing(false)}
         />

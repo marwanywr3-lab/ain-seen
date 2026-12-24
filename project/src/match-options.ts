@@ -1,6 +1,6 @@
 import { cleanListOptions, DEFAULT_QUESTION_COUNT, lists, validQuestionCount } from "./catalog.ts";
 import {
-  ANY_COUNTS, ANY_RANGE, ANY_SECONDS, DEFAULT_ANY_COUNT, DEFAULT_MIME_SECONDS, DEFAULT_TURN_SECONDS, defaultHelpers, fitHelpers, FRIEND_SECONDS, helpersFor, inRange, MIME_SECONDS,
+  ANY_COUNTS, ANY_RANGE, ANY_SECONDS, DEFAULT_ANY_COUNT, DEFAULT_MIME_SECONDS, DEFAULT_TURN_SECONDS, defaultHelpers, DUEL_SECONDS, DUEL_TURN, fitHelpers, FRIEND_SECONDS, helpersFor, inRange, MIME_SECONDS,
   REBOUND_SECONDS, TABLE_RANGE, TABLE_SECONDS, validHelpers, type MatchSettings,
 } from "./engine.ts";
 
@@ -14,6 +14,8 @@ export const defaultOptions: MatchOptions = {
   tableSeconds: TABLE_SECONDS,
   anySeconds: ANY_SECONDS,
   anyCount: DEFAULT_ANY_COUNT,
+  duelSeconds: DUEL_SECONDS.initial,
+  duelTurn: DUEL_TURN.initial,
   questionCount: DEFAULT_QUESTION_COUNT,
   helpers: defaultHelpers,
   allowNegative: false,
@@ -31,6 +33,8 @@ const checks: { [K in keyof MatchOptions]: (v: unknown) => boolean } = {
   tableSeconds: (v) => inRange(v, TABLE_RANGE),
   anySeconds: (v) => inRange(v, ANY_RANGE),
   anyCount: (v) => (ANY_COUNTS as readonly unknown[]).includes(v),
+  duelSeconds: (v) => inRange(v, DUEL_SECONDS),
+  duelTurn: (v) => inRange(v, DUEL_TURN),
   questionCount: validQuestionCount,
   helpers: validHelpers,
   allowNegative: (v) => typeof v === "boolean",

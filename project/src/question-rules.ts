@@ -19,6 +19,8 @@ export interface QuestionDraft {
   explanation: string;
   /** For most categories a picture beside the question; for «زووم إن» and «سيارات» the picture is the question. */
   image: string;
+  /** «إلزامية»: without its picture the question is kept as a draft. */
+  needsImage: boolean;
   focus: [number, number];
   topic: string;
   letter: string;
@@ -28,7 +30,7 @@ export interface QuestionDraft {
   last: string;
 }
 export const blankDraft = (categoryId = "", points = 200): QuestionDraft => ({
-  categoryId, points, question: "", options: ["", "", "", ""], answer: "", hint: "", explanation: "", image: "", focus: [50, 50], topic: "", letter: "", ask: "", career: [], fen: "", last: "",
+  categoryId, points, question: "", options: ["", "", "", ""], answer: "", hint: "", explanation: "", image: "", needsImage: false, focus: [50, 50], topic: "", letter: "", ask: "", career: [], fen: "", last: "",
 });
 /** `image` is an extra picture and never required; `picture` is the picture a category cannot do without. */
 export const ruleFields: Record<Rule, { note: string; fields: Field[] }> = {
@@ -43,7 +45,7 @@ export const ruleFields: Record<Rule, { note: string; fields: Field[] }> = {
   "letters-en": { note: "اكتب في المطلوب شيئًا مثل «حيوان» وأمثلته في الإجابة، أو سؤالًا كاملًا ينتهي بـ؟ وإجابته وحدها.", fields: ["letter", "ask", "answer", "image", "explanation"] },
   table: { note: "يكفي الحرف: اللعبة تجهز الجدول، والمقدم يحكم.", fields: ["letter"] },
   any: { note: "يكفي الحرف: اللعبة تختار الأسئلة، واللاعبون يتفقون مين ياخذ النقاط.", fields: ["letter"] },
-  guess: { note: "كلمة يشرحها لاعب لفريقه، بدون «ال» في أولها.", fields: ["topic", "answer", "explanation"] },
+  guess: { note: "كلمة يسأل عنها فريق لين يعرفها، بدون «ال» في أولها.", fields: ["topic", "answer", "explanation"] },
   mime: { note: "كلمة أو موقف يمثّله لاعب بدون صوت.", fields: ["answer", "explanation"] },
 };
 const own: Record<string, Rule> = { c67: "career", c95: "chess", plot: "plot", dots: "dots", zoom: "zoom", cars: "cars", "letters-ar": "letters-ar", "letters-en": "letters-en", table: "table", any: "any", guess: "guess" };
@@ -61,6 +63,10 @@ export const STORED_IMAGE = /^\/images\/[a-f0-9]{32}$/;
 /** The server gives pictures at their full address; they are stored without it. */
 export const storedPath = (image: string): string => image.replace(/^https?:\/\/[^/]+(?=\/images\/[a-f0-9]{32}$)/, "");
 const usableImage = (image: string) => STORED_IMAGE.test(storedPath(image)) || /^\.\/redesign\/(zoom|cars|flags|states|logos|price|products|markets|medicine|games|letters)\/[a-z0-9-]+\.(jpg|webp)$/.test(image);
+/** The categories whose questions can have a picture at all. */
+export const takesImage = (category: { id: string; parent?: string }): boolean => ruleFields[ruleOf(category)].fields.some((f) => f === "image" || f === "picture");
+/** A question whose picture is mandatory and still missing: a draft that players never get. */
+export const awaitsImage = (q: Pick<Question, "needsImage" | "image" | "open">): boolean => Boolean(q.needsImage) && !q.image && !q.open?.image;
 const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 /** A position the board can draw: eight ranks of eight, one king each, and whose turn it is. */
 export function validFen(fen: string): boolean {
@@ -83,6 +89,7 @@ export function cleanDraft(input: unknown): QuestionDraft {
     hint: text(v.hint, 500),
     explanation: text(v.explanation, 1500),
     image: text(v.image, 600_000),
+    needsImage: v.needsImage === true,
     focus,
     topic: text(v.topic, 60),
     letter: text(v.letter, 3),
@@ -116,7 +123,7 @@ export function problems(draft: QuestionDraft, category: { id: string; parent?: 
       if (!draft.answer) list.push("ما حُددت الإجابة الصحيحة");
       else if (options.length === 4 && !options.includes(draft.answer)) list.push("الإجابة الصحيحة ليست من الخيارات");
     } else if (field === "picture") {
-      if (!image) list.push(draft.image ? "الصورة غير صالحة" : "تنقصه الصورة");
+      if (!image && (draft.image || !draft.needsImage)) list.push(draft.image ? "الصورة غير صالحة" : "تنقصه الصورة");
     } else if (field === "image") {
       if (draft.image && !image) list.push("صورة السؤال غير صالحة");
     } else if (field === "career") {
@@ -154,6 +161,7 @@ export function buildQuestion(draft: QuestionDraft, category: Category | MimeCha
     question: draft.question, options: uses("options") ? draft.options : [], answer: draft.answer, hint: uses("hint") ? draft.hint : "",
     ...(uses("explanation") && draft.explanation ? { explanation: draft.explanation } : {}),
     ...(uses("image") && draft.image ? { image: draft.image } : {}),
+    ...(draft.needsImage && takesImage(category) ? { needsImage: true } : {}),
   };
   switch (rule) {
     case "career": {
@@ -203,6 +211,7 @@ export function draftOf(q: Question): QuestionDraft {
     hint: q.career?.hint ?? (q.career ? "" : q.hint ?? ""),
     explanation: q.explanation ?? "",
     image: q.open?.image ?? q.image ?? "",
+    needsImage: q.needsImage === true,
     focus: q.open?.focus ?? [50, 50],
     topic: q.guess ?? "",
     letter: q.open?.letter ?? "",

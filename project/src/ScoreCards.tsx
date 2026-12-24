@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Dialog } from "./Dialog";
-import type { GameState, TeamId } from "./engine";
+import { turnNow, type GameState, type TeamId } from "./engine";
 
 /** The two score cards. Where the host may correct the score, pressing a card opens it for editing. */
 export function ScoreCards({ game, colors, note, onEdit }: {
-  game: Pick<GameState, "teams" | "turn">;
+  game: Pick<GameState, "teams" | "turn" | "phase" | "duel">;
   colors?: Record<TeamId, string>;
   note?: (team: TeamId) => string;
   onEdit?: (team: TeamId, score: number) => void;
@@ -22,7 +22,7 @@ export function ScoreCards({ game, colors, note, onEdit }: {
             {onEdit && <small className="edit-score" aria-hidden="true">✎ تعديل</small>}
           </>
         );
-        const look = { className: `score ${team} ${game.turn === team ? "current" : ""}`, style: colors && { backgroundColor: colors[team], color: "#fff" } };
+        const look = { className: `score ${team} ${turnNow(game) === team ? "current" : ""}`, style: colors && { backgroundColor: colors[team], color: "#fff" } };
         return onEdit
           ? <button type="button" key={team} {...look} aria-label={`${game.teams[team].name}: ${game.teams[team].score}. تعديل النقاط`} onClick={() => setEditing(team)}>{inside}</button>
           : <section key={team} {...look}>{inside}</section>;
