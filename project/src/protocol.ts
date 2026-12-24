@@ -1,6 +1,7 @@
 import { selection } from "./catalog.ts";
 import { guessTopics } from "./guess-words.ts";
 import { mimeTopics } from "./special-content.ts";
+import { isMove } from "./chess-moves.ts";
 import { validOptions, type MatchOptions } from "./match-options.ts";
 import { helperCards, isExplained, TYPED_LIMIT, type GameState, type Question, type TeamId, type GameAction } from "./engine.ts";
 export type Role = "host" | "red" | "blue" | "viewer";
@@ -12,7 +13,7 @@ export type PublicQuestion = Omit<Question, "answer" | "hint"> &
   };
 export type PublicGame = Omit<
   GameState,
-  "cells" | "current" | "sudden" | "seed" | "history" | "currentAttempts" | "currentHelpers" | "guessAsked"
+  "cells" | "current" | "sudden" | "seed" | "history" | "currentAttempts" | "currentHelpers" | "guessAsked" | "holders" | "held"
 > & {
   history?: GameState["history"];
   cells: {
@@ -68,7 +69,7 @@ export const scoresItself = (mode: Mode, hostTeam: TeamId | null | undefined, ho
 /** What either captain may also do when there is no host. */
 const captainRuns = ["SKIP_QUESTION", "RESOLVE_ROUND"];
 /** What an outside host may do in a team's place. */
-const hostHelps = ["LOCK_ANSWER", "FRIEND_START", "FRIEND_NO_ANSWER"];
+const hostHelps = ["LOCK_ANSWER", "MOVE_PIECE", "FRIEND_START", "FRIEND_NO_ANSWER"];
 /** Who sends a command, for the few that belong to one player and not to a seat. */
 export interface Sender {
   id?: string;
@@ -87,6 +88,8 @@ export function allowed(
   // The word comes up when its player is ready; that player may be anyone in the room.
   if (command.type === "SHOW_WORD") return outside || Boolean(id && game?.explainer === id);
   if (command.type === "TYPE_ANSWER" && game?.writer && game.phase === "MAIN" && command.team === game.turn) return id === game.writer;
+  // Anyone in the room may write a report; only the host ends the wait for all.
+  if (command.type === "HOLD_TIMER") return command.all ? role === "host" : Boolean(id);
   if (role === "viewer") return false;
   const captain = role === "red" || role === "blue";
   // Both captains and the host may bring the question up.
@@ -127,7 +130,7 @@ export function project(
   id?: string,
 ): PublicGame | null {
   if (!game) return null;
-  const { cells, current, picks, sudden: _sudden, seed: _seed, history, currentAttempts: _attempts, currentHelpers: _helpers, guessAsked: _words, ...rest } = game;
+  const { cells, current, picks, sudden: _sudden, seed: _seed, history, currentAttempts: _attempts, currentHelpers: _helpers, guessAsked: _words, holders: _holders, held: _held, ...rest } = game;
   const outside = role === "host" && !hostTeam;
   const shown = ["ANSWER", "RESOLUTION", "FINISHED"].includes(game.phase);
   const reveal = outside || shown;
@@ -139,7 +142,7 @@ export function project(
     // The choices leave the server only when the match is played with them.
     question = {
       ...open,
-      options: game.choices ? options : [],
+      options: game.choices && !current.chess ? options : [],
       // The number of a word tells which one it is, so an explained one goes without until the answer.
       ...(isExplained(current) && !reveal ? { id: 0 } : {}),
       ...(reveal ? { answer, ...(explanation ? { explanation } : {}) } : {}),
@@ -214,6 +217,10 @@ export function validCommand(v: unknown): v is RoomCommand {
     case "FRIEND_NO_ANSWER":
     case "BUZZ_SUDDEN":
       return team;
+    case "MOVE_PIECE":
+      return team && isMove(a.move);
+    case "HOLD_TIMER":
+      return typeof a.hold === "boolean" && [undefined, "suggest"].includes(a.why as undefined) && a.by === undefined && [undefined, true].includes(a.all as undefined);
     case "SUBMIT_ANSWER":
       return team && Number.isInteger(a.index) && Number(a.index) >= 0 && Number(a.index) <= 3;
     case "USE_JOKER":

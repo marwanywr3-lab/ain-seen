@@ -30,6 +30,7 @@ import {
 import { guessTopics } from "./guess-words.ts";
 import { mimeTopics, specialItems } from "./special-content.ts";
 import { answerMatches } from "./answer-match.ts";
+import { isMove, moveOf, moveText } from "./chess-moves.ts";
 export type TeamId = "red" | "blue";
 export type JokerCard =
   | "FREEZE"
@@ -84,6 +85,10 @@ export const validHelpers = (cards: unknown): cards is JokerCard[] =>
 export const FRIEND_SECONDS = { min: 15, max: 120, step: 5, initial: 30 } as const;
 /** «مدة الارتداد»: the time the other team gets after the question's owners. */
 export const REBOUND_SECONDS = { min: 10, max: 60, step: 5, initial: 20 } as const;
+/** The longest the time of one question waits for somebody who is writing a report or suggesting a question. */
+export const HOLD_LIMIT = 10 * 60_000;
+/** «عصفورين بحجر»: this many answers instead of one. */
+export const TRIES_SAME = 2;
 /** The answering time offered first. */
 export const DEFAULT_TURN_SECONDS = 60;
 /** Offered lengths of a «بدون صوت» turn, in seconds; the separate guessing game offers them too. */
@@ -261,6 +266,14 @@ export interface GameState {
   friend?: { stage: "wait" | "call"; remain: number } | null;
   /** One shared screen: the time stopped by hand, and what was left of it. */
   pausedRemain?: number | null;
+  /** «نقلات شطرنج»: the moves fixed on this question. */
+  moves?: { team: TeamId; move: string; correct: boolean }[];
+  /** Who is writing a report or away to suggest a question; the time stands still for them. */
+  holders?: string[];
+  /** The time is standing still: what was left of it. The deadline then is the end of the wait. */
+  hold?: { remain: number } | null;
+  /** How long this question has waited so far. */
+  held?: number;
   /** The answering time this question started with, in milliseconds. */
   span?: number;
   /** The separate guessing and mime games: the score counts rounds won, and only the host ends the game. */
@@ -282,6 +295,9 @@ export type GameAction =
   | { type: "FRIEND_START"; team: TeamId }
   | { type: "FRIEND_NO_ANSWER"; team: TeamId }
   | { type: "PAUSE_TIMER"; paused: boolean }
+  /** `by` is filled in by the server; `all` ends the wait whoever asked for it. */
+  | { type: "HOLD_TIMER"; hold: boolean; why?: "suggest"; by?: string; all?: boolean }
+  | { type: "MOVE_PIECE"; team: TeamId; move: string }
   | { type: "LOCK_ANSWER"; team: TeamId }
   | { type: "SUBMIT_ANSWER"; team: TeamId; index: number }
   | { type: "TYPE_ANSWER"; team: TeamId; text: string }
@@ -296,11 +312,11 @@ export type GameAction =
   | { type: "END_MATCH" };
 export const other = (team: TeamId): TeamId =>
   team === "red" ? "blue" : "red";
-/** Whether this question is answered by tapping a choice. Guessing, acting and open questions have none. */
+/** Whether this question is answered by tapping a choice. Guessing, acting, open questions and chess moves are not. */
 export const answeredByChoice = (
   s: { choices?: boolean },
-  q: { options?: string[] } | null | undefined,
-): boolean => Boolean(s.choices && q?.options?.length === 4);
+  q: { options?: string[]; chess?: unknown } | null | undefined,
+): boolean => Boolean(s.choices && !q?.chess && q?.options?.length === 4);
 export function parseQuestions(input: unknown): Question[] {
   if (!Array.isArray(input) || !input.length)
     throw Error("ملف الأسئلة يجب أن يحتوي مصفوفة غير فارغة");
@@ -358,9 +374,9 @@ export function freshest(pool: Question[], ages: ReadonlyMap<string, number>): Q
   const oldest = Math.min(...pool.map((q) => ages.get(q.question)!));
   return pool.filter((q) => ages.get(q.question) === oldest);
 }
-/** What the screen shows above a career table or a chess board; the stored text tells the questions apart. */
+/** What the screen shows above a career table, a chess board or a picture; the stored text also tells such questions apart. */
 export const questionTitle = (q: Pick<Question, "question" | "career" | "chess">): string =>
-  q.career ? "من صاحب هذه المسيرة؟" : q.chess ? q.question.replace(/ \(الموقف \d+\)$/, "") : q.question;
+  q.career ? "من صاحب هذه المسيرة؟" : q.question.replace(/ \((الموقف|الصورة) \d+\)$/, "");
 type Next = (size: number) => number;
 /** One of the items that were never shown to this device, or else of those shown longest ago. */
 function drawItem(items: readonly Question[], asked: readonly number[], next: Next): Question {
@@ -664,7 +680,9 @@ export function createGame(
 
   // The deciding question comes from another category when it can: a small one may need every question it has.
   const playing = new Set(categories.flatMap(poolIds));
-  const deciders = riddles.length ? riddles : questions;
+  // A chess move needs the board and more than one try, so it never decides a match.
+  const plain = questions.filter((q) => !q.chess);
+  const deciders = riddles.length ? riddles : plain.length ? plain : questions;
   const outside = deciders.filter((q) => !playing.has(q.categoryId));
   const sudden = pick(freshest(outside.length ? outside : deciders, ages));
   const cells: Cell[] = [];
@@ -811,14 +829,39 @@ export function transition(
     );
   if (state.phase === "FINISHED") return state;
   let s = structuredClone(state);
+  /** The time stands still while somebody writes, as long as this question may still wait. */
+  const freeze = () => {
+    const left = HOLD_LIMIT - (s.held ?? 0);
+    if (!s.holders?.length || s.hold || s.deadline === null || left <= 0 || !["MAIN", "REBOUND", "SUDDEN_ANSWER"].includes(s.phase)) return;
+    s.hold = { remain: s.deadline - now };
+    s.deadline = now + left;
+    s.timerId++;
+  };
+  /** Ends the wait and says what was left of the time. */
+  const unhold = (): number | null => {
+    if (!s.hold) return null;
+    const { remain } = s.hold;
+    s.held = HOLD_LIMIT - Math.max(0, s.deadline! - now);
+    s.hold = null;
+    return remain;
+  };
+  const thaw = () => {
+    const remain = unhold();
+    if (remain === null) return;
+    s.deadline = now + remain;
+    s.timerId++;
+  };
   const timed = (phase: Phase, ms: number) => {
+    unhold();
     s.phase = phase;
     s.deadline = now + ms;
     s.friend = null;
     s.pausedRemain = null;
     s.timerId++;
+    freeze();
   };
   const stop = (phase: Phase) => {
+    unhold();
     s.phase = phase;
     s.deadline = null;
     s.friend = null;
@@ -870,6 +913,11 @@ export function transition(
   const right = (team: TeamId) => (s.picks?.[team] ?? []).some((pick) => isRight(s.current!, pick));
   /** The other team is done too: the game gives the points itself, or waits for the host to show the answer. */
   const afterRebound = (text: string) => {
+    // Every move was judged when it was fixed, so nobody has to show the answer.
+    if (s.current!.chess) {
+      award(null);
+      return;
+    }
     if (!s.auto) {
       stop("REVIEW");
       s.result = text;
@@ -913,6 +961,10 @@ export function transition(
     s.hidden = [];
     s.picks = {};
     s.tries = [];
+    s.moves = [];
+    s.held = 0;
+    // A report ends with its question; somebody who is away stays away.
+    s.holders = (s.holders ?? []).filter((id) => id.endsWith(":suggest"));
     s.explainer = null;
     s.writer = null;
     s.twoAnswers = false;
@@ -996,11 +1048,38 @@ export function transition(
       else s.result = "مو هي، كمّلوا التخمين";
       break;
     case "LOCK_ANSWER":
-      if (s.suddenDeath || !answering(action.team)) return state;
+      if (s.suddenDeath || !answering(action.team) || s.current?.chess) return state;
       // Guessing ends with the right word or with the time; only the other team may give up.
       if (isExplained(s.current) && s.phase === "MAIN") return state;
       done(action.team, `ثبّت ${s.teams[action.team].name} إجابته`);
       break;
+    case "MOVE_PIECE": {
+      const q = s.current;
+      if (!q?.chess || s.suddenDeath || s.friend?.stage === "wait" || !answering(action.team) || !isMove(action.move)) return state;
+      // A move that was already wrong is not tried twice.
+      if (s.moves?.some((m) => m.move === action.move)) return state;
+      const correct = action.move === moveOf(q.answer), { name } = s.teams[action.team];
+      (s.moves ??= []).push({ team: action.team, move: action.move, correct });
+      note(action.team, moveText(q.chess.fen, action.move), correct);
+      if (correct) {
+        // With a host, the host is the one who gives the points.
+        if (s.auto) award(action.team);
+        else {
+          stop("ANSWER");
+          s.result = `نقلة ${name} صحيحة`;
+        }
+      } else if (!(s.phase === "MAIN" && s.twoAnswers && s.moves.length < TRIES_SAME)) done(action.team, `نقلة ${name} خطأ`);
+      break;
+    }
+    case "HOLD_TIMER": {
+      const by = `${action.by ?? "screen"}${action.why ? `:${action.why}` : ""}`;
+      const holders = s.holders ?? [];
+      if (action.all ? !holders.length : action.hold === holders.includes(by)) return state;
+      s.holders = action.all ? [] : action.hold ? [...holders, by] : holders.filter((id) => id !== by);
+      if (s.holders.length) freeze();
+      else thaw();
+      break;
+    }
     case "REVEAL_ANSWER":
       if (s.auto || !(s.phase === "REVIEW" || (s.suddenDeath && s.phase === "MAIN"))) return state;
       stop("ANSWER");
@@ -1051,6 +1130,7 @@ export function transition(
       break;
     }
     case "PAUSE_TIMER":
+      if (s.hold) return state;
       if (action.paused) {
         if (s.deadline === null || !["MAIN", "REBOUND"].includes(s.phase)) return state;
         s.pausedRemain = s.deadline - now;
@@ -1061,6 +1141,7 @@ export function transition(
         s.pausedRemain = null;
       }
       s.timerId++;
+      freeze();
       break;
     case "USE_JOKER": {
       // «النشال» is decided before the question shows; «اص» may be too; the rest answer it.
@@ -1071,7 +1152,7 @@ export function transition(
         isExplained(s.current) ||
         s.suddenDeath ||
         // While the time stands still, or after an answer was fixed, no helper applies.
-        (s.phase === "MAIN" && (s.deadline === null || s.picks?.[s.turn]?.length)) ||
+        (s.phase === "MAIN" && (s.deadline === null || s.hold || s.picks?.[s.turn]?.length || s.moves?.length)) ||
         !s.teams[action.team].inventory.includes(action.card) ||
         (action.card === "FREEZE" ? action.team === s.turn : action.team !== s.turn)
       )
@@ -1126,6 +1207,7 @@ export function transition(
       s.friend = { stage: "call", remain: s.friend.remain };
       s.deadline = now + (s.friendSeconds ?? FRIEND_SECONDS.initial) * 1000;
       s.timerId++;
+      freeze();
       break;
     case "FRIEND_NO_ANSWER":
       // The helper is gone; the team goes on with the time it had.
@@ -1133,6 +1215,7 @@ export function transition(
       s.deadline = now + s.friend.remain;
       s.friend = null;
       s.timerId++;
+      freeze();
       break;
     case "SUBMIT_ANSWER": {
       if (
@@ -1183,9 +1266,13 @@ export function transition(
         action.timerId !== s.timerId
       )
         return state;
-      if (s.phase === "WORD") begin();
+      if (s.hold) {
+        // Waited long enough: the time goes on from where it stood.
+        s.holders = [];
+        thaw();
+      } else if (s.phase === "WORD") begin();
       else if (s.phase === "MAIN") {
-        if (!s.picks?.[s.turn]?.length) note(s.turn, null, null);
+        if (!s.picks?.[s.turn]?.length && !s.moves?.length) note(s.turn, null, null);
         toRebound(`انتهى وقت ${s.teams[s.turn].name}`);
       } else if (s.phase === "REBOUND") {
         const team = s.answerTeam!;

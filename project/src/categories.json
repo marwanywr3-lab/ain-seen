@@ -808,5 +808,14 @@
     "icon": "redesign/categories/c95.webp",
     "presentation": "text",
     "accent": "#cbd6f7"
+  },
+  {
+    "id": "c96",
+    "name": "ولايات أمريكية",
+    "description": "ولايات أمريكية",
+    "iconId": "category-v3-96",
+    "icon": "redesign/categories/c96.webp",
+    "presentation": "text",
+    "accent": "#cbe4f7"
   }
 ]
