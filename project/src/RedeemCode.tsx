@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useAuth } from "@clerk/react";
 import { useServiceUrl } from "./client";
+import { playStore } from "./play-billing";
 
 /** Signed-in players type a single-use code here; it is tied to their account. */
 export function RedeemCode() {
@@ -37,7 +38,7 @@ export function RedeemCode() {
   };
   return <section className="redeem-code">
     <h2>تفعيل كود</h2>
-    <p>أدخل الكود الذي اشتريته. يُفعَّل مرة واحدة على حسابك.</p>
+    <p>{playStore ? "إذا عندك كود، أدخله هنا." : "أدخل الكود الذي اشتريته."} يُفعَّل مرة واحدة على حسابك.</p>
     <form onSubmit={(e) => { e.preventDefault(); if (code.trim() && !busy) void submit(code); }}>
       <label>الكود <input value={code} onChange={(e) => setCode(e.target.value)} maxLength={40} dir="ltr" autoComplete="off" spellCheck={false} /></label>
       <button type="submit" className="primary" disabled={busy || !code.trim()}>تفعيل</button>

@@ -28,6 +28,7 @@
 |---|---|---|
 | `CLERK_SECRET_KEY` | الـ Worker: حذف الحساب وتصدير بيانات Clerk | لوحة Clerk ← API keys ← Roll، ثم `npx wrangler secret put CLERK_SECRET_KEY` |
 | `CLERK_WEBHOOK_SECRET` (`whsec_…`) | الـ Worker: التحقق من توقيع webhook | لوحة Clerk ← Webhooks ← نقطة الاستقبال ← Roll secret، ثم `npx wrangler secret put CLERK_WEBHOOK_SECRET` |
+| `PLAY_SERVICE_ACCOUNT` (ملف JSON كامل) | الـ Worker: التحقق من مشتريات Google Play | Google Cloud ← IAM ← Service accounts ← Keys (احذف القديم وأنشئ JSON جديدًا)، ثم `npx wrangler secret put PLAY_SERVICE_ACCOUNT` |
 | مفتاح Clerk العام `pk_live_…` | الواجهة (`VITE_CLERK_PUBLISHABLE_KEY` أو القيمة الاحتياطية في `src/main.tsx`) | ليس سرًّا؛ يتغير فقط عند إنشاء تطبيق Clerk جديد، ثم أعد بناء الواجهة |
 | `CLOUDFLARE_API_TOKEN` و`CLOUDFLARE_ACCOUNT_ID` و`D1_DATABASE_ID` | أسرار GitHub Actions لنشر الـ Worker | لوحة Cloudflare ← My Profile ← API Tokens ← Roll، ثم حدّث السر في GitHub ← Settings ← Secrets |
 | `RESEND_API_KEY` | الـ Worker: تنبيهات اقتراح الأسئلة (قد يكون محفوظًا أيضًا في D1 جدول `question_settings` بمفتاح `notification_api_key`) | لوحة Resend ← API Keys، ثم `npx wrangler secret put RESEND_API_KEY` وامسح المحفوظ في D1 إن وُجد |

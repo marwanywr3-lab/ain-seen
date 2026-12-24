@@ -74,6 +74,9 @@
 .package-card ul { list-style:none; padding:0; margin:0 0 8px; line-height:2; }
 .package-card li::before { content:"✓ "; color:#2f9e55; font-weight:800; }
 .package-buy { margin-top:auto; background:#0b2545; color:#fff !important; text-decoration:none; font-weight:800; border-radius:14px; padding:10px; }
+.package-card button.package-buy { border:0; font:inherit; font-weight:800; width:100%; cursor:pointer; }
+.package-card button.package-buy:disabled { opacity:.5; }
+.package-card .play-price { font-size:2rem; }
 .package-card.best .package-buy { background:#2f80ed; }
 .consent-box.packages-box { max-width:36rem; width:100%; max-height:calc(100dvh - 2rem); overflow:auto; }
 .banner-admin summary { cursor:pointer; font-weight:800; }
