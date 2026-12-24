@@ -8,9 +8,13 @@ export const builtInSubcategories: ReadonlySet<string> = new Set([
   "c42", "c47", "c48", "c49", "c50", "c51", "c52", "c53", "c54", "c55", "c60", "c63", "c64", "c65", "c66",
   // Games, clubs, tournaments and brands
   "c39", "c40", "c41", "c44", "c45", "c46", "c57", "c58", "c59", "c61", "c62", "c93",
+  // The two parts of «طب»
+  "c98", "c99",
   // The specialised «بدون صوت» categories nested under the general one
   "mime-series", "mime-anime", "mime-football", "mime-movies", "mime-games",
 ]);
+/** The general category a bundled secondary one belongs to. A general one with two of them or more asks their questions too. */
+export const builtInParents: Readonly<Record<string, string>> = { c98: "c100", c99: "c100" };
 /** The same, after what the admin changed. */
 export const subcategoryIds = new Set(builtInSubcategories);
 export type CategoryKind = "all" | "primary" | "sub";

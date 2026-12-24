@@ -1,6 +1,6 @@
 import { cleanListOptions, DEFAULT_QUESTION_COUNT, lists, validQuestionCount } from "./catalog.ts";
 import {
-  DEFAULT_MIME_SECONDS, DEFAULT_TURN_SECONDS, defaultHelpers, fitHelpers, FRIEND_SECONDS, helpersFor, inRange, MIME_SECONDS,
+  ANY_COUNTS, ANY_RANGE, ANY_SECONDS, DEFAULT_ANY_COUNT, DEFAULT_MIME_SECONDS, DEFAULT_TURN_SECONDS, defaultHelpers, fitHelpers, FRIEND_SECONDS, helpersFor, inRange, MIME_SECONDS,
   REBOUND_SECONDS, TABLE_RANGE, TABLE_SECONDS, validHelpers, type MatchSettings,
 } from "./engine.ts";
 
@@ -12,6 +12,8 @@ export const defaultOptions: MatchOptions = {
   friendSeconds: FRIEND_SECONDS.initial,
   mimeSeconds: DEFAULT_MIME_SECONDS,
   tableSeconds: TABLE_SECONDS,
+  anySeconds: ANY_SECONDS,
+  anyCount: DEFAULT_ANY_COUNT,
   questionCount: DEFAULT_QUESTION_COUNT,
   helpers: defaultHelpers,
   allowNegative: false,
@@ -27,6 +29,8 @@ const checks: { [K in keyof MatchOptions]: (v: unknown) => boolean } = {
   friendSeconds: (v) => inRange(v, FRIEND_SECONDS),
   mimeSeconds: (v) => (MIME_SECONDS as readonly unknown[]).includes(v),
   tableSeconds: (v) => inRange(v, TABLE_RANGE),
+  anySeconds: (v) => inRange(v, ANY_RANGE),
+  anyCount: (v) => (ANY_COUNTS as readonly unknown[]).includes(v),
   questionCount: validQuestionCount,
   helpers: validHelpers,
   allowNegative: (v) => typeof v === "boolean",

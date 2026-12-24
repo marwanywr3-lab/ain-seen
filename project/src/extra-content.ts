@@ -100,71 +100,43 @@ export const dotSentences: readonly (readonly string[])[] = [
   ],
 ];
 
-/** «حروف»: the letter shown in the cell, the request, and example answers for the host. */
-export type LetterItem = readonly [letter: string, ask: string, examples: string];
-
-export const arabicLetters: readonly (readonly LetterItem[])[] = [
-  [
-    ["أ", "حيوان", "أسد، أرنب، أفعى"], ["ب", "فاكهة", "برتقال، بطيخ، برقوق"], ["ت", "فاكهة أو ثمرة", "تفاح، تمر، توت، تين"], ["ج", "حيوان", "جمل، جاموس"], ["ح", "حيوان", "حصان، حمار، حوت"],
-    ["خ", "خضار", "خيار، خس"], ["د", "طائر", "دجاجة، ديك"], ["ر", "فاكهة", "رمان، رطب"], ["ز", "حيوان", "زرافة"], ["س", "دولة", "السعودية، سوريا، السودان، سويسرا"],
-    ["ش", "شيء في المطبخ", "شوكة، شواية"], ["ص", "طائر", "صقر"], ["ع", "اسم ولد", "علي، عمر، عبدالله"], ["ف", "حيوان", "فيل، فهد، فأر"], ["ق", "حيوان", "قرد، قط"],
-    ["ك", "حيوان", "كلب، كنغر"], ["ل", "فاكهة", "ليمون"], ["م", "فاكهة", "موز، مانجو، مشمش"], ["ن", "حيوان", "نمر، نعامة، نحلة"], ["هـ", "دولة", "الهند، هولندا، هندوراس"],
-    ["و", "اسم ولد", "وليد، وائل"], ["ي", "دولة", "اليمن، اليابان، اليونان"], ["ب", "شيء في البيت", "باب، براد، بساط"], ["م", "مدينة عربية", "مكة، مسقط، مراكش"], ["ك", "شيء في المدرسة", "كتاب، كرسي، كراسة"],
-    ["س", "وسيلة مواصلات", "سيارة، سفينة"], ["ط", "وسيلة مواصلات", "طائرة"], ["ل", "لون", "ليموني، لؤلؤي"], ["أ", "لون", "أحمر، أزرق، أخضر، أصفر"], ["ش", "أكلة", "شاورما، شوربة"],
-  ],
-  [
-    ["ب", "دولة", "البحرين، البرازيل، بلجيكا"], ["ت", "دولة", "تونس، تركيا، تشاد"], ["ج", "دولة", "الجزائر، جيبوتي، جورجيا"], ["ق", "دولة", "قطر، قبرص"], ["ك", "دولة", "الكويت، كندا، كوريا"],
-    ["م", "دولة", "مصر، المغرب، ماليزيا"], ["ع", "عاصمة", "عمّان"], ["ر", "عاصمة", "الرياض، روما، الرباط"], ["ب", "عاصمة", "بغداد، بيروت، برلين، باريس"], ["د", "عاصمة", "دمشق، الدوحة، دبلن"],
-    ["ج", "مدينة سعودية", "جدة، جازان، الجبيل"], ["ط", "مدينة سعودية", "الطائف"], ["ح", "مهنة", "حداد، حلاق"], ["ن", "مهنة", "نجار"], ["خ", "مهنة", "خياط، خباز"],
-    ["م", "مهنة", "مهندس، معلم، ممرض"], ["س", "عضو في الجسم", "ساق، ساعد، سن"], ["ك", "عضو في الجسم", "كبد، كلية، كتف"], ["ر", "عضو في الجسم", "رأس، رئة، ركبة"], ["ز", "نبتة أو زهرة", "زعتر، زنبق"],
-    ["ي", "نبتة أو زهرة", "ياسمين"], ["ف", "خضار", "فلفل، فجل، فاصوليا"], ["ب", "خضار", "بصل، بطاطس، باذنجان"], ["ك", "أكلة", "كبسة، كباب، كنافة"], ["م", "أكلة", "مندي، مطبق، معصوب، ملوخية"],
-    ["ح", "حلى", "حلاوة، حنيني"], ["ص", "شيء في السيارة", "صندوق، صمام"], ["ط", "طائر", "طاووس"], ["ه", "طائر", "هدهد"], ["غ", "حيوان", "غزال، غوريلا، غراب"],
-  ],
-  [
-    ["ث", "حيوان", "ثعلب، ثعبان، ثور"], ["ذ", "حيوان أو حشرة", "ذئب، ذبابة"], ["ض", "حيوان", "ضب، ضبع، ضفدع"], ["ظ", "حيوان", "ظبي"], ["غ", "دولة", "غانا، غينيا، الغابون، غواتيمالا"],
-    ["ث", "شيء في البيت", "ثلاجة، ثريا"], ["ذ", "معدن", "ذهب"], ["ظ", "شيء في الإنسان", "ظهر، ظفر"], ["ض", "شيء في الإنسان", "ضلع، ضرس"], ["خ", "عاصمة", "الخرطوم"],
-    ["ص", "عاصمة", "صنعاء، صوفيا"], ["و", "عاصمة", "واشنطن، وارسو"], ["ك", "عاصمة", "كابل، كمبالا، كوالالمبور"], ["ن", "دولة", "النرويج، النمسا، نيجيريا، نيبال"], ["ف", "دولة", "فرنسا، فلسطين، الفلبين، فنلندا"],
-    ["ر", "نهر أو بحر", "الراين، الرون"], ["ن", "نهر", "النيل، النيجر"], ["أ", "جبل", "أحد، أجا، إيفرست"], ["ه", "جبل أو هضبة", "الهملايا، الهقار"], ["ز", "حجر كريم", "زمرد، زبرجد"],
-    ["ي", "حجر كريم", "ياقوت"], ["ق", "أداة", "قدوم، قفل، قلم"], ["م", "أداة نجارة أو حدادة", "منشار، مطرقة، مفك، مبرد"], ["ع", "حشرة أو زاحف", "عقرب، عنكبوت"], ["ج", "حشرة", "جرادة، جعل"],
-    ["س", "سمكة", "سلمون، سردين"], ["هـ", "سمكة", "هامور"], ["ن", "جرم سماوي", "نجم، نبتون، نيزك"], ["ز", "كوكب", "زحل، الزهرة"], ["ع", "سورة في القرآن", "العنكبوت، العلق، عبس"],
-  ],
-];
-
 /** «إنسان حيوان جماد»: the letters of the table, easy to hard; each level has more than the eight a match draws. */
 export const tableLetters: readonly (readonly string[])[] = [
   ["أ", "ب", "ت", "ج", "ح", "د", "ر", "س", "ع", "م"],
   ["ش", "ف", "ك", "ل", "ن", "هـ", "و", "ق", "ي"],
   ["ث", "خ", "ذ", "ز", "ص", "ض", "ط", "ظ", "غ"],
 ];
+/** «إنسان حيوان أيّا كان»: its letters, easy to hard. */
+export const anyLetters: readonly (readonly string[])[] = [
+  ["أ", "ب", "ت", "ج", "ح", "د", "ر", "س"],
+  ["ش", "ع", "ف", "ك", "ل", "م", "ن", "و"],
+  ["ث", "خ", "ز", "ص", "ط", "ق", "هـ", "ي"],
+];
+/** What can be asked on a letter, by kind; the second part lists the letters it has no fair answer for. */
+export const anyAsks: readonly (readonly (readonly [ask: string, not?: string])[])[] = [
+  [["مطعم"], ["كافيه أو قهوة"], ["أكلة شعبية عربية"], ["مشروب (بارد أو حار)"], ["بسكوت، شوكولاتة، أو حلى", "ز ط هـ"]],
+  [["حي معروف"], ["مكان تروح له في الويكند"], ["مكان رسمي"]],
+  [["ممثل أو ممثلة"], ["لاعب كورة", "ط هـ"], ["شخصية أنمي أو كرتون", "ط"], ["يوتيوبر أو قناة يوتيوب"], ["شخصية في مسلسل", "ز ط هـ"]],
+  [["ماركة أو براند"], ["تطبيق تستخدمه يوميًا", "ث ط هـ"], ["شي تحطه بشنطة أو جيب"], ["جهاز أو إلكترونيات", "ث ز ط هـ"], ["يحتاج اثنين يشيلونه"]],
+  [["شي تسويه عند أهلك"], ["عذر كاذب تقوله إذا تأخرت"], ["حركة ترفع ضغطك"], ["شي تقوله إذا انكبّ الشاهي أو القهوة"]],
+  [["شي مقرف"], ["أغرب شي ممكن تشوفه في الشارع"], ["شي تشتريه وما تستخدمه أبد"], ["كلمة دايم تقولها"]],
+];
+/** Draws what is asked on a letter: at most two of a kind, and first what this match has asked least. */
+export function drawAsks(letter: string, count: number, next: (size: number) => number, used: Map<string, number> = new Map()): string[] {
+  const pool = anyAsks.flatMap((group, kind) => group.filter(([, not]) => !not?.split(" ").includes(letter)).map(([ask]) => ({ ask, kind })));
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = next(i + 1);
+    [pool[i], pool[j]] = [pool[j]!, pool[i]!];
+  }
+  pool.sort((a, b) => (used.get(a.ask) ?? 0) - (used.get(b.ask) ?? 0));
+  const picked: typeof pool = [];
+  for (const item of pool)
+    if (picked.length < count && picked.filter((p) => p.kind === item.kind).length < 2) picked.push(item);
+  for (const { ask } of picked) used.set(ask, (used.get(ask) ?? 0) + 1);
+  return picked.map((p) => p.ask);
+}
 /** The five columns of the table, in the order they are written. */
 export const tableColumns: readonly string[] = ["إنسان", "حيوان", "جماد", "بلاد", "نبات"];
-
-export const englishLetters: readonly (readonly LetterItem[])[] = [
-  [
-    ["A", "فاكهة", "Apple, Apricot, Avocado"], ["B", "حيوان", "Bear, Bee, Bat"], ["C", "حيوان", "Cat, Camel, Cow"], ["D", "حيوان", "Dog, Duck, Dolphin"], ["E", "حيوان", "Elephant, Eagle"],
-    ["F", "حيوان", "Fox, Fish, Frog"], ["G", "حيوان", "Goat, Giraffe, Gorilla"], ["H", "حيوان", "Horse, Hippo, Hen"], ["L", "حيوان", "Lion, Leopard, Lamb"], ["M", "فاكهة", "Mango, Melon"],
-    ["O", "لون", "Orange, Olive"], ["P", "فاكهة", "Peach, Pear, Pineapple"], ["R", "لون", "Red"], ["B", "لون", "Blue, Black, Brown"], ["G", "لون", "Green, Gray, Gold"],
-    ["T", "حيوان", "Tiger, Turtle"], ["W", "حيوان", "Wolf, Whale"], ["S", "شيء في المدرسة", "School bag, Scissors, Sharpener"], ["P", "شيء في المدرسة", "Pen, Pencil, Paper"], ["C", "شيء في البيت", "Chair, Cup, Curtain"],
-    ["T", "شيء في البيت", "Table, Towel, TV"], ["B", "شيء في البيت", "Bed, Book, Bowl"], ["K", "شيء في المطبخ", "Knife, Kettle"], ["S", "شيء في المطبخ", "Spoon, Sink, Salt"], ["M", "مشروب أو سائل", "Milk, Mocha"],
-    ["J", "مشروب", "Juice"], ["W", "مشروب", "Water"], ["H", "عضو في الجسم", "Hand, Head, Heart"], ["F", "عضو في الجسم", "Foot, Finger, Face"], ["E", "عضو في الجسم", "Eye, Ear, Elbow"],
-  ],
-  [
-    ["A", "دولة", "Algeria, Australia, Argentina"], ["B", "دولة", "Bahrain, Brazil, Belgium"], ["C", "دولة", "Canada, China, Chile"], ["E", "دولة", "Egypt, England, Ecuador"], ["I", "دولة", "Italy, India, Iraq"],
-    ["J", "دولة", "Japan, Jordan, Jamaica"], ["K", "دولة", "Kuwait, Kenya, Korea"], ["M", "دولة", "Morocco, Mexico, Malaysia"], ["S", "دولة", "Saudi Arabia, Spain, Sweden"], ["T", "دولة", "Tunisia, Turkey, Thailand"],
-    ["D", "مهنة", "Doctor, Dentist, Driver"], ["T", "مهنة", "Teacher, Tailor"], ["P", "مهنة", "Pilot, Painter, Police officer"], ["N", "مهنة", "Nurse"], ["F", "مهنة", "Farmer, Firefighter"],
-    ["C", "خضار", "Carrot, Cucumber, Cabbage"], ["P", "خضار", "Potato, Pepper, Pea"], ["O", "خضار", "Onion, Okra"], ["S", "رياضة", "Soccer, Swimming, Skiing"], ["B", "رياضة", "Basketball, Boxing, Baseball"],
-    ["T", "رياضة", "Tennis"], ["G", "رياضة", "Golf, Gymnastics"], ["R", "حيوان", "Rabbit, Rat, Rhino"], ["Z", "حيوان", "Zebra"], ["K", "حيوان", "Kangaroo, Koala"],
-    ["V", "وسيلة مواصلات", "Van"], ["T", "وسيلة مواصلات", "Train, Taxi, Truck"], ["S", "شيء تلبسه", "Shirt, Shoes, Socks"], ["J", "شيء تلبسه", "Jacket, Jeans"], ["C", "عاصمة", "Cairo, Canberra, Copenhagen"],
-  ],
-  [
-    ["Q", "حيوان أو طائر", "Quail"], ["V", "حيوان أو طائر", "Vulture, Viper"], ["Y", "حيوان", "Yak"], ["U", "دولة", "Uganda, Uruguay, Ukraine, United Kingdom"], ["N", "دولة", "Norway, Nepal, Nigeria, Netherlands"],
-    ["P", "دولة", "Palestine, Peru, Poland, Pakistan"], ["O", "دولة", "Oman"], ["Z", "دولة", "Zambia, Zimbabwe"], ["L", "عاصمة", "London, Lima, Lisbon"], ["D", "عاصمة", "Doha, Damascus, Dublin"],
-    ["B", "عاصمة", "Berlin, Baghdad, Beirut, Bangkok"], ["R", "عاصمة", "Riyadh, Rome, Rabat"], ["M", "عاصمة", "Madrid, Moscow, Manama, Muscat"], ["Y", "شيء يؤكل أو يشرب", "Yogurt, Yam"], ["Z", "خضار", "Zucchini"],
-    ["E", "خضار", "Eggplant"], ["K", "فاكهة", "Kiwi, Kumquat"], ["W", "فاكهة", "Watermelon"], ["I", "حشرة أو حيوان", "Insect, Iguana"], ["A", "مهنة", "Architect, Actor, Accountant"],
-    ["E", "مهنة", "Engineer, Electrician"], ["J", "مهنة", "Journalist, Judge"], ["L", "مهنة", "Lawyer, Librarian"], ["V", "آلة موسيقية أو أداة", "Violin"], ["H", "أداة", "Hammer, Hose"],
-    ["S", "كوكب أو نجم", "Saturn, Sun, Sirius"], ["M", "كوكب أو جرم", "Mars, Mercury, Moon"], ["C", "عنصر أو معدن", "Copper, Carbon, Calcium"], ["I", "عنصر أو معدن", "Iron, Iodine"], ["G", "حجر كريم أو معدن", "Gold, Garnet"],
-  ],
-];
 
 /** Arabic as it was first written, without dots. Letters keep their joined shape. */
 export function undot(text: string): string {

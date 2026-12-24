@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { hasExplainer, hasTable, MAX_CHOICES, MIN_CHOICES, QUESTION_COUNTS } from "./catalog";
-import { cardHelp, cardNames, FRIEND_SECONDS, helpersFor, MIME_SECONDS, MIN_HELPERS, REBOUND_SECONDS, TABLE_RANGE } from "./engine";
+import { hasAny, hasExplainer, hasTable, MAX_CHOICES, MIN_CHOICES, QUESTION_COUNTS } from "./catalog";
+import { ANY_COUNTS, ANY_RANGE, cardHelp, cardNames, FRIEND_SECONDS, helpersFor, MIME_SECONDS, MIN_HELPERS, REBOUND_SECONDS, TABLE_RANGE } from "./engine";
 import { TURN_RANGE, type MatchOptions } from "./match-options";
 
 const ar = (n: number) => n.toLocaleString("ar-SA");
@@ -81,6 +81,12 @@ export function MatchSettings({ options, ids, count, auto = false, disabled = fa
       )}
       {hasTable(ids) && !auto && (
         <Slider label="وقت «إنسان حيوان جماد»" {...TABLE_RANGE} value={options.tableSeconds} disabled={disabled} onChange={(tableSeconds) => onChange({ tableSeconds })} />
+      )}
+      {hasAny(ids) && (
+        <>
+          <Slider label="وقت «إنسان حيوان أيّا كان»" {...ANY_RANGE} value={options.anySeconds} disabled={disabled} onChange={(anySeconds) => onChange({ anySeconds })} />
+          <Counts label="عدد الأسئلة على الحرف في «أيّا كان»" values={ANY_COUNTS} value={options.anyCount} disabled={disabled} onChange={(anyCount) => onChange({ anyCount })} />
+        </>
       )}
       {hasExplainer(ids) && <ExplainSeconds value={options.mimeSeconds} disabled={disabled} onChange={(mimeSeconds) => onChange({ mimeSeconds })} />}
       {auto

@@ -117,6 +117,9 @@ export function QuestionStage(props: StageProps & { extra?: ReactNode }) {
     );
   const shown = s.phase === "ANSWER" || s.phase === "RESOLUTION";
   const playing = ["MAIN", "REBOUND"].includes(s.phase);
+  // In «أيّا كان» the players settle it themselves, whoever holds the device.
+  const any = q?.open?.kind === "any";
+  const awards = host || (any && Boolean(s.auto && props.me?.seat));
   const fixed = Boolean(s.moves?.length) || Object.values(s.picks ?? {}).some((p) => p?.length);
   return (
     <>
@@ -142,21 +145,27 @@ export function QuestionStage(props: StageProps & { extra?: ReactNode }) {
             : <p>المقدم يكشف الإجابة…</p>}
         </div>
       )}
-      {shown && (
+      {shown && !any && (
         <p className="shown-answer"><b>{explained ? "الكلمة:" : "الإجابة:"}</b> {q?.answer}</p>
       )}
+      {shown && q?.price && (
+        <p className="price-range">
+          يُحسب صح من {ar(q.price.min)} إلى {ar(q.price.max)} {q.unit}
+          {(["red", "blue"] as const).filter((t) => s.picks?.[t]?.length).map((t) => <small key={t} className={`picked-by ${t}`}>{s.teams[t].name}: {s.picks![t]!.join("، ")}</small>)}
+        </p>
+      )}
       {q && (!explained || shown) && <QuestionNotes question={q} shown={shown} />}
-      {s.phase === "ANSWER" && (host
+      {s.phase === "ANSWER" && (awards
         ? (
           <AwardControls
-            title={q?.open?.kind === "table" ? "من فاز بالجدول؟" : undefined}
+            title={any ? "مين ياخذ النقاط؟" : q?.open?.kind === "table" ? "من فاز بالجدول؟" : undefined}
             names={{ red: s.teams.red.name, blue: s.teams.blue.name }}
             only={s.coffin ? other(s.turn) : null}
             disabled={disabled}
             onAward={(winner) => dispatch({ type: "AWARD", winner })}
           />
         )
-        : <p>المقدم يحدد من ياخذ النقاط…</p>)}
+        : <p>{any && s.auto ? "الفريقين يتفقون مين ياخذ النقاط…" : "المقدم يحدد من ياخذ النقاط…"}</p>)}
       {s.phase === "RESOLUTION" && (
         <div className="resolution">
           <h2>{s.result}</h2>

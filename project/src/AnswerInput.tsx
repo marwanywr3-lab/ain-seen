@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { answeredByChoice, TYPED_LIMIT, type TeamId } from "./engine";
+import { answeredByChoice, isShared, TYPED_LIMIT, type TeamId } from "./engine";
+import { priceOf } from "./price";
 import type { StageProps } from "./QuestionStage";
 
 /** One line to type an answer in. */
-export function TypeAnswer({ label, button, disabled = false, keep = true, onSubmit }: { label: string; button: string; disabled?: boolean; keep?: boolean; onSubmit: (text: string) => void }) {
+export function TypeAnswer({ label, button, disabled = false, keep = true, numeric = false, onSubmit }: { label: string; button: string; disabled?: boolean; keep?: boolean; numeric?: boolean; onSubmit: (text: string) => void }) {
   const [text, setText] = useState("");
   return (
     <form className="type-answer" onSubmit={(e) => {
@@ -12,8 +13,8 @@ export function TypeAnswer({ label, button, disabled = false, keep = true, onSub
       onSubmit(text.trim());
       if (!keep) setText("");
     }}>
-      <label>{label}<input value={text} maxLength={TYPED_LIMIT} autoComplete="off" spellCheck={false} enterKeyHint="send" onChange={(e) => setText(e.target.value)} /></label>
-      <button className="primary" disabled={disabled || !text.trim()}>{button}</button>
+      <label>{label}<input value={text} maxLength={numeric ? 12 : TYPED_LIMIT} inputMode={numeric ? "decimal" : undefined} autoComplete="off" spellCheck={false} enterKeyHint="send" onChange={(e) => setText(e.target.value)} /></label>
+      <button className="primary" disabled={disabled || !text.trim() || (numeric && priceOf(text) === null)}>{button}</button>
     </form>
   );
 }
@@ -30,19 +31,21 @@ export function AnswerArea({ game, disabled, confirm, me, can, host, dispatch }:
   const waiting = game.friend?.stage === "wait";
   const mine = answering && can(team);
   const kept = (playing && me?.seat && game.picks?.[me.seat]) || [];
-  const table = game.current?.open?.kind === "table";
+  const shared = isShared(game.current), any = game.current?.open?.kind === "any";
+  const unit = game.current?.unit;
   // A chess move is made and fixed on the board itself.
   if (game.current?.chess && !game.suddenDeath) return null;
   const left = playing && team === game.turn && game.twoAnswers ? 2 - (game.picks?.[team]?.length ?? 0) : 0;
   return (
     <>
-      {answering && !table && (
+      {answering && !shared && (
         <p className="answer-turn">
           {game.phase === "REBOUND" && !game.coffin ? "الارتداد" : "الدور"} على <b>{game.teams[team].name}</b>:{" "}
-          {tapping ? (left === 2 ? "اختاروا إجابتين." : left === 1 ? "باقي لكم إجابة ثانية." : "اختاروا إجابتكم.") : game.auto ? "اكتبوا إجابتكم." : left ? "لكم إجابتين بصوت عالي." : "جاوبوا بصوت عالي."}
+          {tapping ? (left === 2 ? "اختاروا إجابتين." : left === 1 ? "باقي لكم إجابة ثانية." : "اختاروا إجابتكم.") : game.auto ? (unit ? "اكتبوا السعر." : "اكتبوا إجابتكم.") : left ? "لكم إجابتين بصوت عالي." : "جاوبوا بصوت عالي."}
         </p>
       )}
-      {playing && table && <p className="answer-turn">الفريقين يكمّلون الجدول مع بعض.</p>}
+      {playing && shared && <p className="answer-turn">{any ? "الفريقين يجاوبون مع بعض، وبعدها تتفقون مين ياخذ النقاط." : "الفريقين يكمّلون الجدول مع بعض."}</p>}
+      {playing && unit && <p className="answer-turn">اللي يقرّب من السعر الصحيح تُحسب له.</p>}
       {tapping && (
         <div className="options">
           {game.current!.options.map((option, index) => {
@@ -73,15 +76,15 @@ export function AnswerArea({ game, disabled, confirm, me, can, host, dispatch }:
           تثبيت الإجابة
         </button>
       )}
-      {!tapping && game.auto && mine && playing && (
+      {!tapping && !shared && game.auto && mine && playing && (
         <>
           {kept.length > 0 && <p>إجابتكم الأولى: <b>{kept.join("، ")}</b></p>}
-          <TypeAnswer key={`${game.phase}-${kept.length}`} label="إجابة فريقكم" button="تثبيت الإجابة" disabled={disabled || waiting} onSubmit={(text) => dispatch({ type: "TYPE_ANSWER", team, text })} />
+          <TypeAnswer key={`${game.phase}-${kept.length}`} label={unit ? `السعر بالـ${unit}` : "إجابة فريقكم"} numeric={Boolean(unit)} button="تثبيت الإجابة" disabled={disabled || waiting} onSubmit={(text) => dispatch({ type: "TYPE_ANSWER", team, text })} />
         </>
       )}
-      {!tapping && !game.auto && playing && (mine || host) && !waiting && (
+      {!tapping && (!game.auto || any) && playing && (mine || host) && !waiting && (
         <div className="reveal-controls">
-          <button type="button" className="primary" disabled={disabled} onClick={() => dispatch({ type: "LOCK_ANSWER", team: team! })}>{table ? "خلصنا الجدول" : "تثبيت الإجابة"}</button>
+          <button type="button" className="primary" disabled={disabled} onClick={() => dispatch({ type: "LOCK_ANSWER", team: team! })}>{any ? "خلصنا" : shared ? "خلصنا الجدول" : "تثبيت الإجابة"}</button>
         </div>
       )}
       {game.phase === "SUDDEN_BUZZ" && (

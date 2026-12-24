@@ -1602,6 +1602,10 @@ body:has(.new-categories) .resume-match { top:12px; bottom:auto; }
 .table-sheet label { display: grid; grid-template-columns: 72px 1fr; align-items: center; gap: 10px; font-weight: 800; color: #0b2545; }
 .table-sheet input { width: 100%; box-sizing: border-box; min-height: 42px; padding: 6px 12px; font: inherit; font-weight: 600; color: #0b2545; background: #eef6ff; border: 2px solid #9bbfe6; border-radius: 12px; }
 .table-sheet input:focus { outline: 3px solid #2f80ed55; border-color: #2f80ed; }
+.any-game .table-sheet label { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.any-game .table-sheet span { font-size: 1.05rem; line-height: 1.5; text-align: start; }
+.price-range { display: grid; justify-items: center; gap: 4px; margin: 8px 0 0; font-weight: 800; text-align: center; }
+.price-range small { font-weight: 700; }
 .table-note { margin: 2px 0 0; font-size: .9rem; opacity: .8; text-align: center; }
 .zoom-frame { width: min(100%, 360px); aspect-ratio: 1; margin: 12px auto; overflow: hidden; border-radius: 18px; border: 4px solid #0b2545; background: #fff; }
 .car-frame { width: min(100%, 520px); margin: 12px auto; }

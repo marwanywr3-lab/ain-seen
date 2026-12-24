@@ -3,9 +3,10 @@ import { allMoves, isMove, moveOf, movesFrom, moveText } from "./chess-moves.ts"
 import { mimeGeneral, POINTS, type Category, type MimeChallenge } from "./catalog.ts";
 import type { Question } from "./engine.ts";
 import { guessTopics } from "./guess-words.ts";
+import { PRICE_UNIT, priceOf, priceRange } from "./price.ts";
 import { itemTexts, levelOf, mimeTopics } from "./special-content.ts";
 
-export type Rule = "choices" | "career" | "chess" | "plot" | "dots" | "zoom" | "cars" | "letters-ar" | "letters-en" | "table" | "guess" | "mime";
+export type Rule = "choices" | "career" | "chess" | "plot" | "dots" | "zoom" | "cars" | "letters-ar" | "letters-en" | "table" | "any" | "guess" | "mime";
 export type Field = "question" | "options" | "answer" | "image" | "picture" | "topic" | "letter" | "ask" | "career" | "fen" | "last" | "hint" | "explanation";
 /** Everything a form can hold; a category uses only the fields of its rule. */
 export interface QuestionDraft {
@@ -38,13 +39,14 @@ export const ruleFields: Record<Rule, { note: string; fields: Field[] }> = {
   dots: { note: "اكتب البيت أو المثل كاملًا، واللعبة تشيل النقاط لحالها. افصل الشطرين بـ « … ».", fields: ["answer", "explanation"] },
   zoom: { note: "الصورة هي السؤال: تظهر مقرّبة على النقطة اللي تحددها، ثم كاملة مع الإجابة.", fields: ["picture", "answer", "explanation"] },
   cars: { note: "الصورة هي السؤال، والإجابة اسم السيارة. اختر صورة ما يبان فيها الاسم.", fields: ["picture", "answer", "explanation"] },
-  "letters-ar": { note: "يظهر الحرف والمطلوب، والأمثلة تطلع للمقدم مع الإجابة.", fields: ["letter", "ask", "answer", "explanation"] },
-  "letters-en": { note: "يظهر الحرف والمطلوب، والأمثلة تطلع للمقدم مع الإجابة.", fields: ["letter", "ask", "answer", "explanation"] },
+  "letters-ar": { note: "اكتب في المطلوب شيئًا مثل «حيوان» وأمثلته في الإجابة، أو سؤالًا كاملًا ينتهي بـ؟ وإجابته وحدها.", fields: ["letter", "ask", "answer", "image", "explanation"] },
+  "letters-en": { note: "اكتب في المطلوب شيئًا مثل «حيوان» وأمثلته في الإجابة، أو سؤالًا كاملًا ينتهي بـ؟ وإجابته وحدها.", fields: ["letter", "ask", "answer", "image", "explanation"] },
   table: { note: "يكفي الحرف: اللعبة تجهز الجدول، والمقدم يحكم.", fields: ["letter"] },
+  any: { note: "يكفي الحرف: اللعبة تختار الأسئلة، واللاعبون يتفقون مين ياخذ النقاط.", fields: ["letter"] },
   guess: { note: "كلمة يشرحها لاعب لفريقه، بدون «ال» في أولها.", fields: ["topic", "answer", "explanation"] },
   mime: { note: "كلمة أو موقف يمثّله لاعب بدون صوت.", fields: ["answer", "explanation"] },
 };
-const own: Record<string, Rule> = { c67: "career", c95: "chess", plot: "plot", dots: "dots", zoom: "zoom", cars: "cars", "letters-ar": "letters-ar", "letters-en": "letters-en", table: "table", guess: "guess" };
+const own: Record<string, Rule> = { c67: "career", c95: "chess", plot: "plot", dots: "dots", zoom: "zoom", cars: "cars", "letters-ar": "letters-ar", "letters-en": "letters-en", table: "table", any: "any", guess: "guess" };
 /** The rule of a category; one nested under «بدون صوت (عام)» holds words like it. */
 export const ruleOf = (category: { id: string; parent?: string }): Rule =>
   own[category.id] ?? (category.id === mimeGeneral.id || category.parent === mimeGeneral.id ? "mime" : "choices");
@@ -58,7 +60,7 @@ export const optionalFields: readonly Field[] = ["image", "hint", "explanation",
 export const STORED_IMAGE = /^\/images\/[a-f0-9]{32}$/;
 /** The server gives pictures at their full address; they are stored without it. */
 export const storedPath = (image: string): string => image.replace(/^https?:\/\/[^/]+(?=\/images\/[a-f0-9]{32}$)/, "");
-const usableImage = (image: string) => STORED_IMAGE.test(storedPath(image)) || /^\.\/redesign\/(zoom|cars|flags|states|logos)\/[a-z0-9-]+\.(jpg|webp)$/.test(image);
+const usableImage = (image: string) => STORED_IMAGE.test(storedPath(image)) || /^\.\/redesign\/(zoom|cars|flags|states|logos|price|products|markets|medicine|games|letters)\/[a-z0-9-]+\.(jpg|webp)$/.test(image);
 const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 /** A position the board can draw: eight ranks of eight, one king each, and whose turn it is. */
 export function validFen(fen: string): boolean {
@@ -84,7 +86,7 @@ export function cleanDraft(input: unknown): QuestionDraft {
     focus,
     topic: text(v.topic, 60),
     letter: text(v.letter, 3),
-    ask: text(v.ask, 100),
+    ask: text(v.ask, 300),
     career: career.slice(0, 30).map((row) => {
       const r = (row ?? {}) as Record<string, unknown>;
       return { season: text(r.season, 20), from: text(r.from, 80), to: text(r.to, 80), ...(r.loan === true ? { loan: true } : {}) };
@@ -94,8 +96,10 @@ export function cleanDraft(input: unknown): QuestionDraft {
   };
 }
 /** Questions of a picture category that all read alike; the stored text gets a number so they stay apart. */
-export const pictureQuestions = { flag: "ما الدولة صاحبة هذا العلم؟", state: "ما اسم هذه الولاية الأمريكية؟", logo: "ما الشركة صاحبة هذا الشعار؟", brand: "ما العلامة التجارية صاحبة هذا الشعار؟", app: "ما التطبيق صاحب هذا الشعار؟", body: "ما الجهة صاحبة هذا الشعار؟", club: "ما النادي صاحب هذا الشعار؟" };
+export const pictureQuestions = { flag: "ما الدولة صاحبة هذا العلم؟", state: "ما اسم هذه الولاية الأمريكية؟", logo: "ما الشركة صاحبة هذا الشعار؟", brand: "ما العلامة التجارية صاحبة هذا الشعار؟", app: "ما التطبيق صاحب هذا الشعار؟", body: "ما الجهة صاحبة هذا الشعار؟", club: "ما النادي صاحب هذا الشعار؟", product: "ما الشركة أو العلامة المنتجة لهذا المنتج؟", market: "ما اسم سلسلة المتاجر هذه؟" };
 const sharedText = new Set<string>(Object.values(pictureQuestions));
+/** The guessing categories: everything in the first, and in the supermarket what is answered with a price. */
+const priced = (categoryId: string, answer: string): boolean => categoryId === "c97" || (categoryId === "c20" && /^[\d.]+ ريال$/.test(answer));
 /** What keeps a draft from being a playable question; empty when nothing does. `pending` lets a picture through that is not uploaded yet. */
 export function problems(draft: QuestionDraft, category: { id: string; parent?: string } | undefined, pending = false): string[] {
   if (!category) return ["الفئة غير معروفة"];
@@ -128,6 +132,14 @@ export function problems(draft: QuestionDraft, category: { id: string; parent?: 
     } else if (field === "topic") {
       if (!guessTopics.some((t) => t.name === draft.topic)) list.push(`الموضوع لازم يكون من: ${guessTopics.map((t) => t.name).join("، ")}`);
     } else if (!optionalFields.includes(field) && !draft[field as "question" | "answer" | "letter" | "ask"]) list.push(`ينقصه: ${name}`);
+  }
+  if (draft.answer && priced(category.id, draft.answer)) {
+    if (!/^\d+(\.\d+)? ريال$/.test(draft.answer)) list.push("إجابة تخمين السعر تُكتب مثل: 12.5 ريال");
+    else {
+      const range = priceRange(priceOf(draft.answer)!);
+      const near = draft.options.filter((o) => o && o !== draft.answer && (priceOf(o) ?? 0) >= range.min && (priceOf(o) ?? 0) <= range.max);
+      if (near.length) list.push(`الخيار ${near[0]} قريب من السعر الصحيح ويُحسب صح`);
+    }
   }
   return list;
 }
@@ -166,14 +178,18 @@ export function buildQuestion(draft: QuestionDraft, category: Category | MimeCha
       return { ...base, question: itemTexts.cars, open: { kind: "car", image: draft.image, ...(same?.original ? { original: same.original } : {}), ...(same?.credit ? { credit: same.credit } : {}) } };
     }
     case "letters-ar":
-    case "letters-en": return { ...base, question: itemTexts.letter(rule === "letters-ar", draft.letter, draft.ask), answer: itemTexts.examples(draft.answer), open: { kind: "letter", letter: draft.letter } };
+    case "letters-en": return { ...base, question: itemTexts.letter(rule === "letters-ar", draft.letter, draft.ask), answer: itemTexts.letterAnswer(draft.ask, draft.answer), open: { kind: "letter", letter: draft.letter } };
     case "table": return { ...base, question: itemTexts.table(draft.letter), answer: itemTexts.tableAnswer(draft.letter), open: { kind: "table", letter: draft.letter } };
+    case "any": return { ...base, question: itemTexts.any(draft.letter), answer: itemTexts.anyAnswer, open: { kind: "any", letter: draft.letter } };
     case "guess": return { ...base, question: itemTexts.guess(draft.topic), guess: draft.topic };
     case "mime": {
       const type = mimeTopics().find((t) => t.id === category.id)?.name ?? category.name;
       return { ...base, question: itemTexts.mime(type), mime: type };
     }
-    default: return base.image && sharedText.has(base.question) ? { ...base, question: `${base.question} (الصورة ${id})` } : base;
+    default: {
+      const own = base.image && sharedText.has(base.question) ? { ...base, question: `${base.question} (الصورة ${id})` } : base;
+      return priced(category.id, draft.answer) ? { ...own, unit: PRICE_UNIT, price: priceRange(priceOf(draft.answer)!) } : own;
+    }
   }
 }
 /** A stored question back in the form. */
@@ -190,7 +206,7 @@ export function draftOf(q: Question): QuestionDraft {
     focus: q.open?.focus ?? [50, 50],
     topic: q.guess ?? "",
     letter: q.open?.letter ?? "",
-    ask: letter ? q.question.replace(/^أعطنا /, "").replace(/( بالإنجليزي)? بحرف \([^)]*\)$/, "") : "",
+    ask: letter && !q.question.startsWith("أعطنا ") ? q.question : letter ? q.question.replace(/^أعطنا /, "").replace(/( بالإنجليزي)? بحرف \([^)]*\)$/, "") : "",
     career: q.career?.rows ?? [],
     fen: q.chess?.fen ?? "",
     last: q.chess?.last ?? "",

@@ -56,7 +56,7 @@ function TrialDialog({ base, choice, onClose }: { base: string; choice: Choice; 
     if (!base) return;
     let live = true;
     api<{ question: Question }>(base, `/questions/trial?category=${choice.id}`)
-      .then((r) => { if (live) setQuestion(r.question); })
+      .then((r) => { if (live) setQuestion(r.question.open?.kind === "any" ? localTrial(choice.id) : r.question); })
       .catch((e: Error) => {
         if (!live) return;
         // Words, pictures and letters come with the game, so they can be tried without the server.

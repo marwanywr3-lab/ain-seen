@@ -1,11 +1,11 @@
-import { answeredByChoice, cardHelp, cardNames, other, type GameState, type JokerCard, type Question, type TeamId } from "./engine";
+import { answeredByChoice, cardHelp, cardNames, isShared, other, type GameState, type JokerCard, type Question, type TeamId } from "./engine";
 import type { ReactNode } from "react";
 import { ChessBoard } from "./ChessBoard";
 import { moveOf } from "./chess-moves";
 import { tableColumns } from "./extra-content";
 
 type HelperGame = Pick<GameState, "phase" | "turn" | "double" | "deadline" | "suddenDeath" | "teams" | "choices" | "hidden" | "twoAnswers" | "picks" | "friend" | "hold" | "moves"> & {
-  current: { options?: string[]; open?: Question["open"]; chess?: Question["chess"] } | null;
+  current: { options?: string[]; open?: Question["open"]; chess?: Question["chess"]; unit?: string } | null;
 };
 /** Whether a helper can be pressed now; the engine applies the same rules. */
 export function helperReady(s: HelperGame, team: TeamId, card: JokerCard): boolean {
@@ -14,7 +14,7 @@ export function helperReady(s: HelperGame, team: TeamId, card: JokerCard): boole
   if (card === "STEAL_POINTS") return s.phase === "PREPARE";
   if (card === "REST" && s.phase === "PREPARE") return true;
   if (s.phase !== "MAIN" || s.deadline === null || s.hold || s.picks?.[s.turn]?.length || s.moves?.length) return false;
-  if (s.current?.open?.kind === "table" && ["TWO_ANSWERS", "COFFIN"].includes(card)) return false;
+  if (isShared(s.current) && ["TWO_ANSWERS", "COFFIN"].includes(card)) return false;
   if (card === "FIFTY_FIFTY") return answeredByChoice(s, s.current) && !s.hidden?.length && !s.twoAnswers;
   if (card === "TWO_ANSWERS") return !s.hidden?.length;
   if (card === "COFFIN") return !s.double;
@@ -96,6 +96,20 @@ function OwnArt({ question, revealed, hint }: { question: Pick<Question, "open" 
           ))}
         </div>
         {!revealed && <p className="table-note">كمّلوا الخمس خانات على الحرف، والمقدم يحدد الفائز في النهاية.</p>}
+      </div>
+    );
+  if (open?.kind === "any")
+    return (
+      <div className="table-game any-game">
+        <div className="letter-cell"><span dir="auto">{open.letter}</span></div>
+        <div className="table-sheet" role="group" aria-label={`أسئلة على حرف ${open.letter}`}>
+          {open.asks?.map((ask) => (
+            <label key={ask}>
+              <span>{ask}</span>
+              <input type="text" autoComplete="off" spellCheck={false} enterKeyHint="next" aria-label={ask} readOnly={revealed} />
+            </label>
+          ))}
+        </div>
       </div>
     );
   if (open?.kind === "letter") return <div className="letter-cell"><span dir="auto">{open.letter}</span></div>;

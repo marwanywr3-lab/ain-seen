@@ -3,8 +3,9 @@
 import { guessChallenge, mimeCategories, mimeChallenge, mimeGeneral, openCategories, POINTS } from "./catalog.ts";
 import { carItems } from "./car-items.ts";
 import type { Question } from "./engine.ts";
-import { arabicLetters, dotSentences, englishLetters, tableLetters, undot } from "./extra-content.ts";
+import { anyLetters, dotSentences, tableLetters, undot } from "./extra-content.ts";
 import { guessTopics } from "./guess-words.ts";
+import { arabicLetters, englishLetters } from "./letter-items.ts";
 import { mimeTypes } from "./mime-words.ts";
 import { plotStories } from "./plot-stories.ts";
 import { zoomItems } from "./zoom-items.ts";
@@ -12,7 +13,7 @@ import { zoomItems } from "./zoom-items.ts";
 export const levelNames = ["سهل", "متوسط", "صعب"] as const;
 export const levelOf = (points: number): string => levelNames[POINTS.indexOf(points as 200)] ?? "";
 
-type Draft = Pick<Question, "question" | "answer"> & Partial<Pick<Question, "open" | "guess" | "mime">>;
+type Draft = Pick<Question, "question" | "answer"> & Partial<Pick<Question, "open" | "guess" | "mime" | "image">>;
 /** The texts that follow from an item, the same whether it comes with the game or from the admin. */
 export const itemTexts = {
   guess: (topic: string) => `${guessChallenge.name} · الموضوع: ${topic}`,
@@ -20,8 +21,11 @@ export const itemTexts = {
   dots: (text: string) => undot(text.replace(" … ", "\n")),
   zoom: "وش هذا الشي؟",
   cars: "وش اسم هالسيارة؟",
-  letter: (arabic: boolean, letter: string, ask: string) => `أعطنا ${ask}${arabic ? "" : " بالإنجليزي"} بحرف (${letter})`,
-  examples: (text: string) => `مثل: ${text}`,
+  letter: (arabic: boolean, letter: string, ask: string) => ask.endsWith("؟") ? ask : `أعطنا ${ask}${arabic ? "" : " بالإنجليزي"} بحرف (${letter})`,
+  /** A full question has one answer; a request for anything on a letter has examples. */
+  letterAnswer: (ask: string, text: string) => ask.endsWith("؟") ? text : `مثل: ${text}`,
+  any: (letter: string) => `إنسان حيوان أيّا كان (${letter})`,
+  anyAnswer: "الفريقين يتفقون مين ياخذ النقاط",
   table: (letter: string) => `كمّلوا الجدول بحرف (${letter})`,
   tableAnswer: (letter: string) => `المقدم يراجع الجدول على حرف (${letter}) ويحدد الفريق الفائز`,
 };
@@ -60,11 +64,16 @@ function openItems(id: (typeof openCategories)[number]["id"]): { base: number; l
       base: 980000,
       levels: tableLetters.map((level) => level.map((letter) => ({ question: itemTexts.table(letter), answer: itemTexts.tableAnswer(letter), open: { kind: "table", letter } }))),
     };
+  if (id === "any")
+    return {
+      base: 985000,
+      levels: anyLetters.map((level) => level.map((letter) => ({ question: itemTexts.any(letter), answer: itemTexts.anyAnswer, open: { kind: "any", letter } }))),
+    };
   const arabic = id === "letters-ar";
   return {
-    base: arabic ? 930000 : 940000,
+    base: arabic ? 931000 : 941000,
     levels: (arabic ? arabicLetters : englishLetters).map((level) =>
-      level.map(([letter, ask, examples]) => ({ question: itemTexts.letter(arabic, letter, ask), answer: itemTexts.examples(examples), open: { kind: "letter", letter } }))),
+      level.map(([letter, ask, answer, image]) => ({ question: itemTexts.letter(arabic, letter, ask), answer: itemTexts.letterAnswer(ask, answer), open: { kind: "letter", letter }, ...(image ? { image: `./redesign/letters/${image}.webp` } : {}) }))),
   };
 }
 /** The set that comes with the game, as questions. An id comes from the place of an item, so new items go at the end of a level. */
