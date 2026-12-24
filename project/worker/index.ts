@@ -404,7 +404,7 @@ export class GameRoom extends DurableObject<Env> {
     const s = this.saved!;
     const you = this.who(role, memberId);
     return {
-      options: s.options ?? defaultOptions,
+      options: { ...defaultOptions, ...s.options },
       hostless: Boolean(s.hostless),
       auto: this.auto(),
       ...(you ? { you } : {}),
@@ -600,7 +600,7 @@ export class GameRoom extends DurableObject<Env> {
     const action = msg.action as RoomCommand;
     if (action.type === "SET_OPTIONS") {
       if (s.game) return json({ error: "الإعدادات تتغير قبل بدء المباراة فقط" }, 409);
-      s.options = withOptions(s.options ?? defaultOptions, action.options);
+      s.options = withOptions({ ...defaultOptions, ...s.options }, action.options);
     } else if (action.type === "KICK") {
       const members = s.members ?? [];
       const member = members.find((m) => m.id === action.memberId);
@@ -664,7 +664,7 @@ export class GameRoom extends DurableObject<Env> {
         if (this.auto() && (hasExplainer(s.categoryIds) || isGuessGame(s.categoryIds) || isMimeGame(s.categoryIds)) && p.red + p.blue + p.viewer < 3)
           return json({ error: "تحدي التخمين وبدون صوت يحتاجون لاعب ثالث على الأقل يدخل بالرمز: واحد يشرح وواحد يكتب" }, 409);
       }
-      const options = s.options ?? defaultOptions;
+      const options = { ...defaultOptions, ...s.options };
       // A room keeps six questions per level to stay small; longer categories and customised lists need the whole bank.
       const whole = options.questionCount > DEFAULT_QUESTION_COUNT || Object.keys(options.listOptions).some((id) => s.categoryIds.includes(id));
       try {

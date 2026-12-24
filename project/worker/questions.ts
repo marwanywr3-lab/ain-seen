@@ -1,5 +1,5 @@
 import type { Question } from "../src/engine.ts";
-import { builtInItems, categories, challenges, currentId } from "../src/catalog.ts";
+import { builtInItems, categories, challenges, choiceFor, currentId, poolIds } from "../src/catalog.ts";
 import { isSpecial } from "../src/special-content.ts";
 import { adminContent } from "./admin-content.ts";
 import { keepSpecials, loadCatalog, loadSpecials, playable, publicItems, type QuestionRow } from "./catalog-store.ts";
@@ -32,15 +32,17 @@ export async function activeQuestions(db: D1Database) {
   keepSpecials(special);
   return { questions, special, catalog: publicItems(stored) };
 }
-/** Flags and logos became pictures; apps that show none get the written questions these categories had before. */
+/** Flags, logos and supermarket products became pictures; apps that show none get the written questions these categories had before. */
 async function writtenQuestions(db: D1Database): Promise<Question[]> {
   const rows = await db.prepare("SELECT payload FROM questions_backup_20261224 WHERE status IN ('legacy','approved') ORDER BY id").all<{ payload: string }>();
   return rows.results.map((row) => ({ ...JSON.parse(row.payload) as Question, hint: "" }));
 }
 const builtInNames = new Map(builtInItems().filter((i) => i.kind === "category" && i.state === "active").map((i) => [i.id, i.name]));
+/** Categories that came after the last app that knows only the bundled ones. */
+const laterIds = new Set(["c96", "c97", "c98", "c99", "c100"]);
 /** Apps from before the admin's own categories know only the bundled ones, by their bundled names, and show no pictures. */
 export const forBundledApps = (questions: Question[]): Question[] =>
-  questions.flatMap((q) => (builtInNames.has(q.categoryId) && q.categoryId !== "c96" && !q.image ? [{ ...q, category: builtInNames.get(q.categoryId)! }] : []));
+  questions.flatMap((q) => (builtInNames.has(q.categoryId) && !laterIds.has(q.categoryId) && !q.image ? [{ ...q, category: builtInNames.get(q.categoryId)! }] : []));
 /** Apps from before the geography categories were joined refuse a bank with names they do not know, so they get the old ones. */
 export function forOlderApps(questions: Question[]): Question[] {
   return questions.filter((q) => q.categoryId !== "c95").map((q) => {
@@ -170,7 +172,9 @@ export async function questionRoutes(req: Request, env: QuestionEnv, isAdmin: Ad
     const category = url.searchParams.get("category") || "";
     await loadCatalog(env.DB);
     if (![...categories, ...challenges].some((c) => c.id === category)) throw Error("الفئة غير معروفة");
-    const question = await trialQuestion(env.DB, category);
+    // A general category without questions of its own is tried with one of its secondary categories.
+    let question: Question | null = null;
+    for (const id of [category, ...poolIds(choiceFor(category)!)]) question ??= await trialQuestion(env.DB, id);
     return question ? json({ question }) : json({ error: "ما فيه سؤال تجربة لهذه الفئة للحين" }, 404);
   }
   if (url.pathname === "/questions/category-suggestions" && req.method === "POST") {
