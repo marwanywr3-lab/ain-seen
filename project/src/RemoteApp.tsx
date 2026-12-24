@@ -3,6 +3,8 @@ import { FinishScreen } from "./FinishScreen";
 import { AccountControls } from "./AccountControls";
 import { useAccountLibrary } from "./account";
 import { Welcome } from "./Welcome";
+import { Banners } from "./Banners";
+import { PlayMenu } from "./PlayMenu";
 import { MyData } from "./AccountPrivacy";
 import { MyGames, useArchiveGame } from "./GameArchive";
 import { OfflineApp } from "./OfflineApp";
@@ -254,7 +256,7 @@ export default function RemoteApp() {
 
     return () => window.removeEventListener("hashchange", listen);
   }, []);
-  // The online setup sits under the hero, so arriving there brings it into view.
+  // The online setup sits under the banner, so arriving there brings it into view.
   useEffect(() => {
     if (route === "#online") document.getElementById("online-setup")?.scrollIntoView();
     else if (route === "#guess-card" || route === "#mime-card") document.getElementById(route.slice(1))?.scrollIntoView({ block: "center" });
@@ -426,38 +428,25 @@ export default function RemoteApp() {
       ) : (
         <main className="setup redesign-home">
           <NewCategories />
-          <section className="hero">
-            <div className="hero-content">
-              <h1 className="visually-hidden">بلبل</h1><img className="hero-logo" src="./redesign/brand/bulbul-logo.png" alt="بلبل" />
-              <p>لعبة أسئلة ثقافية واجتماعية ممتعة<br /> للعب مع الأصدقاء والعائلة</p>
-              <div className="hero-actions">
-                <a className="hero-action" href="#online">العب أونلاين</a>
-                <a className="offline-action" href="#offline">العب أوفلاين</a>
-                <a className="solo-action" href="#guess-card">تحدي التخمين</a>
-                <a className="solo-action" href="#mime-card">بدون صوت</a>
-                <a className="solo-action" href="#solo">تحدي فردي</a>
-                <a className="solo-action" href="#trial">جرّب فئة</a>
-              </div>
-              <div className="hero-ecosystem">
-                <a className="eco-card eco-class" href="https://bulbul-class.marwanbarbood.com">
-                  <span className="eco-brand" role="img" aria-label="بلبل class"><img src="./redesign/brand/bulbul-head.png" alt="" /><strong>class</strong></span>
+          <h1 className="visually-hidden">بلبل</h1>
+          <div className="home-hero">
+            <Banners base={base} place="home" />
+            <PlayMenu />
+          </div>
+          <div className="guess-promo">
+            {route !== "#online" && [guessChallenge, mimeChallenge].map((game) => (
+              <section key={game.id} id={`${game.id}-card`} aria-labelledby={`${game.id}-promo-title`}>
+                <a className="guess-promo-card" href={`#${game.id}`}>
+                  <h2 id={`${game.id}-promo-title`}>{game.name}</h2>
+                  <img src={game.image} alt="" width="400" height="400" />
+                  <span className="guess-promo-button">العب</span>
                 </a>
-              </div>
-            </div>
-          </section>
-          {route !== "#online" && (
-            <div className="guess-promo">
-              {[guessChallenge, mimeChallenge].map((game) => (
-                <section key={game.id} id={`${game.id}-card`} aria-labelledby={`${game.id}-promo-title`}>
-                  <a className="guess-promo-card" href={`#${game.id}`}>
-                    <h2 id={`${game.id}-promo-title`}>{game.name}</h2>
-                    <img src={game.image} alt="" width="400" height="400" />
-                    <span className="guess-promo-button">العب</span>
-                  </a>
-                </section>
-              ))}
-            </div>
-          )}
+              </section>
+            ))}
+            <a className="eco-card eco-class" href="https://bulbul-class.marwanbarbood.com">
+              <span className="eco-brand" role="img" aria-label="بلبل class"><img src="./redesign/brand/bulbul-head.png" alt="" /><strong>class</strong></span>
+            </a>
+          </div>
           {route === "#online" && (<>
           <section className="panel" id="online-setup">
             <h2>جهّز القيم</h2>

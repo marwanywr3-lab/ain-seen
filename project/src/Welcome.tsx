@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { SignInButton, SignUpButton } from "@clerk/react";
-import { api } from "./client";
+import { Banners } from "./Banners";
 import { categories, choiceImage, guessChallenge, mimeChallenge } from "./catalog";
 import { BUY_EMAIL, PackageCards } from "./Packages";
 import "./welcome.css";
 
-type Banner = { id: number; image: string; link: string };
 const WORDMARK = "./redesign/brand/bulbul-logo.png";
 const SHOW = ["c82", "c13", "c86", "c14", "c20", "c12", "c76", "c95", "c36", "c10", "c21", "c83", "c01", "c24", "c28", "c85", "c32", "c17", "c33", "c72", "c08", "c04", "c81", "c87"];
 const WAYS: [string, string, string][] = [
@@ -31,38 +30,6 @@ function Account({ compact = false }: { compact?: boolean }) {
   </div>;
 }
 
-/** The first slide is always Bulbul; the owner's ads follow and change every five seconds. */
-function Hero({ base }: { base: string }) {
-  const [banners, setBanners] = useState<Banner[]>([]), [at, setAt] = useState(0);
-  const start = useRef<number | null>(null);
-  useEffect(() => { if (base) void api<{ banners: Banner[] }>(base, "/banners").then((r) => setBanners(r.banners)).catch(() => {}); }, [base]);
-  const total = banners.length + 1;
-  useEffect(() => {
-    if (total < 2) return;
-    const timer = window.setTimeout(() => setAt((i) => (i + 1) % total), 5000);
-    return () => clearTimeout(timer);
-  }, [at, total]);
-  const go = (i: number) => setAt((i + total) % total);
-  return <section className="w-hero" aria-roledescription="carousel" aria-label="الإعلانات"
-    onPointerDown={(e) => { start.current = e.clientX; }}
-    onPointerUp={(e) => { const from = start.current; start.current = null; if (from !== null && Math.abs(e.clientX - from) > 50) go(at + (e.clientX > from ? 1 : -1)); }}>
-    <div className={at === 0 ? "w-slide w-intro on" : "w-slide w-intro"}>
-      <div className="w-intro-card">
-        <img src={WORDMARK} alt="بلبل" />
-        <h1>لعبة أسئلة تجمع الأهل والأصدقاء</h1>
-        <Account />
-      </div>
-    </div>
-    {banners.map((b, i) => <div key={b.id} className={at === i + 1 ? "w-slide w-ad on" : "w-slide w-ad"}>
-      <img className="w-ad-blur" src={b.image} alt="" aria-hidden="true" />
-      {b.link
-        ? <a href={b.link} target="_blank" rel="noopener noreferrer"><img className="w-ad-image" src={b.image} alt="إعلان" draggable={false} /></a>
-        : <img className="w-ad-image" src={b.image} alt="إعلان" draggable={false} />}
-    </div>)}
-    {total > 1 && <div className="w-dots">{Array.from({ length: total }, (_, i) => <button key={i} type="button" className={i === at ? "on" : ""} aria-label={`الشريحة ${i + 1}`} onClick={() => go(i)} />)}</div>}
-  </section>;
-}
-
 export function Welcome({ base }: { base: string }) {
   const [code, setCode] = useState("");
   const list = SHOW.map((id) => categories.find((c) => c.id === id)).filter((c) => c !== undefined);
@@ -72,7 +39,9 @@ export function Welcome({ base }: { base: string }) {
       <img src={WORDMARK} alt="بلبل" />
       <Account compact />
     </div>
-    <Hero base={base} />
+    <h1 className="visually-hidden">بلبل، لعبة أسئلة تجمع الأهل والأصدقاء</h1>
+    <Banners base={base} place="welcome" />
+    <div className="w-start"><Account /></div>
     <form className="w-join" onSubmit={join}>
       <label htmlFor="w-code">عندك رمز غرفة؟ ادخل بدون حساب</label>
       <div>

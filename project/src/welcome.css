@@ -9,20 +9,27 @@
 .w-account { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; }
 .welcome .w-primary { background:linear-gradient(135deg,#2f8dff,#0c74f3); color:#fff; border-color:transparent; padding:13px 30px; }
 .welcome .w-secondary { background:#fff; color:#0b2545; }
-.w-hero { display:grid; grid-template-columns:minmax(0,1fr); position:relative; width:min(1200px,calc(100% - 24px)); margin:16px auto; border-radius:28px; overflow:hidden; box-shadow:0 16px 40px #0b254526; touch-action:pan-y; background:#2f80ed; }
-.w-slide { grid-area:1/1; min-width:0; min-height:460px; position:relative; opacity:0; visibility:hidden; transition:opacity .7s, visibility .7s; }
-.w-slide.on { opacity:1; visibility:visible; }
-.w-intro { display:grid; place-items:center start; padding:28px max(16px,6%) 44px; background:#2f80ed url('/redesign/brand/bulbul-banner.webp') center bottom / cover no-repeat; }
-.w-intro-card { background:#fffffff0; border-radius:28px; padding:22px; width:min(380px,100%); text-align:center; }
-.w-intro-card img { width:min(170px,55%); height:auto; }
-.w-intro-card h1 { font-size:1.35rem; line-height:1.6; margin:8px 0 16px; }
-.w-ad-blur { position:absolute; inset:-30px; width:calc(100% + 60px); height:calc(100% + 60px); object-fit:cover; filter:blur(24px) brightness(.75); }
-.w-ad > a, .w-ad > .w-ad-image { position:absolute; inset:0; width:100%; height:100%; }
+.w-hero { position:relative; width:min(1200px,calc(100% - 24px)); margin:16px auto; border-radius:28px; overflow:hidden; overflow:clip; box-shadow:0 16px 40px #0b254526; touch-action:pan-y; user-select:none; background:#2f80ed; --box:#fff; --dot:#ffffffb0; --dot-on:#fff; /* variables, because the app's dark look rewrites plain colours */ }
+.w-slides { display:flex; transition:transform .6s ease; }
+.w-slide { flex:0 0 100%; min-width:0; aspect-ratio:1; position:relative; overflow:hidden; visibility:hidden; transition:visibility 0s .6s; }
+.w-slide.on { visibility:visible; transition-delay:0s; }
+.w-riyadh { position:absolute; inset:0; background:url('/redesign/brand/bulbul-banner.webp') left bottom / cover no-repeat; }
+.w-stamp { position:absolute; top:4%; right:4.5%; width:26%; height:auto; pointer-events:none; filter:none !important; }
+.w-stamp-light { filter:brightness(0) invert(1) drop-shadow(0 1px 4px #0007) !important; }
+.w-stamp-box { box-sizing:border-box; padding:2.4%; border-radius:16px; background:var(--box,#fff); }
+.w-ad-blur { position:absolute; inset:-30px; width:calc(100% + 60px); height:calc(100% + 60px); max-width:none; object-fit:cover; filter:blur(24px) brightness(.75); }
+.w-slide > a, .w-slide > .w-ad-image { position:absolute; inset:0; width:100%; height:100%; }
 .w-ad-image { width:100%; height:100%; object-fit:contain; }
+@media (min-width:700px) { .w-slide { aspect-ratio:1920/820; } .w-riyadh { background-position:center bottom; } .w-stamp { top:6%; right:3%; width:12.5%; } .w-stamp-box { padding:1.2%; } }
+@media (prefers-reduced-motion:reduce) { .w-slides, .w-slide { transition:none; } }
+.w-start { width:min(1200px,calc(100% - 24px)); margin:0 auto 22px; }
+.w-start .w-account { flex-direction:column; gap:8px; }
+.welcome .w-start .w-primary { width:100%; padding:17px; border-radius:18px; font-size:1.5rem; }
+.welcome .w-start .w-secondary { align-self:center; border:0; background:transparent; box-shadow:none; color:#1465c8; }
 .w-dots { position:absolute; bottom:8px; left:0; right:0; display:flex; justify-content:center; }
-.welcome .w-dots button { width:30px; height:30px; padding:0; border:0; background:transparent; display:grid; place-items:center; transform:none; }
-.w-dots button::after { content:""; width:10px; height:10px; border-radius:10px; background:#ffffffb0; box-shadow:0 1px 4px #0006; transition:width .3s; }
-.w-dots button.on::after { width:26px; background:#fff; }
+.w-hero .w-dots button { box-shadow:none; width:30px; height:30px; padding:0; border:0; background:transparent; display:grid; place-items:center; transform:none; }
+.w-dots button::after { content:""; width:10px; height:10px; border-radius:10px; background:var(--dot); box-shadow:0 1px 4px #0006; transition:width .3s; }
+.w-dots button.on::after { width:26px; background:var(--dot-on); }
 .w-join { width:min(520px,calc(100% - 24px)); margin:0 auto; text-align:center; font-weight:800; }
 .w-join > div { display:flex; gap:8px; margin-top:8px; }
 .w-join input { flex:1; min-width:0; text-align:center; letter-spacing:.2em; border:2px solid #cfe0f7; border-radius:14px; padding:10px; }
@@ -74,3 +81,11 @@
 .banner-admin ul { list-style:none; padding:0; display:grid; gap:14px; }
 .banner-admin li img { width:220px; max-width:100%; border-radius:12px; display:block; }
 .banner-admin li span { display:block; overflow-wrap:anywhere; font-size:.85rem; }
+.banner-admin .banner-pictures { display:flex; flex-wrap:wrap; gap:12px; align-items:flex-start; }
+.banner-admin .banner-pictures figure { position:relative; margin:0; }
+.banner-admin .banner-pictures figure > img:first-child { width:auto; height:150px; }
+.banner-admin .banner-pictures .w-stamp { border-radius:0; }
+.banner-admin .banner-pictures .w-stamp-box { border-radius:8px; }
+.banner-admin .banner-wide .w-stamp { top:6%; right:3%; width:12.5%; }
+.banner-admin .banner-square .w-stamp { top:4%; right:4.5%; width:26%; }
+.banner-admin .banner-options { display:flex; flex-wrap:wrap; gap:10px; }
