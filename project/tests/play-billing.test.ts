@@ -139,6 +139,6 @@ test("Google is called with a signed service account and the documented addresse
     assert.equal(await play.get("missing-token"), null);
     await play.consume("games_3", "tok");
   } finally { globalThis.fetch = real; }
-  const base = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.marwanbarbood.bulbul/purchases";
+  const base = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.barbood_dev.bulbul/purchases";
   assert.deepEqual(calls, ["POST https://oauth2.googleapis.com/token", `GET ${base}/productsv2/tokens/tok`, `GET ${base}/productsv2/tokens/missing-token`, `POST ${base}/products/games_3/tokens/tok:consume`]);
 });
