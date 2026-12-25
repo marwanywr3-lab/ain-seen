@@ -1474,13 +1474,6 @@ img { -webkit-user-drag:none; user-select:none; -webkit-touch-callout:none; }
 .solo-result { text-align:center; margin-top:24px; }
 .solo-result .solo-actions { margin-top:24px; }
 @media(max-width:600px) { .solo-action { font-size:17px; padding:10px 18px; } .solo-options { grid-template-columns:1fr; } .solo-stats { font-size:14px; } }
-.eco-card { display:flex; align-items:center; justify-content:center; min-height:58px; padding:8px; border-radius:16px; box-shadow:0 7px 16px #7a1f1426; }
-.eco-card img { width:100%; max-width:150px; height:38px; object-fit:contain; }
-.eco-class { background:#f2f8ff; }
-.eco-card .eco-brand { display:inline-flex; align-items:center; gap:10px; direction:ltr; }
-.eco-card .eco-brand img { width:auto; max-width:none; height:38px; object-fit:contain; }
-.eco-card .eco-brand strong { font-size:28px; font-weight:900; color:#0b2545; line-height:1; }
-@media(max-width:600px) { .eco-card .eco-brand img { height:30px; } .eco-card .eco-brand strong { font-size:22px; } }
 .category-picker .category-choice.upcoming:disabled:not(.chosen), .solo-category-choice.upcoming:disabled:not(.chosen) { opacity:1; cursor:not-allowed; }
 .category-picker .category-choice.upcoming img, .solo-category-choice.upcoming img { opacity:.6; filter:grayscale(.45); }
 .category-picker .category-choice.upcoming span, .solo-category-choice.upcoming > span { background:#8b93a3; }
@@ -1572,7 +1565,6 @@ body:has(.new-categories) .resume-match { top:12px; bottom:auto; }
 .play-menu a:hover { border-color:#2f80ed; }
 .play-menu b { display:block; font-size:19px; }
 .play-menu small { font-size:14px; }
-.guess-promo > .eco-card { flex:1 1 100%; max-width:734px; text-decoration:none; }
 .redesign-home > .guess-promo { grid-column:1; grid-row:2; display:flex; justify-content:center; padding:0 16px; }
 .guess-promo-card { position:relative; display:block; width:min(355px,100%); aspect-ratio:355/600; overflow:hidden; border:1px solid #0b2545; border-radius:64px; background:#93d5f5; box-shadow:0 6px 14px #0b254533; text-decoration:none; transition:transform .18s ease; }
 .guess-promo-card:hover { transform:translateY(-4px); }
@@ -1904,3 +1896,20 @@ button.score > b, button.score > strong, button.score > small { display:block; }
 .daily-prizes p { max-width:560px; margin:0 auto; line-height:1.9; text-align:center; }
 .daily-prizes .daily-resting { margin-top:10px; font-weight:800; }
 .daily-won { font-size:1.15rem; }
+.guess-promo-card.class-promo { background:#cfe5ff; container-type:inline-size; }
+/* The logo of Bulbul class takes the place of the drawing. */
+.class-logo { position:absolute; inset:16% 0 18%; display:flex; align-items:center; justify-content:center; gap:4cqw; direction:ltr; }
+.guess-promo-card .class-logo img { position:static; order:0; width:30cqw; height:auto; aspect-ratio:auto; object-fit:contain; transform:none; }
+.class-logo strong { color:#0b2545; font-size:21cqw; font-weight:900; line-height:1; }
+@media (max-width:600px) { .class-logo { position:static; order:-1; aspect-ratio:4/3; } }
+.guess-promo-card.class-promo h2 { color:#0b2545; text-shadow:none; }
+/* Four cards: one row on wide screens, two and two below that. */
+@media (min-width:601px) {
+  .redesign-home > .guess-promo { display:grid; grid-template-columns:repeat(2,minmax(0,355px)); }
+  .guess-promo > section { width:auto; }
+}
+@media (min-width:1100px) {
+  .redesign-home > .guess-promo { grid-template-columns:repeat(4,minmax(0,355px)); }
+  .guess-promo-card h2 { font-size:clamp(28px,2.6vw,38px); }
+}
+@media (max-width:600px) { .guess-promo > section { flex:1 1 calc(50% - 6px); } }
