@@ -1,5 +1,5 @@
 // Entry to the admin panel: a Bulbul account with a role. Checked on the server for every request.
-import { givenRoles, shortCode, type Me, type Role } from "../src/roles.ts";
+import { givenRoles, roleNames, shortCode, type Me, type Role } from "../src/roles.ts";
 import { verifyUser } from "./user-library.ts";
 
 export interface Staff { userId: string; role: Role; name: string }
@@ -23,6 +23,10 @@ export async function staffOf(req: Request, db: D1Database, verify: Verify = ver
   const userId = await userOf(req, verify);
   const found = userId ? await roleOf(db, userId) : null;
   return userId && found && !found.locked ? { userId, role: found.role, name: found.name } : null;
+}
+/** The first admin. Only they add or remove admins, and nobody removes them; if their account goes, the next admin takes over. */
+async function mainAdmin(db: D1Database): Promise<string | null> {
+  return (await db.prepare("SELECT user_id FROM admin_roles WHERE role='admin' ORDER BY created_at,rowid LIMIT 1").first<{ user_id: string }>())?.user_id ?? null;
 }
 /** The answer to someone who may not do this, or null when they may. */
 export function refuse(staff: Staff | null, roles: readonly Role[]): Response | null {
@@ -85,14 +89,16 @@ export async function roleRoutes(req: Request, env: RolesEnv, staff: () => Promi
     return json({ error: "غير موجود" }, 404);
   }
   if (path !== "/admin/roles" && !path.startsWith("/admin/roles/")) return null;
-  const denied = refuse(await staff(), ["admin"]);
+  const who = await staff();
+  const denied = refuse(who, ["admin"]);
   if (denied) return denied;
+  const main = await mainAdmin(db), isMain = who!.userId === main;
   const list = async () => {
-    const people = await db.prepare("SELECT user_id,role,name,created_at FROM admin_roles ORDER BY role<>'admin',created_at").all<{ user_id: string }>();
+    const people = await db.prepare("SELECT user_id,role,name,created_at FROM admin_roles ORDER BY role<>'admin',created_at,rowid").all<{ user_id: string }>();
     const requests = await db.prepare("SELECT user_id,name,created_at FROM admin_requests ORDER BY created_at").all<{ user_id: string }>();
     const locks = await db.prepare("SELECT key FROM question_settings WHERE key IN ('lock_auditor','lock_reviewer') AND value='1'").all<{ key: string }>();
     const coded = (rows: { user_id: string }[]) => rows.map((r) => ({ ...r, code: shortCode(r.user_id) }));
-    return json({ people: coded(people.results), requests: coded(requests.results), locks: Object.fromEntries(givenRoles.map((r) => [r, locks.results.some((l) => l.key === lockKey(r))])) });
+    return json({ isMain, people: coded(people.results).map((p) => ({ ...p, main: p.user_id === main, you: p.user_id === who!.userId })), requests: coded(requests.results), locks: Object.fromEntries(givenRoles.map((r) => [r, locks.results.some((l) => l.key === lockKey(r))])) });
   };
   if (path === "/admin/roles" && req.method === "GET") return list();
   if (req.method !== "POST") return json({ error: "طريقة غير مدعومة" }, 405);
@@ -104,18 +110,21 @@ export async function roleRoutes(req: Request, env: RolesEnv, staff: () => Promi
     return list();
   }
   const userId = typeof input.userId === "string" ? input.userId : "";
+  if (userId === main) return json({ error: "الأدمن الأساسي ما تتغير صلاحيته ولا تنحذف." }, 403);
+  const target = await roleOf(db, userId);
+  if (!isMain && (target?.role === "admin" || input.role === "admin")) return json({ error: "إضافة الأدمن وإزالته للأدمن الأساسي فقط." }, 403);
   if (path === "/admin/roles/remove") {
     await db.batch([
-      db.prepare("DELETE FROM admin_roles WHERE user_id=? AND role<>'admin'").bind(userId),
+      db.prepare("DELETE FROM admin_roles WHERE user_id=?").bind(userId),
       db.prepare("DELETE FROM admin_requests WHERE user_id=?").bind(userId),
     ]);
     return list();
   }
   if (path === "/admin/roles") {
-    const role = givenRoles.find((r) => r === input.role);
+    const role = (Object.keys(roleNames) as Role[]).find((r) => r === input.role);
     if (!role) throw Error("اختر الصلاحية");
     // Only someone who asked, or who already has a role, can be given one.
-    const known = await db.prepare("SELECT name FROM admin_requests WHERE user_id=?1 UNION ALL SELECT name FROM admin_roles WHERE user_id=?1 AND role<>'admin'").bind(userId).first<{ name: string }>();
+    const known = target ?? (await db.prepare("SELECT name FROM admin_requests WHERE user_id=?").bind(userId).first<{ name: string }>());
     if (!known) return json({ error: "هذا الحساب ما طلب الدخول." }, 404);
     await db.batch([
       db.prepare("INSERT INTO admin_roles(user_id,role,name,created_at) VALUES(?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET role=excluded.role").bind(userId, role, known.name, Date.now()),
