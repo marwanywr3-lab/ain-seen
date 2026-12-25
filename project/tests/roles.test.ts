@@ -64,12 +64,48 @@ test("only the admin gives roles, and only to someone who asked", async () => {
   assert.equal((await call("user_x", "/admin/me")).data.requested, true);
   assert.equal((await call("user_audit1", "/admin/roles", "POST", { userId: "user_x", role: "auditor" })).status, 403);
   assert.equal((await call("user_review1", "/admin/roles/lock", "POST", { role: "auditor", locked: true })).status, 403);
-  assert.equal((await call("user_admin1", "/admin/roles", "POST", { userId: "user_x", role: "admin" })).status, 400);
-  // The admin cannot be turned into something else, removed or locked.
-  assert.equal((await call("user_admin1", "/admin/roles", "POST", { userId: "user_admin1", role: "reviewer" })).status, 404);
-  await call("user_admin1", "/admin/roles/remove", "POST", { userId: "user_admin1" });
+  assert.equal((await call("user_admin1", "/admin/roles", "POST", { userId: "user_x", role: "owner" })).status, 400);
+  // The main admin cannot be turned into something else, removed or locked.
+  assert.equal((await call("user_admin1", "/admin/roles", "POST", { userId: "user_admin1", role: "reviewer" })).status, 403);
+  assert.equal((await call("user_admin1", "/admin/roles/remove", "POST", { userId: "user_admin1" })).status, 403);
   assert.equal((await call("user_admin1", "/admin/roles/lock", "POST", { role: "admin", locked: true })).status, 400);
   assert.equal((await call("user_admin1", "/admin/me")).data.role, "admin");
+});
+
+test("several admins: only the main one adds or removes them, and nobody removes the main one", async () => {
+  const { call, staffed, env } = world();
+  await staffed();
+  const give = (by: string, userId: string, role: string) => call(by, "/admin/roles", "POST", { userId, role });
+  const remove = (by: string, userId: string) => call(by, "/admin/roles/remove", "POST", { userId });
+  const roleOf = async (user: string) => (await call(user, "/admin/me")).data.role;
+  // Straight from a request, and from another role.
+  await call("user_admin2", "/admin/me/request", "POST", { name: "سعد" });
+  assert.equal((await give("user_admin1", "user_admin2", "admin")).status, 200);
+  assert.equal((await give("user_admin1", "user_review2", "admin")).status, 200);
+  for (const path of ["/admin/roles", "/admin/reviews", "/admin/content/overview"]) assert.equal((await call("user_admin2", path)).status, 200);
+  const seen = (await call("user_admin2", "/admin/roles")).data;
+  assert.equal(seen.isMain, false);
+  assert.deepEqual(seen.people.filter((p: any) => p.role === "admin").map((p: any) => [p.user_id, p.main, p.you]).sort(), [["user_admin1", true, false], ["user_admin2", false, true], ["user_review2", false, false]]);
+  // Another admin gives the other roles only.
+  await call("user_x", "/admin/me/request", "POST", { name: "خالد" });
+  assert.equal((await give("user_admin2", "user_x", "admin")).status, 403);
+  assert.equal((await give("user_admin2", "user_audit1", "admin")).status, 403);
+  assert.equal((await give("user_admin2", "user_x", "reviewer")).status, 200);
+  for (const target of ["user_admin1", "user_review2", "user_admin2"]) {
+    assert.equal((await remove("user_admin2", target)).status, 403, target);
+    assert.equal((await give("user_admin2", target, "reviewer")).status, 403, target);
+  }
+  assert.deepEqual([await roleOf("user_admin1"), await roleOf("user_review2")], ["admin", "admin"]);
+  // The main admin demotes and removes the others.
+  assert.equal((await give("user_admin1", "user_review2", "auditor")).status, 200);
+  assert.equal((await call("user_review2", "/admin/roles")).status, 403);
+  assert.equal((await give("user_admin1", "user_review2", "admin")).status, 200);
+  assert.equal((await remove("user_admin1", "user_review2")).status, 200);
+  assert.equal((await call("user_review2", "/admin/roles")).status, 401);
+  // If the main admin's account goes, the panel is not left without one.
+  await eraseUser(env.DB, "user_admin1");
+  assert.equal((await call("user_admin2", "/admin/roles")).data.isMain, true);
+  assert.equal((await call("user_admin1", "/admin/me")).data.canSetup, false);
 });
 
 test("a switch shuts out one role until it is turned back on", async () => {
