@@ -458,9 +458,15 @@ export default function RemoteApp() {
                 </a>
               </section>
             )}
-            <a className="eco-card eco-class" href="https://bulbul-class.marwanbarbood.com">
-              <span className="eco-brand" role="img" aria-label="بلبل class"><img src="./redesign/brand/bulbul-head.png" alt="" /><strong>class</strong></span>
-            </a>
+            {route !== "#online" && (
+              <section id="class-card" aria-labelledby="class-promo-title">
+                <a className="guess-promo-card class-promo" href="https://bulbul-class.marwanbarbood.com">
+                  <h2 id="class-promo-title">بلبل CLASS</h2>
+                  <span className="class-logo" aria-hidden="true"><img src="./redesign/brand/bulbul-head.png" alt="" width="396" height="517" /><strong>class</strong></span>
+                  <span className="guess-promo-button">العب</span>
+                </a>
+              </section>
+            )}
           </div>
           {route === "#online" && (<>
           <section className="panel" id="online-setup">
