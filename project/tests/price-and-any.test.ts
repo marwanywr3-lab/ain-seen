@@ -117,7 +117,9 @@ test("the second content migration brings the stored bank to the bundled one, an
   db.exec("PRAGMA foreign_keys=ON");
   db.exec(read("../migrations/0039_prices_medicine_letters.sql"));
   const stored = (where: string) => (db.prepare(`SELECT payload FROM questions WHERE ${where} ORDER BY id`).all() as { payload: string }[]).map((r) => JSON.parse(r.payload));
-  assert.deepEqual(stored("source='bank' AND id>331000 AND id<900000"), JSON.parse(read("../src/questions.json")).filter((q: { id: number }) => q.id > 331000).sort((a: { id: number }, b: { id: number }) => a.id - b.id));
+  // Categories that became pictures only later on have no written questions left in the bundled bank.
+  const picturesOnly = new Set(bank.filter((q) => q.id > 340000 && q.id < 350000).map((q) => q.categoryId));
+  assert.deepEqual(stored("source='bank' AND id>331000 AND id<340000").filter((q: { categoryId: string }) => !picturesOnly.has(q.categoryId)), JSON.parse(read("../src/questions.json")).filter((q: { id: number }) => q.id > 331000 && q.id < 340000).sort((a: { id: number }, b: { id: number }) => a.id - b.id));
   const special = JSON.parse(JSON.stringify(bundledSpecials().filter((q) => ["letters-ar", "letters-en", "any"].includes(q.categoryId)).sort((a, b) => a.id - b.id)));
   assert.deepEqual(stored("id>=900000"), special);
   assert.deepEqual(stored("id=301128")[0], JSON.parse(JSON.stringify(moved)));
