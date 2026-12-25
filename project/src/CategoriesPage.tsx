@@ -18,7 +18,6 @@ export function CategoriesPage({ onPlay }: { onPlay: (mode: PlayMode, ids: strin
         <h1>الفئات</h1>
         <a href="#">الرئيسية</a>
       </div>
-      <p><a className="hero-action" href="#trial">جرّب سؤال من أي فئة</a></p>
       <p>تصفّح الفئات واحفظ مفضلتك، أو حدد كم فئة تبغى واخترها وانتقل للعب.</p>
       <section className="panel match-settings"><Slider label="عدد الفئات" min={MIN_CHOICES} max={MAX_CHOICES} unit="فئة" value={count} onChange={setCount} /></section>
       <CategoryPicker value={ids} count={count} onCount={setCount} onChange={(next) => { setIds(next); setChoosing(false); }}>

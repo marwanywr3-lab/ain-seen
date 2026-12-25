@@ -1,7 +1,7 @@
 import { ReportButton } from "./ReportButton";
 import { ShareResult } from "./ShareResult";
 import { useEffect, useRef, useState } from "react";
-import { categories, DEFAULT_CHOICES, DEFAULT_QUESTION_COUNT, MAX_CHOICES, MIN_CHOICES, choiceImage, perTier, poolIds, POINTS, QUESTION_COUNTS, SOLO_SECONDS_PER_QUESTION } from "./catalog";
+import { categories, DEFAULT_CHOICES, DEFAULT_QUESTION_COUNT, MAX_CHOICES, MIN_CHOICES, choiceImage, perTier, poolIds, POINTS, QUESTION_COUNTS, SOLO_SECONDS_PER_QUESTION, type Category } from "./catalog";
 import { askedAges, freshest, HOLD_LIMIT, type Question, questionTitle } from "./engine";
 import { ChessBoard } from "./ChessBoard";
 import { moveOf, moveText } from "./chess-moves";
@@ -12,6 +12,7 @@ import { useOneGame } from "./auth-token";
 import { CategorySections } from "./CategoryGroups";
 import { Slider } from "./MatchSettings";
 import { TrialMark } from "./TrialDialog";
+import { HeartMark, useHearts } from "./Hearts";
 import { clearHandedCategories, handedCategories } from "./picked";
 
 type Stage = "loading" | "selecting" | "playing" | "finished";
@@ -59,6 +60,7 @@ function timeText(seconds: number) {
 }
 
 export function SoloChallenge({base}:{base:string}) {
+  const hearts = useHearts();
   const [bank, setBank] = useState<Question[] | null>(null);
   const [loadError, setLoadError] = useState("");
   const starting = useRef(false);
@@ -176,6 +178,26 @@ export function SoloChallenge({base}:{base:string}) {
     }
   };
 
+  const card = (category: Category) => {
+    const selected = selectedIds.includes(category.id);
+    return (
+      <div className="trial-cell" key={category.id}>
+      <button
+        type="button"
+        className={selected ? "solo-category-choice chosen" : "solo-category-choice"}
+        aria-pressed={selected}
+        disabled={!selected && missing <= 0}
+        onClick={() => setSelectedIds((current) => selected ? current.filter((id) => id !== category.id) : [...current, category.id])}
+      >
+        <img src={choiceImage(category)} alt="" loading="lazy" width="96" height="96" />
+        <span>{selected && <i aria-hidden="true">✓</i>}{category.name.replace(/ \([A-Za-z0-9 ]+\)$/, "")}</span>
+      </button>
+      <TrialMark id={category.id} name={category.name} />
+      <HeartMark id={category.id} name={category.name} hearts={hearts} />
+      </div>
+    );
+  };
+
   return (
     <main className="solo-page">
       <a className="solo-back" href="#">العودة للقائمة الرئيسية</a>
@@ -197,25 +219,8 @@ export function SoloChallenge({base}:{base:string}) {
             selected={selectedIds}
             gridClass="solo-category-grid"
             wrapperClass="solo-groups"
-            renderCard={(category) => {
-              const selected = selectedIds.includes(category.id);
-              return (
-                <div className="trial-cell" key={category.id}>
-                <button
-                  type="button"
-                  className={selected ? "solo-category-choice chosen" : "solo-category-choice"}
-                  aria-pressed={selected}
-                  disabled={!selected && missing <= 0}
-                  onClick={() => setSelectedIds((current) => selected ? current.filter((id) => id !== category.id) : [...current, category.id])}
-                >
-                  <img src={choiceImage(category)} alt="" loading="lazy" width="96" height="96" />
-                  <span>{category.name.replace(/ \([A-Za-z0-9 ]+\)$/, "")}</span>
-                  <b aria-hidden="true">{selected ? "✓" : "+"}</b>
-                </button>
-                <TrialMark id={category.id} name={category.name} />
-                </div>
-              );
-            }}
+            favorites={{ choices: hearts.choices.filter((c) => categories.some((x) => x.id === c.id)), card: (c) => card(c as Category) }}
+            renderCard={card}
             renderSoon={(category) => (
               <button type="button" key={category.id} className="solo-category-choice upcoming" disabled title="تُفتح هذه الفئة بعد إضافة أسئلتها">
                 <img src={category.image} alt="" loading="lazy" width="96" height="96" />

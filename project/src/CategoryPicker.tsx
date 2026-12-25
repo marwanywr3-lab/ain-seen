@@ -6,6 +6,7 @@ import { useAccountLibrary } from "./account";
 import { CategorySections } from "./CategoryGroups";
 import { ListDialog } from "./ListDialog";
 import { TrialMark } from "./TrialDialog";
+import { HeartMark, useHearts } from "./Hearts";
 /** «تخصيص» of the chosen lists; left out where no match is being set up. */
 export interface ListSettings { questionCount: number; value: ListOptions; onChange: (options: ListOptions) => void }
 type FavoriteGroup = { id: string; name: string; categories: string[] };
@@ -55,6 +56,7 @@ export function CategoryPicker({
   // Challenges with nested categories (the general «بدون صوت») that the player has expanded.
   const [expanded, setExpanded] = useState<string[]>([]);
   const mine = useCountry();
+  const hearts = useHearts();
   const full = value.length >= limit;
   const over = value.length - limit;
   const [customizing, setCustomizing] = useState<string | null>(null);
@@ -107,7 +109,7 @@ export function CategoryPicker({
         </button>
       </div>
       <details className="favorites-panel">
-        <summary>⭐ المفضلة {favorites.length > 0 && <small>({favorites.length.toLocaleString("ar-SA")})</small>}</summary>
+        <summary>⭐ مجموعات المفضلة {favorites.length > 0 && <small>({favorites.length.toLocaleString("ar-SA")})</small>}</summary>
         <div className="favorites-controls" aria-label="مجموعات الفئات المفضلة">
         <label>اسم المجموعة <input value={favoriteName} maxLength={40} placeholder="مثال: جلسة العائلة" onChange={e => setFavoriteName(e.target.value)} /></label>
         <button type="button" disabled={disabled || !account.ready || !validChoiceCount(value.length) || !favoriteName.trim()} onClick={async () => {
@@ -137,6 +139,7 @@ export function CategoryPicker({
           <CategorySections
             selected={value}
             gridClass="category-choices"
+            favorites={{ choices: hearts.choices, card: (c) => card(c.id, c.name.replace(/ \([A-Za-z0-9 ]+\)$/, ""), choiceImage(c), "") }}
             first={mine.signedIn && mine.country ? { name: `فئات ${mine.country.name}`, icon: "📍", ids: mine.country.categories } : undefined}
             before={(shows, section) => {
               // One list holds every challenge. «بدون صوت (عام)» carries its specialised categories, shown once it is opened.
@@ -283,10 +286,10 @@ export function CategoryPicker({
         title={shut ? "هذي الفئة تحتاج مقدم يحكم بين الفريقين" : title}
       >
         <img src={image} alt="" loading="lazy" width="100" height="100" />
-        <span>{name}{shut && <small>تحتاج مقدم</small>}</span>
-        <b aria-hidden="true">{checked ? "✓" : shut ? "🔒" : "+"}</b>
+        <span>{(checked || shut) && <i aria-hidden="true">{checked ? "✓" : "🔒"}</i>}{name}{shut && <small>تحتاج مقدم</small>}</span>
       </button>
       <TrialMark id={id} name={name} />
+      <HeartMark id={id} name={name} hearts={hearts} />
       </div>
     );
   }

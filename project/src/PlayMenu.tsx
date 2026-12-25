@@ -6,7 +6,6 @@ const MODES: [string, string, string][] = [
   ["العب أوفلاين", "شاشة واحدة للمجموعة", "#offline"],
   ["تحدي فردي", "لحالك ضد الوقت", "#solo"],
   ["تحدي اليوم", "فئتين جديدة كل يوم، والأسرع يتصدر", "#daily"],
-  ["جرّب فئة", "سؤال واحد من أي فئة", "#trial"],
 ];
 
 /** One wide button under the banner; the ways to play open over the page. */
