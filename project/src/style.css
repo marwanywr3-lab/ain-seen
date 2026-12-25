@@ -1924,3 +1924,5 @@ button.heart-mark { right:auto; left:0; }
 .heart-mark path { fill:none; stroke:#d6334c; stroke-width:2.2; stroke-linejoin:round; }
 .heart-mark.on path { fill:#d6334c; }
 .trial-cell span > i { margin-inline-end:6px; font-style:normal; }
+/* The emailed sign-in code reads left to right, also on this right-to-left page. */
+.cl-otpCodeFieldInputContainer { direction:ltr; }

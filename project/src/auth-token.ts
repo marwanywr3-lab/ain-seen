@@ -1,4 +1,5 @@
 import { api } from "./client";
+import { appText } from "./app-text";
 
 /**
  * Lets code outside the Clerk provider (the room screen) ask for the signed-in account's token.
@@ -24,7 +25,7 @@ export const GAMES_CHANGED = "bulbul-games-changed";
  */
 export async function useOneGame(base: string, replayOf?: string): Promise<void> {
   const token = await currentToken();
-  if (!token) throw Error("سجّل الدخول وفعّل كودًا لتبدأ اللعب.");
+  if (!token) throw Error(appText("سجّل الدخول وفعّل كودًا لتبدأ اللعب."));
   await api(base, "/account/play", { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ replayOf }) });
   window.dispatchEvent(new Event(GAMES_CHANGED));
 }

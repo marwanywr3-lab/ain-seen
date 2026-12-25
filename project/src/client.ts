@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { RoomView, RoomCommand } from "./protocol";
 import { readServiceUrl } from "./service-config";
 import { currentToken } from "./auth-token";
+import { appText } from "./app-text";
 export const apiDefault =
   import.meta.env.VITE_API_URL || (import.meta.env.DEV ? "/api" : "");
 export function useServiceUrl() {
@@ -54,7 +55,7 @@ export async function api<T>(
   } catch {
     throw Error("الخدمة لم ترجع استجابة صالحة");
   }
-  if (!response.ok) throw Error(data.error || "تعذر الاتصال");
+  if (!response.ok) throw Error(appText(data.error || "تعذر الاتصال"));
   return data as T;
 }
 /** Stops or resumes the time of a room for this device's report or suggestion. It is sent again when the connection fails. */
