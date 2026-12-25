@@ -5,6 +5,7 @@ import { useServiceUrl } from "./client";
 import { clearCachedOwner } from "./library-cache";
 import { POLICY_VERSION } from "./legal";
 import { RedeemCode } from "./RedeemCode";
+import { playStore } from "./app-text";
 
 const legalLinks = <><a href="./privacy.html" target="_blank" rel="noopener noreferrer">سياسة الخصوصية</a> و<a href="./terms.html" target="_blank" rel="noopener noreferrer">شروط الاستخدام</a></>;
 
@@ -96,7 +97,7 @@ function MyDataInner() {
   return <main className="panel account-data" dir="rtl">
     <h1>بياناتي</h1>
     <p>تحكم في بيانات حسابك. اطّلع على {legalLinks}.</p>
-    <RedeemCode />
+    {!playStore && <RedeemCode />}
     <section>
       <h2>تحميل بياناتي</h2>
       <p>ملف JSON فيه بيانات حسابك الأساسية، والمفضلة والمباريات المحفوظة، وسجل موافقتك، واقتراحات الأسئلة المرتبطة ببريدك.</p>

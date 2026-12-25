@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, useServiceUrl } from "./client";
 import { currentToken, GAMES_CHANGED } from "./auth-token";
+import { appText } from "./app-text";
 
 type Pack = { package: string; games: number | null; used: number; granted_at: number };
 
@@ -32,7 +33,7 @@ export function GamesLeft() {
 
   if (error) return <p role="alert">{error}</p>;
   if (!packs) return <p role="status">جارٍ تحميل ألعابك المتبقية…</p>;
-  if (packs.length === 0) return <section className="games-left"><p>ما عندك ألعاب. اشترِ باقة أو فعّل كودًا لتبدأ اللعب.</p></section>;
+  if (packs.length === 0) return <section className="games-left"><p>{appText("ما عندك ألعاب. اشترِ باقة أو فعّل كودًا لتبدأ اللعب.")}</p></section>;
   return (
     <section className="games-left" aria-label="الألعاب المتبقية">
       {packs.filter((p) => p.games !== 0).map((p) => {

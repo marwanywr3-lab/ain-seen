@@ -1,6 +1,9 @@
 import { api } from "./client";
 import { GAMES_CHANGED } from "./auth-token";
 import { gamesWord, playAccountId } from "./play-products";
+import { playStore } from "./app-text";
+
+export { playStore };
 
 /** What the Android app offers the page (PlayBilling.kt). Answers come back through window.__bulbulPlay. */
 type AppBridge = {
@@ -16,9 +19,6 @@ type PlayEvents = { prices(list: { id: string; price?: string; reason?: string }
 declare global {
   interface Window { BulbulApp?: AppBridge; __bulbulPlay?: PlayEvents }
 }
-
-/** True in the Android app that sells through Google Play. There, no other way to pay may be shown. */
-export const playStore = typeof window !== "undefined" && typeof window.BulbulApp?.buy === "function";
 
 /** Null until the store answers; a package missing from the answer cannot be bought now. */
 let prices: Map<string, string> | null = null;
