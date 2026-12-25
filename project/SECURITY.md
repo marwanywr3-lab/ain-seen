@@ -33,7 +33,7 @@
 | `CLOUDFLARE_API_TOKEN` و`CLOUDFLARE_ACCOUNT_ID` و`D1_DATABASE_ID` | أسرار GitHub Actions لنشر الـ Worker | لوحة Cloudflare ← My Profile ← API Tokens ← Roll، ثم حدّث السر في GitHub ← Settings ← Secrets |
 | `RESEND_API_KEY` | الـ Worker: تنبيهات اقتراح الأسئلة (قد يكون محفوظًا أيضًا في D1 جدول `question_settings` بمفتاح `notification_api_key`) | لوحة Resend ← API Keys، ثم `npx wrangler secret put RESEND_API_KEY` وامسح المحفوظ في D1 إن وُجد |
 | `AI_PRECHECK_API_KEY` | الـ Worker: الفحص الآلي الاختياري (قد يكون في D1 بمفتاح `ai_precheck_api_key`) | لوحة Google AI Studio، ثم `npx wrangler secret put AI_PRECHECK_API_KEY` وامسح المحفوظ في D1 إن وُجد |
-| دخول لوحة الإدارة | حساب بلبل (Clerk) + صلاحيته في D1 جدول `admin_roles` | احمِ حساب الأدمن في Clerk بكلمة مرور قوية وتحقق بخطوتين. لنقل صلاحية الأدمن: احذف صفه من `admin_roles` وضع هاش SHA-256 لرمز عشوائي جديد في `question_settings` بمفتاح `admin_setup_hash`، ثم فعّله مرة واحدة من صفحة الإدارة |
+| دخول لوحة الإدارة | حساب بلبل (Clerk) + صلاحيته في D1 جدول `admin_roles` | احمِ حساب الأدمن في Clerk بكلمة مرور قوية وتحقق بخطوتين. الأدمن الأساسي هو أول أدمن، وهو وحده يضيف الأدمن ويزيله. إذا انحذف صفه من `admin_roles` صار الأدمن الأقدم بعده هو الأساسي. وإذا ما بقي أي أدمن: ضع هاش SHA-256 لرمز عشوائي جديد في `question_settings` بمفتاح `admin_setup_hash`، ثم فعّله مرة واحدة من صفحة الإدارة |
 | `DEV_ADMIN_TOKEN` | للتطوير المحلي فقط | يجب ألا يُضبط في الإنتاج |
 | مفاتيح الغرف (host/red/blue وأعضاء) | تُولَّد لكل غرفة وتُحذف مع الغرفة بعد ٢٤ ساعة | لا حاجة لتدويرها؛ لإبطالها احذف الغرفة |
 
