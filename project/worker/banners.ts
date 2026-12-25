@@ -1,3 +1,5 @@
+import { refuse, type Staff } from "./roles.ts";
+
 /** Banners of the welcome and home pages. Images are small (resized in the browser) and kept in D1 as data URLs. */
 export const MAX_BANNERS = 8;
 const MAX_IMAGE = 450_000;
@@ -36,7 +38,7 @@ export function cleanBanner(input: unknown) {
   return { image: cleanImage(value.image), wide: value.wide ? cleanImage(value.wide) : "", link: cleanLink(value.link), ...cleanOptions(value) };
 }
 
-export async function bannerRoutes(req: Request, db: D1Database, isAdmin: () => Promise<boolean>): Promise<Response | null> {
+export async function bannerRoutes(req: Request, db: D1Database, staff: () => Promise<Staff | null>): Promise<Response | null> {
   const { pathname, searchParams } = new URL(req.url);
   if (pathname === "/banners" && req.method === "GET") {
     // A phone never downloads the wide picture, and a computer never downloads both.
@@ -46,7 +48,8 @@ export async function bannerRoutes(req: Request, db: D1Database, isAdmin: () => 
     return json({ banners: rows.results });
   }
   if (pathname !== "/admin/banners" && !pathname.startsWith("/admin/banners/")) return null;
-  if (!(await isAdmin())) return json({ error: "سجّل دخولك للوحة المراجعة أولًا." }, 401);
+  const denied = refuse(await staff(), ["admin"]);
+  if (denied) return denied;
   const list = async () => json({ banners: (await db.prepare("SELECT id,image,wide,link,active,position,stamp,place FROM banners ORDER BY position,id").all()).results });
   if (pathname === "/admin/banners" && req.method === "GET") return list();
   if (req.method !== "POST") return json({ error: "طريقة غير مدعومة" }, 405);

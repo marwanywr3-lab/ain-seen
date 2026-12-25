@@ -1,16 +1,18 @@
 import { DEFAULT_QUESTION_COUNT, hasMime, isMimeGame, selection } from "../src/catalog";
 import { defaultOptions, validOptions, withOptions, type MatchOptions } from "../src/match-options";
-import { createRemoteJWKSet, jwtVerify } from "jose";
 import { saveRoomToD1, removeRoomFromD1, type RoomEvent } from "./persistence";
 import { DurableObject } from "cloudflare:workers";
 import { userLibrary } from "./user-library";
 import { cleanupExpired, privacyRoutes } from "./privacy";
 import { cleanName } from "../src/name-rules";
-import { activeQuestions, questionRoutes, sessionCheck } from "./questions";
+import { activeQuestions, questionRoutes } from "./questions";
 import { imageResponse, loadCatalog, loadSpecials, setOrigin } from "./catalog-store";
 import { bannerRoutes } from "./banners";
 import { accessRoutes, accountOf, takeGame, NO_CODE, NO_GAMES, SIGN_IN } from "./access-codes";
 import { playRoutes } from "./play-billing";
+import { dailyRefunds, packageRoutes } from "./play-refunds";
+import { reviewRoutes } from "./reviews";
+import { roleRoutes, staffOf, type Staff } from "./roles";
 
 import {
   ASKED_LIMIT,
@@ -35,8 +37,6 @@ import {
 interface Env {
   DB: D1Database;
   ROOMS: DurableObjectNamespace<GameRoom>;
-  ACCESS_TEAM_DOMAIN: string;
-  ACCESS_AUD: string;
   ALLOWED_ORIGINS: string;
   DEV_ADMIN_TOKEN?: string;
   ENVIRONMENT?: string;
@@ -153,29 +153,11 @@ async function bank(env: Env): Promise<Bank> {
     revision: 1,
   };
 }
-const jwks = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
-async function isAdmin(req: Request, env: Env) {
-  if (
-    env.ENVIRONMENT === "development" &&
-    env.DEV_ADMIN_TOKEN &&
-    req.headers.get("Authorization") === `Bearer ${env.DEV_ADMIN_TOKEN}`
-  )
-    return true;
-  if (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD) return false;
-  const assertion = req.headers.get("Cf-Access-Jwt-Assertion");
-  if (!assertion) return false;
-  try {
-    const issuer = `https://${env.ACCESS_TEAM_DOMAIN}`;
-    let key = jwks.get(issuer);
-    if (!key) {
-      key = createRemoteJWKSet(new URL(`${issuer}/cdn-cgi/access/certs`));
-      jwks.set(issuer, key);
-    }
-    await jwtVerify(assertion, key, { issuer, audience: env.ACCESS_AUD });
-    return true;
-  } catch {
-    return false;
-  }
+/** Who is behind a request to the panel. The token of local development stands for the admin. */
+async function staff(req: Request, env: Env): Promise<Staff | null> {
+  if (env.ENVIRONMENT === "development" && env.DEV_ADMIN_TOKEN && req.headers.get("Authorization") === `Bearer ${env.DEV_ADMIN_TOKEN}`)
+    return { userId: "local-development", role: "admin", name: "" };
+  return staffOf(req, env.DB);
 }
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
@@ -199,14 +181,17 @@ export default {
     try {
       if (url.pathname === "/health") res = json({ ok: true });
       else {
-        const privacyResponse = await privacyRoutes(req, env);
-        const questionsResponse = privacyResponse ? null : await questionRoutes(req, env, () => isAdmin(req, env));
-        const accessResponse = privacyResponse || questionsResponse ? null : (await accessRoutes(req, env)) ?? (await playRoutes(req, env));
-        const bannerResponse = privacyResponse || questionsResponse || accessResponse ? null : await bannerRoutes(req, env.DB, async () => (await sessionCheck(req, env.DB)) || (await isAdmin(req, env)));
-        if (privacyResponse) res = privacyResponse;
-        else if (questionsResponse) res = questionsResponse;
-        else if (accessResponse) res = accessResponse;
-        else if (bannerResponse) res = bannerResponse;
+        const who = () => staff(req, env);
+        const answered =
+          (await privacyRoutes(req, env)) ??
+          (await roleRoutes(req, env, who)) ??
+          (await reviewRoutes(req, env.DB, who)) ??
+          (await questionRoutes(req, env, who)) ??
+          (await accessRoutes(req, env)) ??
+          (await playRoutes(req, env)) ??
+          (await packageRoutes(req, env, who)) ??
+          (await bannerRoutes(req, env.DB, who));
+        if (answered) res = answered;
         else if (url.pathname === "/account/library") res = await userLibrary(req, env.DB);
       else if (url.pathname === "/rooms" && req.method === "POST") {
         const limit = await env.CREATE_LIMITER.limit({
@@ -297,10 +282,10 @@ export default {
         if (req.method === "GET")
           res = json({
             ...(await bank(env)),
-            canEdit: await isAdmin(req, env),
+            canEdit: (await staff(req, env))?.role === "admin",
           });
         else if (req.method === "PUT") {
-          if (!(await isAdmin(req, env)))
+          if ((await staff(req, env))?.role !== "admin")
             return json({ error: "التعديل متاح لمسؤول الأسئلة فقط" }, 401);
           const v = (await body(req)) as Record<string, unknown>;
           const questions = parseQuestions(v.questions);
@@ -343,9 +328,9 @@ export default {
     headers.set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
     return new Response(res.body, { status: res.status, headers });
   },
-  // Daily cleanup (Cron Trigger in wrangler.jsonc): expired rooms and admin sessions.
+  // Every day (Cron Trigger in wrangler.jsonc): expired rooms go, and Google is asked for refunds.
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
-    ctx.waitUntil(cleanupExpired(env.DB));
+    ctx.waitUntil(Promise.allSettled([cleanupExpired(env.DB), dailyRefunds(env)]));
   },
 } satisfies ExportedHandler<Env>;
 export class GameRoom extends DurableObject<Env> {

@@ -44,6 +44,13 @@ export async function eraseUser(db: D1Database, userId: string, emails: string[]
     db.prepare("UPDATE access_codes SET redeemed_by='erased' WHERE redeemed_by=?").bind(userId),
     // The purchase stays used (so it cannot be claimed again) but no longer points at the account.
     db.prepare("UPDATE play_purchases SET user_id='erased',order_id=NULL WHERE user_id=?").bind(userId),
+    db.prepare("DELETE FROM play_accounts WHERE user_id=?").bind(userId),
+    db.prepare("DELETE FROM admin_roles WHERE user_id=?").bind(userId),
+    db.prepare("DELETE FROM admin_requests WHERE user_id=?").bind(userId),
+    db.prepare("DELETE FROM review_edits WHERE report_id IN (SELECT id FROM review_reports WHERE user_id=? AND status='draft')").bind(userId),
+    db.prepare("DELETE FROM review_reports WHERE user_id=? AND status='draft'").bind(userId),
+    // Suggestions already sent are about questions, and stay without the person.
+    db.prepare("UPDATE review_reports SET user_id='erased',name='' WHERE user_id=?").bind(userId),
     ...emails.map((email) => db.prepare("UPDATE questions SET submitter_name=NULL,submitter_email=NULL,show_name=0 WHERE lower(submitter_email)=?").bind(email.toLowerCase())),
     ...emails.map((email) => db.prepare("DELETE FROM category_suggestions WHERE lower(email)=?").bind(email.toLowerCase())),
   ];
@@ -121,7 +128,10 @@ export async function privacyRoutes(req: Request, env: PrivacyEnv, verify: Verif
     const library = await env.DB.prepare("SELECT kind,item_id,payload,updated_at FROM user_library WHERE user_id=? ORDER BY kind,item_id").bind(userId).all<{ kind: string; item_id: string; payload: string; updated_at: number }>();
     const consents = await env.DB.prepare("SELECT policy_version,accepted_at FROM account_consents WHERE user_id=?").bind(userId).all();
     const entitlements = await env.DB.prepare("SELECT package,granted_at FROM user_entitlements WHERE user_id=?").bind(userId).all();
-    const purchases = await env.DB.prepare("SELECT product_id,games,order_id,created_at FROM play_purchases WHERE user_id=?").bind(userId).all();
+    const purchases = await env.DB.prepare("SELECT product_id,games,debt,order_id,created_at,refunded_at,refund_used FROM play_purchases WHERE user_id=?").bind(userId).all();
+    const refunds = await env.DB.prepare("SELECT owed,refunds,blocked,updated_at FROM play_accounts WHERE user_id=?").bind(userId).first();
+    const role = await env.DB.prepare("SELECT role,name,created_at FROM admin_roles WHERE user_id=?1 UNION ALL SELECT 'request',name,created_at FROM admin_requests WHERE user_id=?1").bind(userId).first();
+    const reviews = await env.DB.prepare("SELECT r.id,r.status,r.created_at,r.sent_at,e.question_id,e.draft FROM review_reports r JOIN review_edits e ON e.report_id=r.id WHERE r.user_id=?").bind(userId).all<{ draft: string }>();
     const suggestions = emails.length
       ? await env.DB.prepare(`SELECT id,status,created_at,submitter_name,submitter_email,payload FROM questions WHERE lower(submitter_email) IN (${emails.map(() => "?").join(",")})`).bind(...emails).all<{ payload: string }>()
       : { results: [] };
@@ -147,6 +157,9 @@ export async function privacyRoutes(req: Request, env: PrivacyEnv, verify: Verif
       consents: consents.results,
       entitlements: entitlements.results,
       playPurchases: purchases.results,
+      playRefunds: refunds,
+      adminRole: role,
+      reviewSuggestions: reviews.results.map((r) => ({ ...r, draft: JSON.parse(r.draft) })),
       suggestions: suggestions.results.map((r) => ({ ...r, payload: JSON.parse(r.payload) })),
     });
   }
@@ -161,7 +174,7 @@ export async function privacyRoutes(req: Request, env: PrivacyEnv, verify: Verif
   return json({ ok: true, clerkDeleted });
 }
 
-/** Safety net for the room alarms: expired rooms (their teams, members, audit and events go with them) and expired admin sessions. */
+/** Safety net for the room alarms: expired rooms (their teams, members, audit and events go with them) and the admin sessions of the old sign-in. */
 export async function cleanupExpired(db: D1Database, now = Date.now()): Promise<void> {
   await db.batch([
     db.prepare("DELETE FROM game_rooms WHERE expires_at < ?").bind(now),

@@ -4,6 +4,7 @@ import { isSpecial } from "../src/special-content.ts";
 import { adminContent } from "./admin-content.ts";
 import { keepSpecials, loadCatalog, loadSpecials, playable, publicItems, type QuestionRow } from "./catalog-store.ts";
 import { REPORT_DETAILS, reasonName } from "../src/report-reasons.ts";
+import { refuse, type Staff } from "./roles.ts";
 
 interface QuestionEnv {
   DB: D1Database;
@@ -13,9 +14,7 @@ interface QuestionEnv {
   AI_PRECHECK_MODEL?: string;
   RESEND_API_KEY?: string;
   AIN_SEEN_EMAIL_FROM?: string;
-  ADMIN_SETUP_OPEN?: string;
 }
-type AdminCheck = () => Promise<boolean>;
 const ownerEmail = "barboodmarwan@gmail.com";
 const json = (value: unknown, status = 200) => Response.json(value, { status });
 /** Every question in play, under the present names of its category; those without choices apart from the bank. */
@@ -130,32 +129,7 @@ async function precheck(question: Question, env: QuestionEnv) {
     return { status: "error", notes: "تعذر الاتصال بخدمة الفحص الآلي." };
   }
 }
-async function admin(req: Request, check: AdminCheck) {
-  if (!(await check())) return json({ error: "سجّل دخولك للوحة المراجعة أولًا." }, 401);
-  return null;
-}
-const b64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
-const unb64 = (text: string) => Uint8Array.from(atob(text.replaceAll("-", "+").replaceAll("_", "/") + "=".repeat((4 - text.length % 4) % 4)), (char) => char.charCodeAt(0));
-async function passwordHash(password: string, salt: Uint8Array) {
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
-  return b64(new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", salt, iterations: 100000, hash: "SHA-256" }, key, 256)));
-}
-async function sha256(value: string) { return b64(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)))); }
-export async function sessionCheck(req: Request, db: D1Database) {
-  const auth = req.headers.get("Authorization") || "";
-  const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-  if (token.length < 40) return false;
-  const hash = await sha256(token);
-  const row = await db.prepare("SELECT expires_at FROM question_admin_sessions WHERE token_hash=?").bind(hash).first<{expires_at:number}>();
-  if (!row) return false;
-  if (row.expires_at <= Date.now()) {
-    await db.prepare("DELETE FROM question_admin_sessions WHERE token_hash=?").bind(hash).run();
-    return false;
-  }
-  return true;
-}
-function validPassword(value: unknown): value is string { return typeof value === "string" && value.length >= 12 && value.length <= 128; }
-export async function questionRoutes(req: Request, env: QuestionEnv, isAdmin: AdminCheck): Promise<Response | null> {
+export async function questionRoutes(req: Request, env: QuestionEnv, staff: () => Promise<Staff | null>): Promise<Response | null> {
   const url = new URL(req.url);
   if (url.pathname === "/questions" && req.method === "GET") {
     const active = await activeQuestions(env.DB);
@@ -218,55 +192,11 @@ export async function questionRoutes(req: Request, env: QuestionEnv, isAdmin: Ad
     await notifyOwner(env, "بلاغ عن سؤال في بلبل", `السبب: ${reasonName(reason)}\nالتفاصيل: ${details || "لم تُكتب"}\nالفئة: ${category}\nرقم السؤال: ${questionId}\nالسؤال: ${question}\nالإجابة: ${answer || "غير معروضة للمبلّغ"}`);
     return json({ ok: true }, 201);
   }
-  if (url.pathname === "/admin/auth/status" && req.method === "GET") {
-    const row = await env.DB.prepare("SELECT value FROM question_settings WHERE key='admin_password_hash'").first<{value:string}>();
-    return json({ initialized: Boolean(row) });
-  }
-  if (url.pathname === "/admin/auth/access-check" && req.method === "GET") {
-    return await isAdmin() ? json({ ok: true }) : json({ error: "تحقق Cloudflare Access غير مكتمل." }, 401);
-  }
-  if (url.pathname === "/admin/auth/setup" && req.method === "POST") {
-    if (env.ADMIN_SETUP_OPEN !== "true" && !(await isAdmin())) return json({ error: "الدخول غير متاح." }, 401);
-    const existing = await env.DB.prepare("SELECT value FROM question_settings WHERE key='admin_password_hash'").first<{value:string}>();
-    if (existing && env.ADMIN_SETUP_OPEN !== "true") return json({ error: "تم إعداد اللوحة مسبقًا." }, 409);
-    if (existing) await env.DB.prepare("DELETE FROM question_settings WHERE key IN ('admin_password_salt','admin_password_hash')").run();
-    const input = await readBody(req);
-    const aiKey = typeof input.apiKey === "string" ? input.apiKey.trim() : "";
-    if (aiKey.length < 8 || aiKey.length > 500) throw Error("أدخل مفتاح API صالحًا");
-    const endpoint = typeof input.url === "string" ? input.url.trim() : "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
-    let parsed: URL;
-    try { parsed = new URL(endpoint); } catch { throw Error("رابط API غير صالح"); }
-    if (parsed.protocol !== "https:" || parsed.username || parsed.password) throw Error("استخدم رابط API آمنًا يبدأ بـ HTTPS");
-    const now = Date.now(), saltBytes = crypto.getRandomValues(new Uint8Array(16));
-    const salt = b64(saltBytes);
-    const bootstrapPassword = b64(crypto.getRandomValues(new Uint8Array(32)));
-    const hashed = await passwordHash(bootstrapPassword, saltBytes);
-    for (const [key,value] of [["admin_password_salt",salt], ["admin_password_hash",hashed], ["ai_precheck_api_key",aiKey], ["ai_precheck_url",endpoint], ["ai_precheck_model",typeof input.model === "string" && input.model.trim() ? input.model.trim() : "gemini-3.8-flash"]] as const) {
-      await env.DB.prepare("INSERT INTO question_settings(key,value,updated_at) VALUES(?,?,?)").bind(key,value,now).run();
-    }
-    const sessionToken = b64(crypto.getRandomValues(new Uint8Array(32)));
-    await env.DB.prepare("INSERT INTO question_admin_sessions(token_hash,created_at,expires_at) VALUES(?,?,?)").bind(await sha256(sessionToken),now,now+7*86400000).run();
-    return json({ ok: true, initialized: true, token: sessionToken, expiresAt: now+7*86400000 });
-  }
-  if (url.pathname === "/admin/auth/login" && req.method === "POST") {
-    const limit = await env.CREATE_LIMITER?.limit({ key: "admin-login:" + (req.headers.get("CF-Connecting-IP") || "local") });
-    if (limit && !limit.success) return json({ error: "محاولات كثيرة، انتظر قليلًا ثم حاول مجددًا." }, 429);
-    await readBody(req);
-    const token = b64(crypto.getRandomValues(new Uint8Array(32)));
-    const hash = await sha256(token), now = Date.now();
-    await env.DB.prepare("INSERT INTO question_admin_sessions(token_hash,created_at,expires_at) VALUES(?,?,?)").bind(hash,now,now+7*86400000).run();
-    return json({ ok: true, token, expiresAt: now+7*86400000 });
-  }
-  if (url.pathname === "/admin/auth/logout" && req.method === "POST") {
-    const auth = req.headers.get("Authorization") || "";
-    const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-    if (token) await env.DB.prepare("DELETE FROM question_admin_sessions WHERE token_hash=?").bind(await sha256(token)).run();
-    return json({ ok: true });
-  }
   if (!url.pathname.startsWith("/admin/content/") && !url.pathname.startsWith("/admin/settings")) return null;
-  const denied = await admin(req, async () => (await sessionCheck(req,env.DB)) || (await isAdmin()));
+  const who = await staff();
+  if (url.pathname.startsWith("/admin/content/")) return refuse(who, ["admin", "auditor", "reviewer"]) ?? adminContent(req, env.DB, who!);
+  const denied = refuse(who, ["admin"]);
   if (denied) return denied;
-  if (url.pathname.startsWith("/admin/content/")) return adminContent(req, env.DB);
   if (url.pathname === "/admin/settings/ai" && req.method === "GET") {
     const settings = await env.DB.prepare("SELECT key,value FROM question_settings WHERE key IN ('ai_precheck_api_key','ai_precheck_url','ai_precheck_model')").all<{key:string;value:string}>();
     const saved = Object.fromEntries(settings.results.map((row) => [row.key, row.value]));

@@ -1,10 +1,11 @@
-// The admin panel: reviewing, reports, suggestions, new questions, categories and lists. Every route here needs an admin session.
+// The admin panel: reviewing, reports, suggestions, new questions, categories and lists. Every route here needs a role.
 import { builtInItems, catalogView, challenges, currentId, mergedItems, mimeGeneral, POINTS, type CatalogItem } from "../src/catalog.ts";
 import { searchKey } from "../src/category-kinds.ts";
 import { layout } from "../src/category-layout.ts";
 import type { Question } from "../src/engine.ts";
 import { awaitsImage, buildQuestion, cleanDraft, draftOf, problems, ruleOf, STORED_IMAGE, storedPath } from "../src/question-rules.ts";
 import { loadCatalog, playable, saveImage, storedItems, type QuestionRow } from "./catalog-store.ts";
+import { refuse, type Staff } from "./roles.ts";
 
 const json = (value: unknown, status = 200) => Response.json(value, { status });
 const field = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
@@ -19,7 +20,7 @@ type Row = QuestionRow & { id: number; category_id: string; status: string; subm
 type Known = { id: string; name: string; parent?: string };
 
 /** Every category a question can be in, whatever its state: drafts and announced ones too. */
-function everyCategory(stored: readonly CatalogItem[]): Map<string, Known> {
+export function everyCategory(stored: readonly CatalogItem[]): Map<string, Known> {
   const view = catalogView(stored, true);
   const known = challenges.filter((c) => c.id !== "mime" && !view.mimes.some((m) => m.id === c.id));
   return new Map([...view.categories, ...view.mimes, ...known].map((c) => [c.id, c]));
@@ -27,7 +28,7 @@ function everyCategory(stored: readonly CatalogItem[]): Map<string, Known> {
 /** Kept until its picture comes. The table knows no state for it, so it waits like a suggestion and is told apart by its mark. */
 const DRAFT = "(status='pending' AND json_extract(payload,'$.needsImage') IS 1)";
 const SUGGESTION = "(status='pending' AND source='player' AND json_extract(payload,'$.needsImage') IS NOT 1)";
-const statusOf = (q: Question) => (awaitsImage(q) ? "pending" : "approved");
+export const statusOf = (q: Question) => (awaitsImage(q) ? "pending" : "approved");
 async function countAll(db: D1Database): Promise<Counts> {
   const rows = await db.prepare(
     `SELECT category_id AS id,points,SUM(status IN ('legacy','approved')) AS total,SUM(status='legacy') AS unreviewed,SUM${SUGGESTION} AS suggestions,SUM${DRAFT} AS drafts FROM questions GROUP BY category_id,points`,
@@ -43,10 +44,16 @@ async function countAll(db: D1Database): Promise<Counts> {
   }
   return counts;
 }
-async function overview(db: D1Database) {
+async function overview(db: D1Database, who: Staff) {
   const stored = await storedItems(db);
   const known = everyCategory(stored);
   const counts = await countAll(db);
+  const sent = who.role === "reviewer" ? null : await db.prepare("SELECT COUNT(*) AS n FROM review_reports WHERE status='sent'").first<{ n: number }>();
+  const reviews = sent?.n ?? 0;
+  const own = who.role === "reviewer" ? await db.prepare("SELECT COUNT(*) AS n FROM review_edits WHERE report_id IN (SELECT id FROM review_reports WHERE user_id=? AND status='draft')").bind(who.userId).first<{ n: number }>() : null;
+  // Players' reports and category ideas are the admin's; suggested questions are not for reviewers.
+  if (who.role === "reviewer") for (const c of Object.values(counts)) c.suggestions = 0;
+  if (who.role !== "admin") return json({ items: stored, counts, orphans: [], openReports: 0, ideas: [], reviews, mine: own?.n ?? 0 });
   const reports = await db.prepare(
     "SELECT r.id,r.question_id,r.category,r.question,r.answer,r.reason,r.details,r.created_at,q.category_id,q.status FROM content_reports r LEFT JOIN questions q ON q.id=r.question_id WHERE r.status='open' ORDER BY r.created_at",
   ).all<{ id: number; question_id: number; category_id: string | null; status: string | null }>();
@@ -58,10 +65,11 @@ async function overview(db: D1Database) {
     if (counts[category]) counts[category].reports++;
   }
   const ideas = await db.prepare("SELECT id,name,email,description,example,created_at FROM category_suggestions WHERE status='open' ORDER BY created_at").all();
-  return json({ items: stored, counts, orphans, openReports: reports.results.length, ideas: ideas.results });
+  return json({ items: stored, counts, orphans, openReports: reports.results.length, ideas: ideas.results, reviews });
 }
 
-async function listOf(db: D1Database, category: string, suggestions: boolean) {
+async function listOf(db: D1Database, category: string, suggestions: boolean, who: Staff) {
+  const admin = who.role === "admin";
   const rows = await db.prepare(
     `SELECT id,category_id,payload,status,source,submitter_name,submitter_email,show_name,ai_check FROM questions WHERE category_id=? AND ${suggestions ? SUGGESTION : `(status IN ('legacy','approved') OR ${DRAFT})`} ORDER BY points,id`,
   ).bind(category).all<Row>();
@@ -77,9 +85,9 @@ async function listOf(db: D1Database, category: string, suggestions: boolean) {
         question,
         reviewed: row.status === "approved",
         ...(row.status === "pending" && !suggestions ? { draft: true } : {}),
-        reports: reports.results.filter((r) => r.question_id === row.id),
-        // The admin sees who sent a suggestion even when players must not.
-        ...(row.source === "player" ? { from: { name: row.submitter_name ?? "", email: row.submitter_email ?? "", showName: Boolean(row.show_name) }, check: row.ai_check } : {}),
+        reports: admin ? reports.results.filter((r) => r.question_id === row.id) : [],
+        // Only the admin sees who sent a suggestion when players must not, and how to reach them.
+        ...(row.source === "player" ? { from: { name: admin || row.show_name ? (row.submitter_name ?? "") : "", email: admin ? (row.submitter_email ?? "") : "", showName: Boolean(row.show_name) }, check: row.ai_check } : {}),
       };
     }),
   });
@@ -90,7 +98,7 @@ const insert = (db: D1Database, q: Question) =>
   db.prepare("INSERT INTO questions(id,category_id,category,points,payload,status,source,created_at,updated_at) VALUES(?,?,?,?,?,?,'admin',?,?)")
     .bind(q.id, q.categoryId, q.category, q.points, JSON.stringify(q), statusOf(q), Date.now(), Date.now());
 /** Dealing with a question deals with what was reported about it. */
-const closeReports = (db: D1Database, id: number) => db.prepare("UPDATE content_reports SET status='closed' WHERE question_id=? AND status='open'").bind(id);
+export const closeReports = (db: D1Database, id: number) => db.prepare("UPDATE content_reports SET status='closed' WHERE question_id=? AND status='open'").bind(id);
 
 function draftFrom(input: unknown) {
   const draft = cleanDraft(input);
@@ -198,16 +206,22 @@ async function saveItem(db: D1Database, id: string | null, input: Record<string,
   return json({ ok: true, id: item.id }, id ? 200 : 201);
 }
 
-/** Runs after the admin session has been checked. */
-export async function adminContent(req: Request, db: D1Database): Promise<Response> {
+/** Runs for someone who has a role; what the role may not do is refused here. */
+export async function adminContent(req: Request, db: D1Database, who: Staff): Promise<Response> {
   const url = new URL(req.url);
   const path = url.pathname.slice("/admin/content".length);
   await loadCatalog(db);
   if (req.method === "GET") {
-    if (path === "/overview") return overview(db);
-    if (path === "/questions") return listOf(db, url.searchParams.get("category") ?? "", url.searchParams.get("suggestions") === "1");
+    if (path === "/overview") return overview(db, who);
+    if (path === "/questions") {
+      const suggestions = url.searchParams.get("suggestions") === "1";
+      return (suggestions ? refuse(who, ["admin", "auditor"]) : null) ?? listOf(db, url.searchParams.get("category") ?? "", suggestions, who);
+    }
     return json({ error: "غير موجود" }, 404);
   }
+  // A reviewer stores a picture for a suggestion and changes nothing else. Categories, lists and players' reports are the admin's.
+  const allowed = refuse(who, path === "/images" ? ["admin", "auditor", "reviewer"] : /^\/(catalog|reports|ideas)(\/|$)/.test(path) ? ["admin"] : ["admin", "auditor"]);
+  if (allowed) return allowed;
   const raw = await req.text();
   if (raw.length > 1_500_000) throw Error("حجم الطلب كبير");
   const input = (raw ? JSON.parse(raw) : {}) as Record<string, unknown>;
@@ -244,7 +258,7 @@ export async function adminContent(req: Request, db: D1Database): Promise<Respon
     await db.batch([
       db.prepare("UPDATE questions SET category_id=?,category=?,points=?,payload=?,status=?,updated_at=? WHERE id=?")
         .bind(question.categoryId, question.category, question.points, JSON.stringify(question), statusOf(question), Date.now(), id),
-      closeReports(db, id),
+      ...(who.role === "admin" ? [closeReports(db, id)] : []),
     ]);
     return json({ ok: true, draft: awaitsImage(question), question: playable({ payload: JSON.stringify(question), source: "admin", submitter_name: null, show_name: 0 }) });
   }
@@ -262,7 +276,7 @@ export async function adminContent(req: Request, db: D1Database): Promise<Respon
   }
   await db.batch([
     db.prepare("UPDATE questions SET status=?,updated_at=? WHERE id=?").bind(one[2] === "reject" ? "rejected" : "approved", Date.now(), id),
-    closeReports(db, id),
+    ...(who.role === "admin" ? [closeReports(db, id)] : []),
   ]);
   return json({ ok: true });
 }

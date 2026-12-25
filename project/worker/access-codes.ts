@@ -77,7 +77,8 @@ export async function accessRoutes(req: Request, env: AccessEnv, verify: Verify 
     if (req.method !== "GET") return json({ error: "طريقة غير مدعومة" }, 405);
     const rows = await env.DB.prepare("SELECT package,games,used,granted_at FROM user_entitlements WHERE user_id=? ORDER BY granted_at").bind(userId).all();
     const { left } = await gamesLeft(env.DB, userId);
-    return json({ packages: rows.results, left });
+    const play = await env.DB.prepare("SELECT owed,blocked FROM play_accounts WHERE user_id=?").bind(userId).first<{ owed: number; blocked: number }>();
+    return json({ packages: rows.results, left, owed: play?.owed ?? 0, blocked: Boolean(play?.blocked) });
   }
 
   // Games played on this device (offline, guessing, mime, solo) use one game when they start.

@@ -1,6 +1,6 @@
 import { importPKCS8, SignJWT } from "jose";
 import { codeHash } from "../src/access-codes.ts";
-import { PLAY_PACKAGE, playAccountId, playProducts } from "../src/play-products.ts";
+import { PLAY_PACKAGE, playAccountId } from "../src/play-products.ts";
 import { verifyUser } from "./user-library.ts";
 
 export interface PlayEnv {
@@ -29,6 +29,8 @@ export interface PlayApi {
   get(token: string): Promise<PlayPurchase | null>;
   /** Marks it as used, so the same package can be bought again. Google refunds a purchase left unused for three days. */
   consume(productId: string, token: string): Promise<void>;
+  /** Purchases whose money was returned in the last 30 days: refunds, cancellations and charge-backs. */
+  voided(): Promise<{ token: string; at: number }[]>;
 }
 
 let access: { value: string; until: number; account: string } | null = null;
@@ -68,10 +70,23 @@ export function googlePlay(secret: string): PlayApi {
       const res = await call(`products/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(token)}:consume`, "POST");
       if (!res.ok) throw Error(`Google Play consume ${res.status}`);
     },
+    async voided() {
+      const list: { token: string; at: number }[] = [];
+      let page = "";
+      do {
+        const res = await call(`voidedpurchases${page && `?token=${encodeURIComponent(page)}`}`, "GET");
+        if (!res.ok) throw Error(`Google Play voidedpurchases ${res.status}`);
+        const data = (await res.json()) as { voidedPurchases?: { purchaseToken?: string; voidedTimeMillis?: string }[]; tokenPagination?: { nextPageToken?: string } };
+        for (const v of data.voidedPurchases ?? []) if (v.purchaseToken) list.push({ token: v.purchaseToken, at: Number(v.voidedTimeMillis) || Date.now() });
+        page = data.tokenPagination?.nextPageToken ?? "";
+      } while (page && list.length < 20_000);
+      return list;
+    },
   };
 }
 
-export type ClaimResult = { ok: true; games: number; fresh: boolean } | { ok: false; status: 400 | 403 | 409; error: string };
+/** `debt`: how many of the games paid for ones played earlier from a refunded purchase. */
+export type ClaimResult = { ok: true; games: number; debt: number; fresh: boolean } | { ok: false; status: 400 | 403 | 409; error: string };
 
 /**
  * Turns one paid purchase into games on this account. Safe to repeat: the games are added once,
@@ -80,7 +95,8 @@ export type ClaimResult = { ok: true; games: number; fresh: boolean } | { ok: fa
 export async function claimPurchase(db: D1Database, play: PlayApi, userId: string, token: string, now = Date.now()): Promise<ClaimResult> {
   const purchase = await play.get(token);
   const line = purchase?.productLineItem?.[0];
-  const product = playProducts.find((p) => p.id === line?.productId);
+  // A hidden package counts too: it may have been bought before it was hidden.
+  const product = line?.productId ? await db.prepare("SELECT id,games FROM play_products WHERE id=?").bind(line.productId).first<{ id: string; games: number }>() : null;
   if (!purchase || !line || !product) return { ok: false, status: 400, error: "عملية الشراء غير معروفة" };
   if (purchase.purchaseStateContext?.purchaseState !== "PURCHASED") return { ok: false, status: 409, error: "الدفع لم يكتمل بعد. تُضاف الألعاب بعد اكتماله." };
   // Missing only when the purchase did not start from our button, such as a promo code used in the Play Store.
@@ -88,21 +104,32 @@ export async function claimPurchase(db: D1Database, play: PlayApi, userId: strin
     return { ok: false, status: 403, error: "هذا الشراء مسجّل لحساب آخر. سجّل الدخول بالحساب الذي اشتريت منه." };
 
   const hash = await codeHash(token);
-  const games = product.games * Math.max(1, line.productOfferDetails?.quantity ?? 1);
-  const [added] = await db.batch([
-    db.prepare("INSERT OR IGNORE INTO play_purchases(token_hash,user_id,product_id,games,order_id,test,created_at) VALUES(?,?,?,?,?,?,?)").bind(hash, userId, product.id, games, purchase.orderId ?? null, purchase.testPurchaseContext ? 1 : 0, now),
-    db.prepare("INSERT OR IGNORE INTO user_entitlements(user_id,code_hash,package,games,granted_at) SELECT user_id,'play:'||token_hash,'play',games,created_at FROM play_purchases WHERE token_hash=? AND user_id=?").bind(hash, userId),
-  ]);
-  const fresh = added?.meta.changes === 1;
-  if (!fresh) {
-    const owner = await db.prepare("SELECT user_id FROM play_purchases WHERE token_hash=?").bind(hash).first<{ user_id: string }>();
-    if (owner?.user_id !== userId) return { ok: false, status: 409, error: "هذا الشراء مستعمل" };
+  const saved = () => db.prepare("SELECT user_id,games,debt,refund_state FROM play_purchases WHERE token_hash=?").bind(hash).first<{ user_id: string; games: number; debt: number; refund_state: number }>();
+  const before = await saved();
+  if (before && before.user_id !== userId) return { ok: false, status: 409, error: "هذا الشراء مستعمل" };
+  if (before?.refund_state) return { ok: false, status: 409, error: "استُرد مبلغ هذا الشراء، فلا تُضاف ألعابه." };
+  if (!before) {
+    // Not marked as used, so Google returns the money by itself within three days.
+    const account = await db.prepare("SELECT blocked FROM play_accounts WHERE user_id=?").bind(userId).first<{ blocked: number }>();
+    if (account?.blocked) return { ok: false, status: 403, error: "الشراء موقوف لهذا الحساب بسبب تكرار الاسترداد، ويعيد Google مبلغ هذا الشراء تلقائيًا. للمراجعة راسل general@marwanbarbood.com" };
   }
+  const games = product.games * Math.max(1, line.productOfferDetails?.quantity ?? 1);
+  // One transaction: the purchase, the debt it pays, and the games that remain of it.
+  const [added] = await db.batch([
+    db.prepare("INSERT OR IGNORE INTO play_purchases(token_hash,user_id,product_id,games,order_id,test,created_at,settled) VALUES(?,?,?,?,?,?,?,0)").bind(hash, userId, product.id, games, purchase.orderId ?? null, purchase.testPurchaseContext ? 1 : 0, now),
+    db.prepare("UPDATE play_purchases SET debt=MIN(games,COALESCE((SELECT owed FROM play_accounts a WHERE a.user_id=play_purchases.user_id),0)) WHERE token_hash=? AND settled=0").bind(hash),
+    db.prepare("INSERT OR IGNORE INTO user_entitlements(user_id,code_hash,package,games,granted_at,used) SELECT user_id,'play:'||token_hash,'play',games,created_at,debt FROM play_purchases WHERE token_hash=? AND settled=0").bind(hash),
+    db.prepare("UPDATE play_accounts SET owed=owed-(SELECT debt FROM play_purchases WHERE token_hash=?1) WHERE user_id=(SELECT user_id FROM play_purchases WHERE token_hash=?1 AND settled=0)").bind(hash),
+    db.prepare("UPDATE play_purchases SET settled=1 WHERE token_hash=?").bind(hash),
+  ]);
+  const fresh = added?.meta.changes === 1, row = (await saved())!;
+  // Two accounts sending the same unmarked purchase at once: the first one has it.
+  if (row.user_id !== userId) return { ok: false, status: 409, error: "هذا الشراء مستعمل" };
   if (line.productOfferDetails?.consumptionState !== "CONSUMPTION_STATE_CONSUMED") {
     // The games are already the player's; the app sends the purchase again next time if this fails.
     try { await play.consume(product.id, token); } catch (e) { console.error("play consume", (e as Error).message); }
   }
-  return { ok: true, games, fresh };
+  return { ok: true, games: row.games, debt: row.debt, fresh };
 }
 
 export async function playRoutes(req: Request, env: PlayEnv, verify: Verify = verifyUser, play?: PlayApi): Promise<Response | null> {
