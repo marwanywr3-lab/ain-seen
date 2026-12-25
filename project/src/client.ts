@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RoomView, RoomCommand } from "./protocol";
 import { readServiceUrl } from "./service-config";
+import { currentToken } from "./auth-token";
 export const apiDefault =
   import.meta.env.VITE_API_URL || (import.meta.env.DEV ? "/api" : "");
 export function useServiceUrl() {
@@ -39,7 +40,8 @@ export async function api<T>(
   if (!base) throw Error("خادم الغرف لم يُنشر أو لم يُربط بالموقع بعد.");
   const headers = new Headers(init.headers);
   if (!headers.has("Content-Type")) headers.set("Content-Type", "application/json");
-  const adminToken = path.startsWith("/admin/") ? sessionStorage.getItem("ain-seen-admin-session") : null;
+  // The panel is opened by the signed-in account; its token is short-lived, so each request asks for it.
+  const adminToken = path.startsWith("/admin/") ? await currentToken() : null;
   if (adminToken) headers.set("Authorization", `Bearer ${adminToken}`);
   const response = await fetch(base.replace(/\/$/, "") + path, {
     ...init,

@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { SignInButton, useAuth } from "@clerk/react";
+import { currentToken, GAMES_CHANGED } from "./auth-token";
+import { api, useServiceUrl } from "./client";
 import { buyOnPlay, playStore, watchPrices } from "./play-billing";
-import { playProducts } from "./play-products";
+import { gamesWord, playProducts, type PlayProduct } from "./play-products";
 import "./welcome.css";
 
 /** Saudi riyal sign (U+20C1, Unicode 17). */
@@ -21,25 +23,69 @@ const Included = () => <ul>
   <li>تحدي التخمين وبدون صوت</li>
 </ul>;
 
-/** The same packages in the Android app: Google's own price and payment, and no other way to pay. */
+/** The refund policy, wherever a package can be bought. */
+const REFUNDS = "./terms.html#refunds";
+export const RefundNote = ({ className }: { className?: string }) => <p className={className}>ترجع لك قيمة الباقة خلال ٧ أيام إذا ما لعبت منها. التفاصيل في <a href={REFUNDS} target="_blank" rel="noopener noreferrer">سياسة الاسترداد</a>.</p>;
+
+/** Whether this account may buy, and what the next purchase pays first. */
+function useBuying(base: string, userId: string | null | undefined) {
+  const [state, setState] = useState({ owed: 0, blocked: false });
+  useEffect(() => {
+    if (!base || !userId) return;
+    let live = true;
+    const load = async () => {
+      try {
+        const token = await currentToken();
+        if (!token) return;
+        const sent = await api<{ owed?: number; blocked?: boolean }>(base, "/account/entitlements", { headers: { Authorization: `Bearer ${token}` } });
+        if (live) setState({ owed: sent.owed ?? 0, blocked: Boolean(sent.blocked) });
+      } catch { /* The server checks again when the purchase arrives. */ }
+    };
+    void load();
+    window.addEventListener(GAMES_CHANGED, load);
+    return () => { live = false; window.removeEventListener(GAMES_CHANGED, load); };
+  }, [base, userId]);
+  return state;
+}
+
+/** The packages in the Android app: the admin's list, with Google's own price and payment, and no other way to pay. */
 function PlayCards() {
   const { userId } = useAuth();
+  const { base } = useServiceUrl();
+  const [products, setProducts] = useState<PlayProduct[] | null>(null);
   const [prices, setPrices] = useState<Map<string, string> | null>(null);
-  useEffect(() => watchPrices(setPrices), []);
-  return <div className="package-cards">
-    {playProducts.map((p, i) => {
+  const [agreed, setAgreed] = useState(false);
+  const { owed, blocked } = useBuying(base, userId);
+  useEffect(() => {
+    if (!base) return;
+    let live = true;
+    api<{ products: PlayProduct[] }>(base, "/packages").then((sent) => live && setProducts(sent.products), () => live && setProducts(playProducts));
+    return () => { live = false; };
+  }, [base]);
+  useEffect(() => (products?.length ? watchPrices(products.map((p) => p.id), setPrices) : undefined), [products]);
+  if (!products) return <p role="status">جارٍ تحميل الباقات…</p>;
+  if (!products.length) return <p role="status">ما فيه باقات للبيع الآن.</p>;
+  if (blocked) return <p role="alert" className="buying-note">الشراء موقوف لحسابك بسبب تكرار استرداد المبالغ. ألعابك الباقية تقدر تلعبها عادي. للمراجعة راسلنا على <a href={`mailto:${BUY_EMAIL}`}>{BUY_EMAIL}</a>.</p>;
+  return <>
+    {owed > 0 && <p role="status" className="buying-note">عليك {gamesWord(owed)} لعبتها من باقة استرجعت مبلغها، وتنخصم من شرائك الجاي.</p>}
+    {userId && <label className="buying-consent"><input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} /><span>أطلب إضافة الألعاب إلى حسابي فورًا، وأعرف أن حقي في استرداد المبلغ بدون سبب ينتهي أول ما ألعب منها، وأوافق على <a href={REFUNDS} target="_blank" rel="noopener noreferrer">سياسة الاسترداد</a>.</span></label>}
+    <div className="package-cards">
+    {products.map((p, i) => {
       const price = prices?.get(p.id);
-      return <article key={p.id} className={i === playProducts.length - 1 ? "package-card best" : "package-card"}>
-        {i === playProducts.length - 1 && <span className="package-badge">الأوفر</span>}
-        <h3><b>{p.games.toLocaleString("ar-SA")}</b> ألعاب</h3>
+      const best = products.length > 1 && i === products.length - 1;
+      return <article key={p.id} className={best ? "package-card best" : "package-card"}>
+        {best && <span className="package-badge">الأوفر</span>}
+        <h3>{gamesWord(p.games)}</h3>
         <p className="package-price"><b className="play-price">{price ?? (prices ? "غير متاح الآن" : "…")}</b></p>
         <Included />
         {userId
-          ? <button type="button" className="package-buy" disabled={!price} onClick={() => void buyOnPlay(p.id, userId)}>اشترِ الباقة</button>
+          ? <button type="button" className="package-buy" disabled={!price || !agreed} onClick={() => void buyOnPlay(p.id, userId)}>{price && !agreed ? "وافق على الشرط أعلاه" : "اشترِ الباقة"}</button>
           : <SignInButton mode="modal"><button type="button" className="package-buy">سجّل الدخول للشراء</button></SignInButton>}
       </article>;
     })}
-  </div>;
+    </div>
+    {!userId && <RefundNote className="buying-note" />}
+  </>;
 }
 
 /** The packages as cards; used by the welcome page and the packages window. */
@@ -58,7 +104,7 @@ export function PackageCards() {
 
 /** How to pay on the website. Google does not allow showing this in the app. */
 export function BuyNote({ className }: { className?: string }) {
-  return playStore ? null : <p className={className}>للشراء راسلنا على <a href={`mailto:${BUY_EMAIL}`}>{BUY_EMAIL}</a>.</p>;
+  return playStore ? null : <><p className={className}>للشراء راسلنا على <a href={`mailto:${BUY_EMAIL}`}>{BUY_EMAIL}</a>.</p><RefundNote className={className} /></>;
 }
 
 /** Opens the package list for everyone (guests included). */

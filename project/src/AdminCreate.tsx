@@ -18,6 +18,8 @@ const Tabs = <T extends string>({ label, value, names, onChange }: { label: stri
 
 export function CreatePage(props: AdminProps) {
   const { data } = props;
+  // Categories and lists, and what players suggest of them, are the admin's.
+  const admin = props.role === "admin";
   const [tab, setTab] = useState<"create" | "suggestions">("create");
   const [part, setPart] = useState<"questions" | "catalog">("questions");
   const [kind, setKind] = useState<"questions" | "categories">("questions");
@@ -28,12 +30,12 @@ export function CreatePage(props: AdminProps) {
       <Tabs label="الإنشاء والاقتراحات" value={tab} onChange={setTab} names={[["create", "إنشاء"], ["suggestions", `الاقتراحات${mark(waiting + data.ideas.length)}`]]} />
       {tab === "create" ? (
         <>
-          <Tabs label="ماذا تنشئ" value={part} onChange={setPart} names={[["questions", "الأسئلة"], ["catalog", "الفئات واللستات"]]} />
+          {admin && <Tabs label="ماذا تنشئ" value={part} onChange={setPart} names={[["questions", "الأسئلة"], ["catalog", "الفئات واللستات"]]} />}
           {part === "questions" ? <NewQuestions {...props} /> : <CatalogPage {...props} />}
         </>
       ) : (
         <>
-          <Tabs label="نوع الاقتراحات" value={kind} onChange={setKind} names={[["questions", `اقتراحات الأسئلة${mark(waiting)}`], ["categories", `اقتراحات الفئات${mark(data.ideas.length)}`]]} />
+          {admin && <Tabs label="نوع الاقتراحات" value={kind} onChange={setKind} names={[["questions", `اقتراحات الأسئلة${mark(waiting)}`], ["categories", `اقتراحات الفئات${mark(data.ideas.length)}`]]} />}
           {kind === "questions" ? <Suggestions {...props} /> : <Ideas {...props} />}
         </>
       )}

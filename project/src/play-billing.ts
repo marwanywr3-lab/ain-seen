@@ -1,6 +1,6 @@
 import { api } from "./client";
 import { GAMES_CHANGED } from "./auth-token";
-import { playAccountId, playProducts } from "./play-products";
+import { gamesWord, playAccountId } from "./play-products";
 
 /** What the Android app offers the page (PlayBilling.kt). Answers come back through window.__bulbulPlay. */
 type AppBridge = {
@@ -24,6 +24,8 @@ export const playStore = typeof window !== "undefined" && typeof window.BulbulAp
 let prices: Map<string, string> | null = null;
 type PriceListener = (next: Map<string, string> | null) => void;
 const priceListeners = new Set<PriceListener>();
+/** The packages the store was asked about since the page opened. */
+const asked = new Set<string>();
 let onPurchases: ((tokens: string[]) => void) | null = null;
 
 if (playStore) {
@@ -37,10 +39,13 @@ if (playStore) {
   };
 }
 
-export function watchPrices(listener: PriceListener): () => void {
+export function watchPrices(ids: readonly string[], listener: PriceListener): () => void {
   priceListeners.add(listener);
+  // Prices of another list say nothing about a package that was not in it.
+  if (prices && ids.some((id) => !asked.has(id))) prices = null;
+  for (const id of ids) asked.add(id);
   listener(prices);
-  window.BulbulApp?.prices?.(JSON.stringify(playProducts.map((p) => p.id)));
+  window.BulbulApp?.prices?.(JSON.stringify(ids));
   return () => { priceListeners.delete(listener); };
 }
 
@@ -57,10 +62,11 @@ export function collectPurchases(base: string, getToken: () => Promise<string | 
     try {
       const session = await getToken();
       if (!session) return;
-      const result = await api<{ games: number; fresh: boolean }>(base, "/account/play-purchase", {
+      const result = await api<{ games: number; debt?: number; fresh: boolean }>(base, "/account/play-purchase", {
         method: "POST", headers: { Authorization: `Bearer ${session}` }, body: JSON.stringify({ token }),
       });
-      if (result.fresh) window.BulbulApp?.message?.(`تم الشراء. أُضيفت ${result.games.toLocaleString("ar-SA")} ألعاب إلى حسابك.`);
+      const debt = result.debt ?? 0, added = result.games - debt;
+      if (result.fresh) window.BulbulApp?.message?.(`تم الشراء. ${added ? `أُضيفت إلى حسابك: ${gamesWord(added)}.` : ""}${debt ? ` خُصم منها ما لعبته من شراء مسترد: ${gamesWord(debt)}.` : ""}`);
       window.dispatchEvent(new Event(GAMES_CHANGED));
     } catch (e) {
       window.BulbulApp?.message?.((e as Error).message);

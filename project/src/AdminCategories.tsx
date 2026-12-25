@@ -3,6 +3,7 @@ import { catalogView, challenges, choiceImage, mergedItems, mimeGeneral, openCat
 import { CategorySections } from "./CategoryGroups";
 import { Dialog } from "./Dialog";
 import type { ReportReason } from "./report-reasons";
+import type { Role } from "./roles";
 
 export interface CategoryCounts { points: Record<number, number>; total: number; unreviewed: number; suggestions: number; reports: number; drafts?: number }
 export interface Report { id: number; question_id: number; category?: string; question?: string; answer?: string; reason: ReportReason; details?: string; created_at: number }
@@ -13,9 +14,13 @@ export interface Overview {
   orphans: Report[];
   openReports: number;
   ideas: Idea[];
+  /** Reviewers' reports that wait for an answer. */
+  reviews?: number;
+  /** What a reviewer has in the report being written. */
+  mine?: number;
 }
 /** What every page of the panel gets: the server, the last overview, and a way to read it again. */
-export interface AdminProps { base: string; data: Overview; refresh: () => Promise<void> }
+export interface AdminProps { base: string; data: Overview; refresh: () => Promise<void>; role: Role }
 export interface AnyCategory { id: string; name: string; parent?: string; image?: string; state?: CatalogState }
 
 export const stateNames: Record<CatalogState, string> = { active: "فعالة", soon: "قريبًا", draft: "مسودة" };

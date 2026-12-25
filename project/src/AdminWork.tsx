@@ -8,6 +8,7 @@ import { questionTitle, type Question } from "./engine";
 import { OpenArt } from "./MatchExtras";
 import { awaitsImage, draftOf, problems } from "./question-rules";
 import { ReviewTools } from "./AdminReviewTools";
+import { EditDiff, reachDraft, type Edit, type Mine } from "./AdminReviews";
 import { reasonName } from "./report-reasons";
 
 /** «المراجعة»، «البلاغات»، «الاقتراحات». */
@@ -20,6 +21,8 @@ interface Entry {
   reports: Report[];
   from?: { name: string; email: string; showName: boolean };
   check?: string | null;
+  /** What this reviewer already suggested for it. */
+  mine?: Edit;
 }
 const words: Record<WorkMode, { open: string; start: string; empty: string }> = {
   review: { open: "فتح", start: "بدء المراجعة", empty: "ما فيه أسئلة هنا." },
@@ -49,7 +52,7 @@ export function ReportNote({ report }: { report: Report }) {
   );
 }
 
-export function CategoryWork({ base, data, refresh, categoryId, mode, onBack }: AdminProps & { categoryId: string; mode: WorkMode; onBack: () => void }) {
+export function CategoryWork({ base, data, refresh, role, categoryId, mode, onBack }: AdminProps & { categoryId: string; mode: WorkMode; onBack: () => void }) {
   const [entries, setEntries] = useState<Entry[] | null>(null);
   const [trial, setTrial] = useState<number | null>(null);
   const [hideReviewed, setHideReviewed] = useState(false);
@@ -60,7 +63,9 @@ export function CategoryWork({ base, data, refresh, categoryId, mode, onBack }: 
   const load = async () => {
     try {
       const sent = await api<{ questions: Entry[]; trial: number | null }>(base, `/admin/content/questions?category=${categoryId}${mode === "suggestions" ? "&suggestions=1" : ""}`);
-      setEntries(mode === "reports" ? sent.questions.filter((e) => e.reports.length) : sent.questions);
+      const own = role === "reviewer" ? (await api<Mine>(base, "/admin/reviews/mine")).edits : [];
+      const questions = sent.questions.map((e) => ({ ...e, mine: own.find((x) => x.questionId === e.question.id) }));
+      setEntries(mode === "reports" ? questions.filter((e) => e.reports.length) : questions);
       setTrial(sent.trial);
       setError("");
     } catch (e) {
@@ -72,7 +77,7 @@ export function CategoryWork({ base, data, refresh, categoryId, mode, onBack }: 
     try { await api(base, `/admin/content/questions/${id}/trial`, { method: "POST" }); setTrial(id); setError(""); } catch (e) { setError((e as Error).message); }
   };
   if (game)
-    return <WorkGame base={base} data={data} refresh={refresh} mode={mode} queue={game.queue} start={game.at} onClose={() => { setGame(null); setEntries(null); void load(); void refresh(); }} />;
+    return <WorkGame base={base} data={data} refresh={refresh} role={role} mode={mode} queue={game.queue} start={game.at} onClose={() => { setGame(null); setEntries(null); void load(); void refresh(); }} />;
   const shown = (entries ?? []).filter((e) => (!hideReviewed || kindOf(e) !== "reviewed") && (!hideSuggested || !e.from));
   // The review starts with what still needs it; when nothing does, it goes through everything.
   const waiting = shown.filter((e) => kindOf(e) !== "reviewed");
@@ -91,7 +96,7 @@ export function CategoryWork({ base, data, refresh, categoryId, mode, onBack }: 
           <span className="work-legend"><i className="reviewed" />تمت مراجعته<i className="unreviewed" />لم يُراجع<i className="reported" />عليه بلاغ<i className="draft" />مسودة</span>
         </div>
       )}
-      {mode === "review" && entries && entries.length > 0 && <ReviewTools base={base} data={data} categoryId={categoryId} shown={shown.map((e) => e.question)} all={entries.map((e) => e.question)} onSaved={() => { void load(); void refresh(); }} />}
+      {mode === "review" && role !== "reviewer" && entries && entries.length > 0 && <ReviewTools base={base} data={data} categoryId={categoryId} shown={shown.map((e) => e.question)} all={entries.map((e) => e.question)} onSaved={() => { void load(); void refresh(); }} />}
       {error && <p className="error" role="alert">{error}</p>}
       {!entries && !error && <p role="status">جارٍ التحميل…</p>}
       {entries && !shown.length && <p className="panel" role="status">{words[mode].empty}</p>}
@@ -102,11 +107,11 @@ export function CategoryWork({ base, data, refresh, categoryId, mode, onBack }: 
             <li key={e.question.id} className={kind} data-question={e.question.id}>
               <div className="work-text">
                 <p>{lineOf(e.question)}</p>
-                <small>{num(e.question.points)} نقطة{kind && ` · ${kindNames[kind]}`}{trial === e.question.id && mode === "review" && " · ⭐ السؤال التجريبي"}{e.from && ` · من ${e.from.name || "مجهول"}`}</small>
+                <small>{num(e.question.points)} نقطة{kind && ` · ${kindNames[kind]}`}{trial === e.question.id && mode === "review" && " · ⭐ السؤال التجريبي"}{e.from && ` · من ${e.from.name || "مجهول"}`}{e.mine && " · 📝 في تقريرك"}</small>
                 {mode !== "suggestions" && e.reports.map((r) => <ReportNote key={r.id} report={r} />)}
               </div>
               <div className="work-buttons">
-                {mode === "review" && !e.draft && trial !== e.question.id && <button type="button" className="quiet" onClick={() => void makeTrial(e.question.id)}>⭐ اجعله التجريبي</button>}
+                {mode === "review" && role !== "reviewer" && !e.draft && trial !== e.question.id && <button type="button" className="quiet" onClick={() => void makeTrial(e.question.id)}>⭐ اجعله التجريبي</button>}
                 <button type="button" onClick={() => setGame({ queue: shown, at: i })}>{words[mode].open}</button>
               </div>
             </li>
@@ -117,7 +122,7 @@ export function CategoryWork({ base, data, refresh, categoryId, mode, onBack }: 
   );
 }
 
-function WorkGame({ base, data, mode, queue, start, onClose }: AdminProps & { mode: WorkMode; queue: Entry[]; start: number; onClose: () => void }) {
+function WorkGame({ base, data, role, mode, queue, start, onClose }: AdminProps & { mode: WorkMode; queue: Entry[]; start: number; onClose: () => void }) {
   const [entries, setEntries] = useState(queue);
   const [at, setAt] = useState(start);
   const [gone, setGone] = useState<number[]>([]);
@@ -154,6 +159,7 @@ function WorkGame({ base, data, mode, queue, start, onClose }: AdminProps & { mo
       </section>
     );
   const { question: q } = entry;
+  const reviewer = role === "reviewer";
   const suggested = Boolean(entry.from) && !entry.reviewed;
   const removed = gone.includes(q.id);
   // A suggestion is accepted as it is only when nothing the admin must fill is missing.
@@ -179,8 +185,9 @@ function WorkGame({ base, data, mode, queue, start, onClose }: AdminProps & { mo
         {q.explanation && <p className="answer-explanation"><b>الشرح:</b> {q.explanation}</p>}
         {suggested && <CheckNote text={entry.check} />}
         {missing.length > 0 && <p className="settings-note" role="status">ما ينقبل مباشرة: {missing.join("، ")}. عدّله أول.</p>}
+        {entry.mine && <div className="edit-list mine-edit"><b>تعديلك المقترح</b><EditDiff base={base} data={data} edit={entry.mine} /></div>}
         {error && <p className="error" role="alert">{error}</p>}
-        {removed ? <p role="status"><b>رُفض هذا السؤال.</b></p> : (
+        {reviewer ? <div className="toolbar work-actions"><button type="button" className="red" onClick={() => setEditing(true)}>{entry.mine ? "تغيير اقتراحي" : "اقتراح تعديل"}</button></div> : removed ? <p role="status"><b>رُفض هذا السؤال.</b></p> : (
           <div className="toolbar work-actions">
             <button type="button" className="ok" disabled={busy || missing.length > 0} onClick={() => void act("approve")}>{suggested ? "قبول السؤال" : entry.reports.length ? "السؤال سليم، أغلق البلاغ" : "السؤال سليم"}</button>
             <button type="button" className="red" disabled={busy} onClick={() => setEditing(true)}>تعديل السؤال</button>
@@ -196,10 +203,18 @@ function WorkGame({ base, data, mode, queue, start, onClose }: AdminProps & { mo
         <QuestionForm
           base={base}
           data={data}
-          title={suggested ? "تعديل الاقتراح قبل قبوله" : "تعديل السؤال"}
-          start={draftOf(q)}
-          saveLabel={suggested ? "حفظ وقبول" : "حفظ التعديل"}
+          title={reviewer ? "اقتراح تعديل" : suggested ? "تعديل الاقتراح قبل قبوله" : "تعديل السؤال"}
+          start={entry.mine ? reachDraft(base, entry.mine.next) : draftOf(q)}
+          saveLabel={reviewer ? "إضافة إلى تقريري" : suggested ? "حفظ وقبول" : "حفظ التعديل"}
           onSave={async (draft) => {
+            if (reviewer) {
+              const { edits } = await api<Mine>(base, `/admin/reviews/mine/${q.id}`, { method: "PUT", body: JSON.stringify({ draft }) });
+              setEditing(false);
+              setEntries((list) => list.map((e, i) => (i === at ? { ...e, mine: edits.find((x) => x.questionId === q.id) } : e)));
+              setError("");
+              setAt(at + 1);
+              return;
+            }
             const { question, draft: waits } = await api<{ question: Question; draft?: boolean }>(base, `/admin/content/questions/${q.id}`, { method: "PUT", body: JSON.stringify({ draft }) });
             setEditing(false);
             done({ question, draft: waits, reviewed: !waits });

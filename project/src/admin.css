@@ -102,3 +102,21 @@
 .edit-list dd { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr)); gap:6px; }
 .edit-list del, .edit-list ins { padding:6px 10px; border-radius:8px; text-decoration:none; white-space:pre-line; }
 .edit-list del { background:#fde8e8; color:#8e1c1c; } .edit-list ins { background:#e2f5e8; color:#14532d; }
+
+.account-code { padding:4px 12px; border-radius:10px; background:#ecf5ff; font-size:20px; letter-spacing:2px; }
+.admin-entry details { margin-top:18px; } .admin-entry summary { cursor:pointer; }
+.question-dashboard .role-switch { display:flex; align-items:center; gap:12px; margin:10px 0; padding:12px 14px; border:1px solid #dbe2ec; border-radius:14px; }
+.question-dashboard .role-switch input { flex:0 0 auto; width:24px; height:24px; margin:0; }
+.role-switch small, .people-list small { display:block; color:#596577; font-weight:400; }
+.people-list { display:grid; gap:8px; margin:12px 0; padding:0; list-style:none; }
+.people-list li { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:12px 14px; border:1px solid #dbe2ec; border-radius:12px; background:#fff; overflow-wrap:anywhere; }
+.people-list li > span:first-child { flex:1 1 220px; min-width:0; }
+.people-list li.blocked { border-color:#e39a9a; background:#fff7f7; }
+.question-dashboard .games-field { display:flex; align-items:center; gap:8px; margin:0; } .question-dashboard .games-field input { width:90px; margin:0; }
+.add-product { display:flex; flex-wrap:wrap; align-items:end; gap:12px; margin:14px 0; } .add-product label { flex:1 1 180px; margin:0; } .add-product button { margin:0; }
+.edit-list.full { max-height:none; margin:12px 0; overflow:visible; }
+.edit-list li.good { border-color:#a9d8bb; background:#f1faf4; }
+.edit-list li > small { color:#596577; }
+.edit-list img { display:block; max-width:100%; max-height:180px; border-radius:8px; }
+.edit-list.mine-edit { padding:12px 14px; border:1px dashed #8a6100; border-radius:12px; background:#fff9e8; }
+.people-list .work-buttons { flex-wrap:wrap; } .people-list .work-buttons button { white-space:nowrap; }

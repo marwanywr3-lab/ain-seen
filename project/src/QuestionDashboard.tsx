@@ -1,66 +1,57 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import { AdminCategories, dateText, num, type AdminProps, type Overview } from "./AdminCategories";
 import { CreatePage } from "./AdminCreate";
+import { PackagesAdmin } from "./AdminPackages";
+import { MyReport, ReviewReports } from "./AdminReviews";
+import { NoEntry } from "./AdminRoles";
 import { SettingsPage } from "./AdminSettings";
 import { CategoryWork, ReportNote } from "./AdminWork";
 import { api } from "./client";
+import { roleNames, type Me, type Role } from "./roles";
 import "./admin.css";
 
-function AdminEntry({base,mode,onReady}:{base:string;mode:"setup"|"login";onReady:()=>void}) {
- const [apiKey,setApiKey]=useState(""),[url,setUrl]=useState("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"),[model,setModel]=useState("gemini-3.8-flash"),[error,setError]=useState(""),[busy,setBusy]=useState(false);
- const submit=async(e:FormEvent)=>{e.preventDefault();setBusy(true);setError("");try{if(mode==="setup"){if(!apiKey.trim())throw Error("أدخل مفتاح API الخاص بفحص الأسئلة");const session=await api<{token:string}>(base,"/admin/auth/setup",{method:"POST",body:JSON.stringify({apiKey,url,model})});sessionStorage.setItem("ain-seen-admin-session",session.token);setApiKey("");onReady();return;}if(!apiKey.trim())throw Error("أدخل مفتاح API");const session=await api<{token:string}>(base,"/admin/auth/login",{method:"POST",body:JSON.stringify({password:apiKey})});sessionStorage.setItem("ain-seen-admin-session",session.token);setApiKey("");onReady();}catch(err){setError((err as Error).message);}finally{setBusy(false);}};
- return <main className="admin-entry" dir="rtl"><img src="./redesign/brand/wordmark-nav.svg" alt="عين سين"/><h1>{mode==="setup"?"إعداد فحص الأسئلة":"دخول الإدارة"}</h1>{mode==="setup"?<p>أدخل مفتاح Gemini ليُحفظ في الخادم ويُستخدم لفحص الأسئلة المقترحة. لا تكتبه في المحادثة.</p>:<p>أدخل مفتاح API للوصول إلى لوحة الإدارة.</p>}<form className="admin-entry-form" onSubmit={submit}>{mode==="setup"?<><label>مفتاح Gemini API<input type="password" required autoComplete="off" value={apiKey} onChange={e=>setApiKey(e.target.value)}/></label><label>رابط API<input type="url" required value={url} onChange={e=>setUrl(e.target.value)}/></label><label>النموذج<input required value={model} onChange={e=>setModel(e.target.value)}/></label></>:<label>مفتاح API<input type="text" required autoComplete="off" value={apiKey} onChange={e=>setApiKey(e.target.value)}/></label>}<button className="primary" disabled={busy}>{busy?"جارٍ الحفظ…":mode==="setup"?"حفظ مفتاح Gemini وفتح اللوحة":"دخول"}</button></form>{error&&<p className="error" role="alert">{error}</p>}</main>;
-}
-type Page = "review" | "reports" | "create" | "settings";
-const pages: { id: Page; icon: string; name: string; about: string }[] = [
-  { id: "review", icon: "🔎", name: "المراجعة", about: "أسئلة كل فئة، وتعديلها، واختيار السؤال التجريبي" },
-  { id: "reports", icon: "🚩", name: "البلاغات", about: "ما بلّغ عنه اللاعبون" },
-  { id: "create", icon: "✍️", name: "الإنشاء والاقتراحات", about: "أسئلة وفئات ولستات جديدة، واقتراحات اللاعبين" },
-  { id: "settings", icon: "⚙️", name: "الإعدادات", about: "الفحص والتنبيهات والبنرات والتصدير" },
+type Page = "review" | "mine" | "reviews" | "reports" | "create" | "packages" | "settings";
+const pages: { id: Page; icon: string; name: string; about: string; roles: Role[] }[] = [
+  { id: "review", icon: "🔎", name: "المراجعة", about: "أسئلة كل فئة وتعديلها", roles: ["admin", "auditor", "reviewer"] },
+  { id: "mine", icon: "📝", name: "تقريري", about: "تعديلاتك المقترحة، وإرسالها للإدارة", roles: ["reviewer"] },
+  { id: "reviews", icon: "📝", name: "تقرير المراجعين", about: "تعديلات المراجعين تنتظر القبول والنشر", roles: ["admin", "auditor"] },
+  { id: "reports", icon: "🚩", name: "البلاغات", about: "ما بلّغ عنه اللاعبون", roles: ["admin"] },
+  { id: "create", icon: "✍️", name: "الإنشاء والاقتراحات", about: "أسئلة جديدة واقتراحات اللاعبين", roles: ["admin", "auditor"] },
+  { id: "packages", icon: "🎟️", name: "الباقات والاستردادات", about: "باقات التطبيق، والمبالغ المستردة من Google", roles: ["admin"] },
+  { id: "settings", icon: "⚙️", name: "الإعدادات", about: "الصلاحيات والتنبيهات والبنرات والتصدير", roles: ["admin"] },
 ];
+
+/** Opens for a signed-in account that has a role. */
 export function QuestionDashboard({ base }: { base: string }) {
-  const [auth, setAuth] = useState<"loading" | "setup" | "login" | "ready">("loading");
+  const [me, setMe] = useState<Me | null>(null);
   const [data, setData] = useState<Overview | null>(null);
   const [page, setPage] = useState<Page | null>(null);
   const [error, setError] = useState("");
-  const read = () => api<Overview>(base, "/admin/content/overview");
   const refresh = async () => {
-    try { setData(await read()); setError(""); } catch (e) { setError((e as Error).message); }
+    try { setData(await api<Overview>(base, "/admin/content/overview")); setError(""); } catch (e) { setError((e as Error).message); }
   };
-  useEffect(() => {
-    if (!base) return;
-    let live = true;
-    const enter = async () => {
-      try {
-        const state = await api<{ initialized: boolean }>(base, "/admin/auth/status");
-        if (!state.initialized) return live && setAuth("setup");
-      } catch (e) {
-        if (live) { setError((e as Error).message); setAuth("login"); }
-        return;
-      }
-      // Either a saved session or Cloudflare Access opens the panel.
-      try {
-        const sent = await read();
-        if (live) { setData(sent); setAuth("ready"); }
-      } catch {
-        sessionStorage.removeItem("ain-seen-admin-session");
-        if (live) setAuth("login");
-      }
-    };
-    void enter();
-    return () => { live = false; };
-  }, [base]);
+  const enter = async () => {
+    setError("");
+    try {
+      const found = await api<Me>(base, "/admin/me");
+      setMe(found);
+      if (found.role && !found.locked) await refresh();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+  useEffect(() => { if (base) void enter(); }, [base]);
   useEffect(() => { window.scrollTo(0, 0); }, [page]);
-  if (auth === "loading") return <main className="admin-entry" dir="rtl"><p>جارٍ فتح لوحة الإدارة…</p></main>;
-  if (auth !== "ready") return <AdminEntry base={base} mode={auth} onReady={() => { setAuth("ready"); void refresh(); }} />;
-  const logout = async () => {
-    try { await api(base, "/admin/auth/logout", { method: "POST" }); } catch { /* The session on this device ends either way. */ }
-    sessionStorage.removeItem("ain-seen-admin-session");
-    setPage(null);
-    setData(null);
-    setAuth("login");
-  };
-  const props = data && { base, data, refresh };
+  if (!me || !me.signedIn)
+    return (
+      <main className="admin-entry" dir="rtl">
+        {error || me ? <><p className="error" role="alert">{error || "انتهت جلسة الدخول."}</p><button type="button" onClick={() => void enter()}>جرّب مرة ثانية</button></> : <p>جارٍ فتح لوحة الإدارة…</p>}
+      </main>
+    );
+  if (!me.role || me.locked) return <NoEntry base={base} me={me} onChange={() => void enter()} />;
+  const role = me.role;
+  const props = data && { base, data, refresh, role };
+  const waiting: Partial<Record<Page, number>> = data ? { reports: data.openReports, reviews: data.reviews, mine: data.mine } : {};
   return (
     <main className="question-dashboard" dir="rtl">
       {page ? (
@@ -68,24 +59,30 @@ export function QuestionDashboard({ base }: { base: string }) {
           <button type="button" className="admin-home-button" onClick={() => { setPage(null); void refresh(); }}>🏠 الواجهة الرئيسية</button>
           <b>{pages.find((p) => p.id === page)!.name}</b>
         </div>
-      ) : <h1>لوحة الإدارة</h1>}
+      ) : <><h1>لوحة الإدارة</h1><p>{me.name && `أهلًا ${me.name}. `}صلاحيتك: <b>{roleNames[role]}</b></p></>}
       {error && <p className="error" role="alert">{error}</p>}
       {!props && !error && <p role="status">جارٍ التحميل…</p>}
       {!page && data && (
         <nav className="admin-home" aria-label="صفحات الإدارة">
-          {pages.map((p) => (
-            <button type="button" key={p.id} className={p.id === "reports" && data.openReports > 0 ? "alert" : ""} onClick={() => setPage(p.id)}>
-              <span aria-hidden="true">{p.icon}</span>
-              <b>{p.name}{p.id === "reports" && data.openReports > 0 && ` (${num(data.openReports)})`}</b>
-              <small>{p.about}</small>
-            </button>
-          ))}
+          {pages.filter((p) => p.roles.includes(role)).map((p) => {
+            const count = waiting[p.id] ?? 0;
+            return (
+              <button type="button" key={p.id} className={count > 0 ? "alert" : ""} onClick={() => setPage(p.id)}>
+                <span aria-hidden="true">{p.icon}</span>
+                <b>{p.name}{count > 0 && ` (${num(count)})`}</b>
+                <small>{p.about}</small>
+              </button>
+            );
+          })}
         </nav>
       )}
       {props && page === "review" && <ReviewPage {...props} />}
+      {props && page === "mine" && <MyReport {...props} />}
+      {props && page === "reviews" && <ReviewReports {...props} />}
       {props && page === "reports" && <ReportsPage {...props} />}
       {props && page === "create" && <CreatePage {...props} />}
-      {page === "settings" && <SettingsPage base={base} onLogout={() => void logout()} />}
+      {page === "packages" && <PackagesAdmin base={base} />}
+      {page === "settings" && <SettingsPage base={base} />}
     </main>
   );
 }
@@ -94,14 +91,17 @@ function ReviewPage(props: AdminProps) {
   const [category, setCategory] = useState("");
   if (category) return <CategoryWork {...props} categoryId={category} mode="review" onBack={() => setCategory("")} />;
   return (
-    <AdminCategories
-      data={props.data}
-      note={(id) => {
-        const c = props.data.counts[id];
-        return <>{num(c?.total ?? 0)} سؤال{c && c.unreviewed > 0 && <i className="red-text">{num(c.unreviewed)} لم تُراجع</i>}{c?.drafts ? <i className="draft-text">{num(c.drafts)} مسودة</i> : null}</>;
-      }}
-      onPick={(c) => setCategory(c.id)}
-    />
+    <>
+      {props.role === "reviewer" && <p>اختر فئة وعدّل أسئلتها. تعديلاتك تتجمع في «تقريري»، وما يتغير شيء في اللعبة قبل موافقة الإدارة.</p>}
+      <AdminCategories
+        data={props.data}
+        note={(id) => {
+          const c = props.data.counts[id];
+          return <>{num(c?.total ?? 0)} سؤال{c && c.unreviewed > 0 && <i className="red-text">{num(c.unreviewed)} لم تُراجع</i>}{c?.drafts ? <i className="draft-text">{num(c.drafts)} مسودة</i> : null}</>;
+        }}
+        onPick={(c) => setCategory(c.id)}
+      />
+    </>
   );
 }
 

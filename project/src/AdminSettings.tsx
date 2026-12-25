@@ -1,20 +1,18 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { num } from "./AdminCategories";
+import { RolesAdmin } from "./AdminRoles";
 import { BannerAdmin } from "./BannerAdmin";
 import { api } from "./client";
 import type { Question } from "./engine";
 import { questionsToExcel, questionsToJson, saveFile } from "./question-export";
 
-export function SettingsPage({ base, onLogout }: { base: string; onLogout: () => void }) {
+export function SettingsPage({ base }: { base: string }) {
   return (
     <>
+      <RolesAdmin base={base} />
       <ServiceSettings base={base} />
       <BannerAdmin base={base} />
       <ExportAll base={base} />
-      <section className="panel">
-        <h2>الجلسة</h2>
-        <button type="button" onClick={onLogout}>تسجيل الخروج</button>
-      </section>
     </>
   );
 }
