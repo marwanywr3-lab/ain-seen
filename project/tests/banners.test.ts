@@ -22,7 +22,7 @@ function d1() {
 }
 const image = "data:image/jpeg;base64,AAAA";
 const call = async (db: D1Database, path: string, admin = true, body?: unknown, method = body === undefined ? "GET" : "POST") => {
-  const res = await bannerRoutes(new Request("https://api.test" + path, { method, body: body === undefined ? undefined : JSON.stringify(body) }), db, async () => admin);
+  const res = await bannerRoutes(new Request("https://api.test" + path, { method, body: body === undefined ? undefined : JSON.stringify(body) }), db, async () => (admin ? { userId: "user_admin", role: "admin", name: "" } : null));
   return { status: res!.status, data: (await res!.json()) as { banners: { id: number; link: string; image: string; stamp: string }[] } };
 };
 

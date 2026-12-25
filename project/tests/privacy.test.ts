@@ -16,7 +16,12 @@ function makeDb() {
   CREATE TABLE room_members(room_code TEXT NOT NULL REFERENCES game_rooms(code) ON DELETE CASCADE,name TEXT);
   CREATE TABLE question_admin_sessions(token_hash TEXT PRIMARY KEY,created_at INTEGER,expires_at INTEGER);
   CREATE TABLE user_entitlements(user_id TEXT NOT NULL,code_hash TEXT NOT NULL,package TEXT NOT NULL,granted_at INTEGER NOT NULL,PRIMARY KEY(user_id,code_hash));
-  CREATE TABLE play_purchases(token_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL,product_id TEXT NOT NULL,games INTEGER NOT NULL,order_id TEXT,test INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL);
+  CREATE TABLE play_purchases(token_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL,product_id TEXT NOT NULL,games INTEGER NOT NULL,order_id TEXT,test INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL,debt INTEGER NOT NULL DEFAULT 0,refunded_at INTEGER,refund_used INTEGER);
+  CREATE TABLE play_accounts(user_id TEXT PRIMARY KEY,owed INTEGER,refunds INTEGER,blocked INTEGER,updated_at INTEGER);
+  CREATE TABLE admin_roles(user_id TEXT PRIMARY KEY,role TEXT,name TEXT,created_at INTEGER);
+  CREATE TABLE admin_requests(user_id TEXT PRIMARY KEY,name TEXT,created_at INTEGER);
+  CREATE TABLE review_reports(id INTEGER PRIMARY KEY,user_id TEXT,name TEXT,status TEXT,created_at INTEGER,sent_at INTEGER);
+  CREATE TABLE review_edits(report_id INTEGER,question_id INTEGER,draft TEXT);
   CREATE TABLE access_codes(code_hash TEXT PRIMARY KEY,package TEXT NOT NULL,created_at INTEGER NOT NULL,redeemed_by TEXT,redeemed_at INTEGER);`);
   const statement = (sql: string, params: unknown[] = []) => ({
     bind: (...p: unknown[]) => statement(sql, p),
@@ -79,13 +84,17 @@ test("export returns only the caller's data; delete removes it and scrubs sugges
   for (const u of ["user_a", "user_b"]) db.prepare("INSERT INTO user_library VALUES(?,?,?,?,?)").run(u, "game", "g1", JSON.stringify({ owner: u }), 5);
   db.prepare("INSERT INTO questions(id,status,created_at,payload,submitter_name,submitter_email) VALUES(1,'pending',1,'{}','Ali','ali@example.com')").run();
   db.prepare("INSERT INTO questions(id,status,created_at,payload,submitter_name,submitter_email) VALUES(2,'pending',1,'{}','Sara','sara@example.com')").run();
+  db.exec("INSERT INTO play_accounts VALUES('user_a',2,1,0,5),('user_b',9,2,1,5); INSERT INTO admin_roles VALUES('user_a','reviewer','سعد',1); INSERT INTO review_reports VALUES(1,'user_a','سعد','sent',1,2),(2,'user_b','ل','sent',1,2); INSERT INTO review_edits VALUES(1,7,'{\"hint\":\"x\"}'),(2,8,'{}')");
   const exported = await (await privacyRoutes(req("/account/export", "a"), env, verify))!.json();
   assert.deepEqual(exported.library.map((x: { payload: { owner: string } }) => x.payload.owner), ["user_a"]);
+  assert.deepEqual([exported.playRefunds.owed, exported.adminRole.role, exported.reviewSuggestions.map((r: { question_id: number }) => r.question_id)], [2, "reviewer", [7]]);
   assert.equal((await privacyRoutes(req("/account/delete", "a", "POST", {}), env, verify))!.status, 400);
   const deleted = await privacyRoutes(req("/account/delete", "a", "POST", { confirm: true }), env, verify);
   assert.equal(deleted!.status, 200);
   assert.equal((await deleted!.json()).clerkDeleted, false);
   assert.deepEqual(db.prepare("SELECT user_id FROM user_library").all().map((r) => r.user_id), ["user_b"]);
+  assert.deepEqual(db.prepare("SELECT user_id FROM play_accounts").all().map((r) => r.user_id), ["user_b"]);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM admin_roles").get()!.n, 0);
   await eraseUser(d1, "user_b", ["SARA@example.com"]);
   assert.equal(db.prepare("SELECT submitter_email e FROM questions WHERE id=2").get()!.e, null);
   assert.equal(db.prepare("SELECT submitter_email e FROM questions WHERE id=1").get()!.e, "ali@example.com");

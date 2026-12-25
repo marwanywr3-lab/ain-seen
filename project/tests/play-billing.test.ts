@@ -13,7 +13,7 @@ function makeDb() {
   const db = new DatabaseSync(":memory:");
   const plain = (value: unknown) => JSON.parse(JSON.stringify(value));
   // The real migrations, so the table the code expects is the table that gets created.
-  for (const name of ["0009_user_library.sql", "0014_account_consents.sql", "0016_access_codes.sql", "0017_entitlement_use.sql", "0041_play_purchases.sql"]) db.exec(sql(name));
+  for (const name of ["0009_user_library.sql", "0011_question_moderation.sql", "0012_player_contact_and_reports.sql", "0013_admin_auth_sessions.sql", "0014_account_consents.sql", "0015_content_reports.sql", "0016_access_codes.sql", "0017_entitlement_use.sql", "0032_player_input.sql", "0041_play_purchases.sql", "0042_roles_packages_refunds.sql"]) db.exec(sql(name));
   const statement = (text: string, params: unknown[] = []) => {
     const run = () => ({ meta: { changes: Number(db.prepare(text).run(...(params as never[])).changes) } });
     return {
@@ -44,6 +44,7 @@ function fakePlay(purchase: PlayPurchase | null, failConsume = false) {
   const play: PlayApi = {
     async get() { return purchase; },
     async consume(product, token) { if (failConsume) throw Error("down"); consumed.push(`${product}:${token}`); },
+    async voided() { return []; },
   };
   return { play, consumed };
 }
@@ -52,8 +53,8 @@ const TOKEN = "token-aaaaaaaaaaaa";
 test("a paid package adds its games once, however often it is sent", async () => {
   const { d1 } = makeDb();
   const { play, consumed } = fakePlay(await paid("user_a"));
-  assert.deepEqual(await claimPurchase(d1, play, "user_a", TOKEN), { ok: true, games: 10, fresh: true });
-  assert.deepEqual(await claimPurchase(d1, play, "user_a", TOKEN), { ok: true, games: 10, fresh: false });
+  assert.deepEqual(await claimPurchase(d1, play, "user_a", TOKEN), { ok: true, games: 10, debt: 0, fresh: true });
+  assert.deepEqual(await claimPurchase(d1, play, "user_a", TOKEN), { ok: true, games: 10, debt: 0, fresh: false });
   assert.deepEqual(await gamesLeft(d1, "user_a"), { any: true, left: 10 });
   assert.equal(consumed[0], `games_10:${TOKEN}`);
   const other = fakePlay(await paid("user_a", {}, "games_3"));
@@ -91,7 +92,6 @@ test("unpaid, cancelled, unknown and other people's purchases give nothing", asy
 
 test("a purchase without an account mark goes to the first account only, also after that account is deleted", async () => {
   const { db, d1 } = makeDb();
-  db.exec("CREATE TABLE questions(submitter_name TEXT,submitter_email TEXT,show_name INTEGER); CREATE TABLE category_suggestions(email TEXT);");
   const { play } = fakePlay(await paid("", { obfuscatedExternalAccountId: undefined }));
   assert.equal((await claimPurchase(d1, play, "user_a", TOKEN)).ok, true);
   assert.equal((await claimPurchase(d1, play, "user_b", TOKEN)).ok, false);
@@ -113,8 +113,8 @@ test("the route needs a session, a valid token and the Google key", async () => 
   assert.equal((await playRoutes(req("good", { token: TOKEN }), env, verify))!.status, 503);
   const { play } = fakePlay(await paid("user_a"));
   const ok = (await playRoutes(req("good", { token: TOKEN }), env, verify, play))!;
-  assert.deepEqual(await ok.json(), { ok: true, games: 10, fresh: true });
-  const down: PlayApi = { get: async () => { throw Error("down"); }, consume: async () => {} };
+  assert.deepEqual(await ok.json(), { ok: true, games: 10, debt: 0, fresh: true });
+  const down: PlayApi = { get: async () => { throw Error("down"); }, consume: async () => {}, voided: async () => [] };
   assert.equal((await playRoutes(req("good", { token: TOKEN }), env, verify, down))!.status, 502);
 });
 
@@ -131,6 +131,7 @@ test("Google is called with a signed service account and the documented addresse
       return Response.json({ access_token: "at", expires_in: 3600 });
     }
     assert.equal((init.headers as Record<string, string>).Authorization, "Bearer at");
+    if (input.includes("voidedpurchases")) return Response.json(input.includes("?") ? { voidedPurchases: [{ purchaseToken: "second", voidedTimeMillis: "7" }] } : { voidedPurchases: [{ purchaseToken: "first", voidedTimeMillis: "5" }], tokenPagination: { nextPageToken: "p=2" } });
     return input.endsWith("missing-token") ? new Response("", { status: 404 }) : Response.json({ orderId: "GPA.2" });
   }) as typeof fetch;
   try {
@@ -138,7 +139,8 @@ test("Google is called with a signed service account and the documented addresse
     assert.equal((await play.get("tok"))?.orderId, "GPA.2");
     assert.equal(await play.get("missing-token"), null);
     await play.consume("games_3", "tok");
+    assert.deepEqual(await play.voided(), [{ token: "first", at: 5 }, { token: "second", at: 7 }]);
   } finally { globalThis.fetch = real; }
   const base = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.barbood_dev.bulbul/purchases";
-  assert.deepEqual(calls, ["POST https://oauth2.googleapis.com/token", `GET ${base}/productsv2/tokens/tok`, `GET ${base}/productsv2/tokens/missing-token`, `POST ${base}/products/games_3/tokens/tok:consume`]);
+  assert.deepEqual(calls, ["POST https://oauth2.googleapis.com/token", `GET ${base}/productsv2/tokens/tok`, `GET ${base}/productsv2/tokens/missing-token`, `POST ${base}/products/games_3/tokens/tok:consume`, `GET ${base}/voidedpurchases`, `GET ${base}/voidedpurchases?token=p%3D2`]);
 });

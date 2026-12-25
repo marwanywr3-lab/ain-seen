@@ -10,7 +10,7 @@ import { challenges } from "../src/catalog.ts";
 const sql = (name: string) => readFileSync(new URL(`../migrations/${name}`, import.meta.url), "utf8");
 function make() {
   const db = new DatabaseSync(":memory:");
-  for (const name of ["0011_question_moderation.sql", "0012_player_contact_and_reports.sql", "0015_content_reports.sql", "0032_player_input.sql", "0036_admin_catalog.sql"]) db.exec(sql(name));
+  for (const name of ["0011_question_moderation.sql", "0012_player_contact_and_reports.sql", "0013_admin_auth_sessions.sql", "0015_content_reports.sql", "0032_player_input.sql", "0036_admin_catalog.sql", "0041_play_purchases.sql", "0042_roles_packages_refunds.sql"]) db.exec(sql(name));
   // Left by 0038: the written questions of the categories that became pictures.
   db.exec("CREATE TABLE questions_backup_20261224 AS SELECT * FROM questions WHERE 0");
   const statement = (text: string, params: unknown[] = []) => ({
@@ -22,7 +22,7 @@ function make() {
   const batch = async (list: { run: () => Promise<unknown> }[]) => { for (const one of list) await one.run(); };
   const env = { DB: { prepare: (text: string) => statement(text), batch } as unknown as D1Database };
   const call = async (path: string, method = "GET", body?: unknown) => {
-    const response = await questionRoutes(new Request(`https://example.com${path}`, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }), env, async () => true);
+    const response = await questionRoutes(new Request(`https://example.com${path}`, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }), env, async () => ({ userId: "user_admin", role: "admin", name: "" }));
     return { status: response!.status, data: await response!.json() as Record<string, any> };
   };
   const add = (id: number, status: string) => db.prepare("INSERT INTO questions(id,category_id,category,points,payload,status,source,created_at,updated_at) VALUES(?,'c01','أعلام',200,?,?,'bank',1,1)")
