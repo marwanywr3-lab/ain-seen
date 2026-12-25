@@ -13,7 +13,7 @@ function makeDb() {
   const db = new DatabaseSync(":memory:");
   const plain = (value: unknown) => JSON.parse(JSON.stringify(value));
   // The real migrations, so the table the code expects is the table that gets created.
-  for (const name of ["0009_user_library.sql", "0011_question_moderation.sql", "0012_player_contact_and_reports.sql", "0013_admin_auth_sessions.sql", "0014_account_consents.sql", "0015_content_reports.sql", "0016_access_codes.sql", "0017_entitlement_use.sql", "0032_player_input.sql", "0041_play_purchases.sql", "0042_roles_packages_refunds.sql"]) db.exec(sql(name));
+  for (const name of ["0009_user_library.sql", "0011_question_moderation.sql", "0012_player_contact_and_reports.sql", "0013_admin_auth_sessions.sql", "0014_account_consents.sql", "0015_content_reports.sql", "0016_access_codes.sql", "0017_entitlement_use.sql", "0032_player_input.sql", "0041_play_purchases.sql", "0042_roles_packages_refunds.sql", "0047_daily_challenge.sql"]) db.exec(sql(name));
   const statement = (text: string, params: unknown[] = []) => {
     const run = () => ({ meta: { changes: Number(db.prepare(text).run(...(params as never[])).changes) } });
     return {
