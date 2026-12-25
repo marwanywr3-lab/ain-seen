@@ -159,7 +159,7 @@ test("anyone in the room may hold the time; only the host ends it for all, and n
 
 test("picture questions show one text, whatever number keeps them apart", () => {
   assert.equal(questionTitle({ question: "ما الدولة صاحبة هذا العلم؟ (الصورة 12)" }), "ما الدولة صاحبة هذا العلم؟");
-  for (const id of ["c01", "c21", "c22"]) {
+  for (const id of ["c01", "c21", "c22", "c26", "c35", "c69"]) {
     const pool = bank.filter((q) => q.categoryId === id);
     assert.ok(pool.every((q) => q.image && !/الصورة/.test(questionTitle(q))), id);
     assert.equal(new Set(pool.map((q) => q.question)).size, pool.length);

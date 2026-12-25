@@ -103,7 +103,7 @@ export function cleanDraft(input: unknown): QuestionDraft {
   };
 }
 /** Questions of a picture category that all read alike; the stored text gets a number so they stay apart. */
-export const pictureQuestions = { flag: "ما الدولة صاحبة هذا العلم؟", state: "ما اسم هذه الولاية الأمريكية؟", logo: "ما الشركة صاحبة هذا الشعار؟", brand: "ما العلامة التجارية صاحبة هذا الشعار؟", app: "ما التطبيق صاحب هذا الشعار؟", body: "ما الجهة صاحبة هذا الشعار؟", club: "ما النادي صاحب هذا الشعار؟", product: "ما الشركة أو العلامة المنتجة لهذا المنتج؟", market: "ما اسم سلسلة المتاجر هذه؟" };
+export const pictureQuestions = { flag: "ما الدولة صاحبة هذا العلم؟", state: "ما اسم هذه الولاية الأمريكية؟", logo: "ما الشركة صاحبة هذا الشعار؟", brand: "ما العلامة التجارية صاحبة هذا الشعار؟", app: "ما التطبيق صاحب هذا الشعار؟", body: "ما الجهة صاحبة هذا الشعار؟", club: "ما النادي صاحب هذا الشعار؟", product: "ما الشركة أو العلامة المنتجة لهذا المنتج؟", market: "ما اسم سلسلة المتاجر هذه؟", perfume: "ايش اسم هذا العطر؟", restaurant: "ايش اسم هذا المطعم؟" };
 const sharedText = new Set<string>(Object.values(pictureQuestions));
 /** The guessing categories: everything in the first, and in the supermarket what is answered with a price. */
 const priced = (categoryId: string, answer: string): boolean => categoryId === "c97" || (categoryId === "c20" && /^[\d.]+ ريال$/.test(answer));
