@@ -101,17 +101,19 @@ test("the content migrations turn the previous bank into the bundled one, and ol
   const { db, call } = make();
   const bundled = parseQuestions(JSON.parse(readFileSync(new URL("../src/questions.json", import.meta.url), "utf8")));
   const put = db.prepare("INSERT INTO questions(id,category_id,category,points,payload,status,source,created_at,updated_at) VALUES(?,?,?,?,?,'legacy','bank',1,1)");
+  // Written questions of categories that are pictures only today.
+  const written = [{"id":303111,"categoryId":"c85","category":"معالم سياحية (عالمية)","question":"ما هو المعلم السياحي الشهير في باريس الذي يبلغ ارتفاعه حوالي 330 متراً ويُعد من أكثر المعالم زيارة في العالم؟","answer":"برج إيفل","points":200,"difficulty":"سهل","options":["قوس النصر","ساعة بيغ بن","برج بيزا","برج إيفل"],"hint":""},{"id":303961,"categoryId":"c17","category":"دول وعواصم","question":"ما هي عاصمة الجمهورية التونسية المطلة على البحر الأبيض المتوسط؟","answer":"تونس","points":200,"difficulty":"سهل","options":["الرباط","تونس","الجزائر","طرابلس"],"hint":""}];
   const before = (id: number, categoryId: string, category: string) => {
-    const { career: _, ...q } = bundled.find((x) => x.id === id) ?? bundled[0]!;
+    const { career: _, ...q } = bundled.find((x) => x.id === id) ?? { career: undefined, ...(written.find((x) => x.id === id) ?? bundled[0]!) };
     put.run(id, categoryId, category, q.points, JSON.stringify({ ...q, id, categoryId, category }));
   };
   before(308960, "c67", "مسيرة لاعب"); before(302911, "c18", "رؤساء الدول"); before(303111, "c19", "سياحة وسفر"); before(303114, "c19", "سياحة وسفر");
-  const capital = bundled.find((q) => q.categoryId === "c17" && q.id >= 303961 && q.id <= 304160)!.id;
+  const capital = 303961;
   before(capital, "c25", "عواصم");
   for (const name of ["0033_player_careers.sql", "0034_merge_geography.sql", "0035_chess_moves.sql"]) db.exec(sql(name));
   const now = parseQuestions((await call("/questions?v=2")).data.questions);
   assert.equal(now.length, 94);
-  for (const q of now) if (q.id !== 303111) assert.deepEqual(q, bundled.find((x) => x.id === q.id), String(q.id));
+  for (const q of now) if (![303111, capital].includes(q.id)) assert.deepEqual(q, bundled.find((x) => x.id === q.id), String(q.id));
   const old = (await call("/questions")).data.questions as { id: number; category: string }[];
   assert.deepEqual(old.map((q) => q.category).sort(), ["رؤساء الدول", "سياحة وسفر", "عواصم", "مسيرة لاعب"].sort());
 });
