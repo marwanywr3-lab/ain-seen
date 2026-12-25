@@ -51,8 +51,9 @@ export function NoEntry({ base, me, onChange }: { base: string; me: Me; onChange
   );
 }
 
-interface Person { user_id: string; code: string; role: Role; name: string; created_at: number }
-interface Roles { people: Person[]; requests: Omit<Person, "role">[]; locks: Record<(typeof givenRoles)[number], boolean> }
+interface Asker { user_id: string; code: string; name: string; created_at: number }
+interface Person extends Asker { role: Role; main: boolean; you: boolean }
+interface Roles { isMain: boolean; people: Person[]; requests: Asker[]; locks: Record<(typeof givenRoles)[number], boolean> }
 const about: Record<(typeof givenRoles)[number], string> = {
   auditor: "ينشئ الأسئلة ويعدّلها ويرفضها مباشرة في اللعبة، ويعالج تقارير المراجعين.",
   reviewer: "يقترح تعديلات على الأسئلة، وما يتغير شيء إلا بعد الموافقة عليها.",
@@ -64,12 +65,16 @@ export function RolesAdmin({ base }: { base: string }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [leaving, setLeaving] = useState<Person | null>(null);
+  const [promoting, setPromoting] = useState<Asker | null>(null);
   const run = async (path: string, body?: unknown) => {
     setBusy(true);
     setError("");
     try { setRoles(await api<Roles>(base, path, body === undefined ? {} : { method: "POST", body: JSON.stringify(body) })); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
   useEffect(() => { void run("/admin/roles"); }, [base]);
+  // Adding an admin asks first: they can do almost everything.
+  const give = (person: Asker, role: Role) => (role === "admin" ? setPromoting(person) : void run("/admin/roles", { userId: person.user_id, role }));
+  const giving: readonly Role[] = roles?.isMain ? ["admin", ...givenRoles] : givenRoles;
   return (
     <section className="panel">
       <h2>الصلاحيات</h2>
@@ -90,7 +95,7 @@ export function RolesAdmin({ base }: { base: string }) {
                 <li key={r.user_id}>
                   <span><b>{r.name}</b><small>رمز الحساب <b dir="ltr">{r.code}</b> · {dateText(r.created_at)}</small></span>
                   <span className="work-buttons">
-                    {givenRoles.map((role) => <button type="button" key={role} disabled={busy} onClick={() => void run("/admin/roles", { userId: r.user_id, role })}>خله {roleNames[role]}</button>)}
+                    {giving.map((role) => <button type="button" key={role} disabled={busy} onClick={() => give(r, role)}>خله {roleNames[role]}</button>)}
                     <button type="button" className="quiet" disabled={busy} onClick={() => void run("/admin/roles/remove", { userId: r.user_id })}>رفض</button>
                   </span>
                 </li>
@@ -101,10 +106,10 @@ export function RolesAdmin({ base }: { base: string }) {
           <ul className="people-list">
             {roles.people.map((p) => (
               <li key={p.user_id}>
-                <span><b>{p.name || "أنت"}</b><small>{roleNames[p.role]} · رمز الحساب <b dir="ltr">{p.code}</b></small></span>
-                {p.role !== "admin" && (
+                <span><b>{p.name || (p.you ? "أنت" : "صاحب اللعبة")}{p.you && p.name ? " (أنت)" : ""}</b><small>{p.main ? "الأدمن الأساسي" : roleNames[p.role]} · رمز الحساب <b dir="ltr">{p.code}</b></small></span>
+                {!p.main && (p.role !== "admin" || roles.isMain) && (
                   <span className="work-buttons">
-                    {givenRoles.filter((role) => role !== p.role).map((role) => <button type="button" key={role} disabled={busy} onClick={() => void run("/admin/roles", { userId: p.user_id, role })}>حوّله إلى {roleNames[role]}</button>)}
+                    {giving.filter((role) => role !== p.role).map((role) => <button type="button" key={role} disabled={busy} onClick={() => give(p, role)}>حوّله إلى {roleNames[role]}</button>)}
                     <button type="button" className="quiet" disabled={busy} onClick={() => setLeaving(p)}>إزالة الصلاحية</button>
                   </span>
                 )}
@@ -112,6 +117,16 @@ export function RolesAdmin({ base }: { base: string }) {
             ))}
           </ul>
         </>
+      )}
+      {promoting && (
+        <Dialog title={`تخلي ${promoting.name} أدمن؟`} onClose={() => setPromoting(null)}>
+          <p>يقدر يسوي كل شيء في اللوحة مثلك: الأسئلة والبلاغات والباقات والإعدادات وصلاحيات المدققين والمراجعين. إضافة الأدمن وإزالته تبقى لك أنت فقط.</p>
+          <p>تأكد أن رمز حسابه <b dir="ltr">{promoting.code}</b>.</p>
+          <div className="toolbar">
+            <button type="button" className="primary" disabled={busy} onClick={() => { void run("/admin/roles", { userId: promoting.user_id, role: "admin" }); setPromoting(null); }}>خله أدمن</button>
+            <button type="button" className="quiet" onClick={() => setPromoting(null)}>إلغاء</button>
+          </div>
+        </Dialog>
       )}
       {leaving && (
         <Dialog title={`إزالة صلاحية ${leaving.name}؟`} onClose={() => setLeaving(null)}>

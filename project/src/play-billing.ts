@@ -12,7 +12,7 @@ type AppBridge = {
   restorePurchases?(): void;
   message?(text: string): void;
 };
-type PlayEvents = { prices(list: { id: string; price: string }[]): void; purchases(tokens: string[]): void };
+type PlayEvents = { prices(list: { id: string; price?: string; reason?: string }[]): void; purchases(tokens: string[]): void };
 declare global {
   interface Window { BulbulApp?: AppBridge; __bulbulPlay?: PlayEvents }
 }
@@ -22,6 +22,8 @@ export const playStore = typeof window !== "undefined" && typeof window.BulbulAp
 
 /** Null until the store answers; a package missing from the answer cannot be bought now. */
 let prices: Map<string, string> | null = null;
+/** Google's reason for each package it did not send (app 1.5 and later). */
+export const priceReasons = new Map<string, string>();
 type PriceListener = (next: Map<string, string> | null) => void;
 const priceListeners = new Set<PriceListener>();
 /** The packages the store was asked about since the page opened. */
@@ -31,7 +33,9 @@ let onPurchases: ((tokens: string[]) => void) | null = null;
 if (playStore) {
   window.__bulbulPlay = {
     prices(list) {
-      prices = new Map(list.map((p) => [p.id, p.price]));
+      prices = new Map(list.flatMap((p): [string, string][] => (p.price ? [[p.id, p.price]] : [])));
+      priceReasons.clear();
+      for (const p of list) if (p.reason) priceReasons.set(p.id, p.reason);
       for (const listener of priceListeners) listener(prices);
     },
     // With nobody signed in the purchase waits in Google Play, and is sent again after sign-in.

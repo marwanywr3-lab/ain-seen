@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { SignInButton, useAuth } from "@clerk/react";
 import { currentToken, GAMES_CHANGED } from "./auth-token";
 import { api, useServiceUrl } from "./client";
-import { buyOnPlay, playStore, watchPrices } from "./play-billing";
+import { buyOnPlay, playStore, priceReasons, watchPrices } from "./play-billing";
 import { gamesWord, playProducts, type PlayProduct } from "./play-products";
 import "./welcome.css";
 
@@ -77,6 +77,7 @@ function PlayCards() {
         {best && <span className="package-badge">الأوفر</span>}
         <h3>{gamesWord(p.games)}</h3>
         <p className="package-price"><b className="play-price">{price ?? (prices ? "غير متاح الآن" : "…")}</b></p>
+        {prices && !price && priceReasons.has(p.id) && <small dir="ltr">{priceReasons.get(p.id)}</small>}
         <Included />
         {userId
           ? <button type="button" className="package-buy" disabled={!price || !agreed} onClick={() => void buyOnPlay(p.id, userId)}>{price && !agreed ? "وافق على الشرط أعلاه" : "اشترِ الباقة"}</button>

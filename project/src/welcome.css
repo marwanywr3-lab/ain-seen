@@ -73,7 +73,7 @@
 .package-price b { font-size:3rem; line-height:1.2; }
 .package-card ul { list-style:none; padding:0; margin:0 0 8px; line-height:2; }
 .package-card li::before { content:"✓ "; color:#2f9e55; font-weight:800; }
-.package-buy { margin-top:auto; background:#0b2545; color:#fff !important; text-decoration:none; font-weight:800; border-radius:14px; padding:10px; }
+.package-card .package-buy { margin-top:auto; background:#0b2545; color:#fff !important; text-decoration:none; font-weight:800; border-radius:14px; padding:10px; }
 .package-card button.package-buy { border:0; font:inherit; font-weight:800; width:100%; cursor:pointer; }
 .package-card button.package-buy:disabled { opacity:.5; }
 .package-card .play-price { font-size:2rem; }
