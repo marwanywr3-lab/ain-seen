@@ -93,6 +93,7 @@ export function Welcome({ base }: { base: string }) {
     <footer className="w-footer">
       <a href="./privacy.html">سياسة الخصوصية</a>
       <a href="./terms.html">شروط الاستخدام</a>
+          <a href="./picture-credits.html">مصادر الصور</a>
       <a href="https://bulbul-class.marwanbarbood.com">بلبل class</a>
       <small>بالتسجيل أنت توافق على سياسة الخصوصية وشروط الاستخدام · تطوير وتصميم: مروان باربود</small>
     </footer>
