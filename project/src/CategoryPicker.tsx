@@ -5,6 +5,7 @@ import { countries } from "./category-kinds";
 import { useAccountLibrary } from "./account";
 import { CategorySections } from "./CategoryGroups";
 import { ListDialog } from "./ListDialog";
+import { TrialMark } from "./TrialDialog";
 /** «تخصيص» of the chosen lists; left out where no match is being set up. */
 export interface ListSettings { questionCount: number; value: ListOptions; onChange: (options: ListOptions) => void }
 type FavoriteGroup = { id: string; name: string; categories: string[] };
@@ -272,9 +273,9 @@ export function CategoryPicker({
     const checked = value.includes(id);
     const shut = locked.includes(id);
     return (
+      <div className="trial-cell" key={id}>
       <button
         type="button"
-        key={id}
         className={`category-choice ${extra} ${checked ? "chosen" : ""}`}
         aria-pressed={checked}
         disabled={disabled || (!checked && (full || shut))}
@@ -285,6 +286,8 @@ export function CategoryPicker({
         <span>{name}{shut && <small>تحتاج مقدم</small>}</span>
         <b aria-hidden="true">{checked ? "✓" : shut ? "🔒" : "+"}</b>
       </button>
+      <TrialMark id={id} name={name} />
+      </div>
     );
   }
 }
