@@ -1,0 +1,21 @@
+name: Unpack uploaded files
+on:
+  push:
+    branches: [picture-questions, picture-questions-bank]
+    paths: [unpack/**]
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -e
+          for f in unpack/*.tgz; do tar -xzf "$f"; done
+          git rm -rq --cached unpack && rm -rf unpack
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add project
+          git commit -qm 'Unpack uploaded files'
+          git push
