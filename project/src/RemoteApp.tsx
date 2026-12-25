@@ -220,6 +220,8 @@ function LobbyMembers({
     </section>
   );
 }
+// The introduction written in index.html, read before React takes its place: it stays up while the account loads.
+const pageIntro = typeof document === "undefined" ? "" : (document.querySelector("#root > .intro")?.outerHTML ?? "");
 export default function RemoteApp() {
   const [reducedMotion, setReducedMotion] = useState(initialReducedMotion);
   useEffect(() => {
@@ -339,7 +341,7 @@ export default function RemoteApp() {
   // Guests invited to a room, the display screen, the category trials, suggestions and the admin page need no account.
   const openToGuests = Boolean(code || invitedCode) || ["#admin", "#trial", "#suggest"].includes(route);
   if (!openToGuests && account.enabled) {
-    if (!account.authLoaded && !authTimedOut) return <p className="welcome-loading" role="status">لحظة…</p>;
+    if (!account.authLoaded && !authTimedOut) return pageIntro ? <div dangerouslySetInnerHTML={{ __html: pageIntro }} /> : <p className="welcome-loading" role="status">لحظة…</p>;
     if (account.authLoaded && !account.userId) return <Welcome base={base} />;
   }
   return (
