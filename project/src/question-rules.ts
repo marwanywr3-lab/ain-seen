@@ -62,7 +62,7 @@ export const optionalFields: readonly Field[] = ["image", "hint", "explanation",
 export const STORED_IMAGE = /^\/images\/[a-f0-9]{32}$/;
 /** The server gives pictures at their full address; they are stored without it. */
 export const storedPath = (image: string): string => image.replace(/^https?:\/\/[^/]+(?=\/images\/[a-f0-9]{32}$)/, "");
-const usableImage = (image: string) => STORED_IMAGE.test(storedPath(image)) || /^\.\/redesign\/(zoom|cars|flags|states|logos|price|products|markets|medicine|games|letters)\/[a-z0-9-]+\.(jpg|webp)$/.test(image);
+const usableImage = (image: string) => STORED_IMAGE.test(storedPath(image)) || /^\.\/redesign\/(zoom|cars|flags|states|logos|price|products|markets|medicine|games|letters|photos)\/[a-z0-9-]+\.(jpg|webp)$/.test(image);
 /** The categories whose questions can have a picture at all. */
 export const takesImage = (category: { id: string; parent?: string }): boolean => ruleFields[ruleOf(category)].fields.some((f) => f === "image" || f === "picture");
 /** A question whose picture is mandatory and still missing: a draft that players never get. */
