@@ -1,5 +1,5 @@
 import { Fragment, useState, type ReactNode } from "react";
-import { categories, openCategories, upcomingChoices, type Category, type CatalogView, type OpenCategory, type Upcoming } from "./catalog";
+import { categories, openCategories, upcomingChoices, type Category, type CatalogView, type Choice, type OpenCategory, type Upcoming } from "./catalog";
 import { nameMatches, ofKind, subcategoryIds, type CategoryKind } from "./category-kinds";
 import { layout } from "./category-layout";
 
@@ -59,7 +59,7 @@ function storedGrouped(): boolean {
 export type CardFilter = (id: string, name: string) => boolean;
 
 /** The category cards, either under their groups or as one list, as the player prefers. */
-export function CategorySections({ source: all = live, only, selected, gridClass, wrapperClass, renderCard, renderOpen, renderSoon, before, first }: {
+export function CategorySections({ source: all = live, only, selected, gridClass, wrapperClass, renderCard, renderOpen, renderSoon, before, first, favorites }: {
   /** Another catalog than the players' one: the admin's, with drafts. */
   source?: CategorySource;
   /** Leaves out every category it refuses. */
@@ -75,6 +75,8 @@ export function CategorySections({ source: all = live, only, selected, gridClass
   before?: (shows: CardFilter, section: FoldSection) => ReactNode;
   /** Categories repeated at the top under their own heading. */
   first?: { name: string; icon: string; ids: readonly string[] };
+  /** The cards with a heart, above everything else. */
+  favorites?: { choices: readonly Choice[]; card: (choice: Choice) => ReactNode };
 }) {
   const [grouped, setGrouped] = useState(storedGrouped);
   const [active, setActive] = useState("all");
@@ -160,6 +162,7 @@ export function CategorySections({ source: all = live, only, selected, gridClass
   const flatOpen = renderOpen ? pass(groups.flatMap((g) => g.open)) : [];
   const flatSoon = pass(source.upcoming.filter((c) => c.kind === "category"));
   const mine = first ? pass(first.ids.flatMap((id) => source.categories.filter((c) => c.id === id))) : [];
+  const hearted = favorites && !searching ? favorites.choices.filter((c) => shows(c.id, c.name)) : [];
   return (
     <>
       <div className="category-filters">
@@ -177,6 +180,8 @@ export function CategorySections({ source: all = live, only, selected, gridClass
           ))}
         </div>
       </div>
+      {favorites && hearted.length > 0 &&
+        section({ id: "favorites", icon: "❤️", name: "المفضلة", note: hearted.length.toLocaleString("ar-SA"), className: "country-group" }, <div className={gridClass}>{hearted.map(favorites.card)}</div>)}
       {first && mine.length > 0 && !searching &&
         section({ id: "country", icon: first.icon, name: first.name, className: "country-group" }, <div className={gridClass}>{mine.map(renderCard)}</div>)}
       {before?.(shows, section)}

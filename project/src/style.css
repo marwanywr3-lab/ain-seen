@@ -1915,7 +1915,12 @@ button.score > b, button.score > strong, button.score > small { display:block; }
 @media (max-width:600px) { .guess-promo > section { flex:1 1 calc(50% - 6px); } }
 /* «!» on the top right corner of a category card: the trial question. The press area is larger than the circle. */
 .trial-cell { position:relative; display:grid; min-width:0; }
-button.trial-mark { position:absolute; top:0; right:0; z-index:1; display:grid; place-items:center; width:44px; height:44px; min-height:0; margin:0; padding:0; border:0; background:none; box-shadow:none; }
-button.trial-mark:hover:enabled { background:none; box-shadow:none; transform:none; }
-.trial-mark i { display:grid; place-items:center; width:27px; height:27px; border-radius:50%; background:#fff; color:#1f73dc; box-shadow:0 1px 5px #0b254555; font-style:normal; font-size:18px; font-weight:800; line-height:1; }
+button.trial-mark, button.heart-mark { position:absolute; top:0; right:0; z-index:1; display:grid; place-items:center; width:44px; height:44px; min-height:0; margin:0; padding:0; border:0; background:none; box-shadow:none; }
+button.trial-mark:hover:enabled, button.heart-mark:hover:enabled { background:none; box-shadow:none; transform:none; }
+.trial-mark i, .heart-mark i { display:grid; place-items:center; width:27px; height:27px; border-radius:50%; background:#fff; color:#1f73dc; box-shadow:0 1px 5px #0b254555; font-style:normal; font-size:18px; font-weight:800; line-height:1; }
 .trial-mark:hover i { background:#1f73dc; color:#fff; }
+/* The heart sits on the other corner; full once the category is in the favourites. */
+button.heart-mark { right:auto; left:0; }
+.heart-mark path { fill:none; stroke:#d6334c; stroke-width:2.2; stroke-linejoin:round; }
+.heart-mark.on path { fill:#d6334c; }
+.trial-cell span > i { margin-inline-end:6px; font-style:normal; }
