@@ -11,6 +11,7 @@ import { loadPool } from "./question-pool";
 import { useOneGame } from "./auth-token";
 import { CategorySections } from "./CategoryGroups";
 import { Slider } from "./MatchSettings";
+import { TrialMark } from "./TrialDialog";
 import { clearHandedCategories, handedCategories } from "./picked";
 
 type Stage = "loading" | "selecting" | "playing" | "finished";
@@ -199,9 +200,9 @@ export function SoloChallenge({base}:{base:string}) {
             renderCard={(category) => {
               const selected = selectedIds.includes(category.id);
               return (
+                <div className="trial-cell" key={category.id}>
                 <button
                   type="button"
-                  key={category.id}
                   className={selected ? "solo-category-choice chosen" : "solo-category-choice"}
                   aria-pressed={selected}
                   disabled={!selected && missing <= 0}
@@ -211,6 +212,8 @@ export function SoloChallenge({base}:{base:string}) {
                   <span>{category.name.replace(/ \([A-Za-z0-9 ]+\)$/, "")}</span>
                   <b aria-hidden="true">{selected ? "✓" : "+"}</b>
                 </button>
+                <TrialMark id={category.id} name={category.name} />
+                </div>
               );
             }}
             renderSoon={(category) => (
