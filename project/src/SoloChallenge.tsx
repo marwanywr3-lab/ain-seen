@@ -1,4 +1,5 @@
 import { ReportButton } from "./ReportButton";
+import { ShareResult } from "./ShareResult";
 import { useEffect, useRef, useState } from "react";
 import { categories, DEFAULT_CHOICES, DEFAULT_QUESTION_COUNT, MAX_CHOICES, MIN_CHOICES, choiceImage, perTier, poolIds, POINTS, QUESTION_COUNTS, SOLO_SECONDS_PER_QUESTION } from "./catalog";
 import { askedAges, freshest, HOLD_LIMIT, type Question, questionTitle } from "./engine";
@@ -275,6 +276,15 @@ export function SoloChallenge({base}:{base:string}) {
           <p>الوقت: {timeText(seconds)}</p>
           <div className="solo-actions">
             <button className="primary" onClick={start}>العب مرة أخرى</button>
+            <ShareResult card={{
+              kicker: "تحدي فردي",
+              title: `${score.toLocaleString("ar-SA")} نقطة`,
+              rows: [
+                { name: "إجابات صحيحة", value: `${correct.toLocaleString("ar-SA")} من ${deck.length.toLocaleString("ar-SA")}` },
+                { name: "عدد الفئات", value: selectedIds.length.toLocaleString("ar-SA") },
+              ],
+              text: `جبت ${score.toLocaleString("ar-SA")} نقطة في التحدي الفردي، وجاوبت صح على ${correct.toLocaleString("ar-SA")} من ${deck.length.toLocaleString("ar-SA")}. تقدر تسبقني في بلبل؟`,
+            }} />
             <button onClick={() => setStage("selecting")}>اختيار فئات جديدة</button>
             <a className="solo-back" href="#">العودة للقائمة الرئيسية</a>
           </div>

@@ -51,7 +51,7 @@ export function ExplainOffline({ kind, names }: { kind: keyof typeof games; name
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       {s?.phase === "FINISHED" ? (
-        <FinishScreen game={s} onReplay={reset} />
+        <FinishScreen game={s} mode={page.title} onReplay={reset} />
       ) : (
         <>
           {s && (

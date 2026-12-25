@@ -191,7 +191,7 @@ export function OfflineApp() {
               onUndo={setUndoing}
             />
           ) : s.phase === "FINISHED" ? (
-            <FinishScreen game={s} onReplay={reset} />
+            <FinishScreen game={s} mode="مباراة أوفلاين" onReplay={reset} />
           ) : (
             <section className="panel question">
               <QuestionStage game={s} remaining={remaining} disabled={false} can={() => true} host runs mayAsk pausable dispatch={send} />

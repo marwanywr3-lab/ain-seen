@@ -1864,3 +1864,43 @@ button.score > b, button.score > strong, button.score > small { display:block; }
 .pair-words b { font-size:1.5rem; overflow-wrap:anywhere; }
 .guess-eyes details { width:min(640px,100%); }
 .guess-eyes summary { cursor:pointer; font-weight:800; }
+
+/* «تحدي اليوم» and sharing a result. */
+.guess-promo-card.daily-promo { background:#ffd76a; }
+.daily-stats { position:sticky; top:8px; z-index:5; margin:0 0 16px; padding:10px 16px; border:1px solid #d9e0e8; border-radius:16px; background:#fff; box-shadow:0 6px 16px #0b254514; }
+.daily-stats strong { background:#e7f1ff; font-size:28px; }
+.daily-categories { display:flex; flex-wrap:wrap; gap:10px; }
+.daily-categories b { padding:6px 16px; border-radius:999px; background:#d9ebff; color:#0b2545; }
+.daily-start form { display:grid; gap:10px; max-width:420px; margin-top:18px; }
+.daily-start label { font-weight:800; }
+.daily-start input { width:100%; box-sizing:border-box; margin:0; }
+.daily-start small { line-height:1.8; }
+.daily-page .board.paired-board { margin-top:0; }
+.daily-page .solo-options button.waiting { border-color:#2f80ed; background:#e7f1ff; }
+.daily-board { margin-top:22px; padding:22px; border:1px solid #d9e0e8; border-radius:22px; background:#fff; }
+.daily-board h2 { margin:0 0 12px; text-align:center; }
+.daily-board > p { text-align:center; }
+.daily-board ol { display:grid; gap:8px; max-width:480px; margin:0 auto; padding:0; list-style:none; }
+.daily-board li { display:flex; align-items:center; gap:14px; padding:10px 14px; border-radius:14px; background:#f2f8ff; color:#0b2545; }
+.daily-board li span { flex:0 0 36px; display:grid; height:36px; place-items:center; border-radius:50%; background:#fff; font-weight:800; }
+.daily-board li b { min-width:0; overflow-wrap:anywhere; }
+.daily-board li:nth-child(1):not(.apart) span { background:#ffd76a; color:#0b2545; }
+.daily-board li.me { background:#d9ebff; outline:2px solid #2f80ed; }
+.daily-board li.apart { margin-top:10px; }
+.daily-next { text-align:center; }
+.share-box { display:grid; gap:12px; justify-items:center; }
+.share-box img { width:min(280px,100%); height:auto; border-radius:16px; box-shadow:0 6px 18px #0b254526; }
+.share-text { margin:0; line-height:1.8; white-space:pre-line; overflow-wrap:anywhere; user-select:text; }
+.share-actions { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; align-items:center; }
+.share-actions button { margin:0; }
+.share-link { padding:11px 18px; border:1px solid #d9dfeb; border-radius:14px; background:#fff; color:#0b2545; font-weight:800; text-decoration:none; }
+.daily-actions { scroll-margin-bottom:16px; }
+.guess-promo-card.daily-promo h2 { color:#0b2545; text-shadow:none; }
+.daily-prizes { margin-top:22px; padding:22px; border:1px solid #f0d48a; border-radius:22px; background:#fffaf0; color:#0b2545; }
+.daily-prizes h2 { margin:0 0 12px; text-align:center; }
+.daily-prizes ul { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; max-width:480px; margin:0 auto 14px; padding:0; list-style:none; }
+.daily-prizes li { display:grid; gap:2px; padding:12px 6px; border-radius:14px; background:#fff; text-align:center; }
+.daily-prizes li:first-child { background:#ffd76a; }
+.daily-prizes p { max-width:560px; margin:0 auto; line-height:1.9; text-align:center; }
+.daily-prizes .daily-resting { margin-top:10px; font-weight:800; }
+.daily-won { font-size:1.15rem; }

@@ -1,11 +1,18 @@
 import type { GameState } from "./engine";
+import { ShareResult } from "./ShareResult";
 
-export function FinishScreen({ game, onReplay }: { game: Pick<GameState, "teams" | "winner" | "guessGame">; onReplay: () => void }) {
+export function FinishScreen({ game, mode, onReplay }: { game: Pick<GameState, "teams" | "winner" | "guessGame">; mode: string; onReplay: () => void }) {
   const teams = (["red", "blue"] as const).map((id) => game.teams[id]);
+  const unit = game.guessGame ? "جولة" : "نقطة", score = (n: number) => `${n.toLocaleString("ar-SA")} ${unit}`;
+  const title = game.winner ? `الفائز: ${game.teams[game.winner].name}` : "انتهت المباراة بالتعادل";
   return <section className="finish-celebration" aria-label="نتيجة المباراة">
     <img className="finish-logo" src="./redesign/brand/bulbul-head.png" alt="بلبل" />
-    <h1 className="winner-banner">{game.winner ? `الفائز: ${game.teams[game.winner].name}` : "انتهت المباراة بالتعادل"}</h1>
-    <div className="finish-scores">{teams.map((team) => <div className="finish-score" key={team.id}><b>{team.name}</b><strong>{team.score.toLocaleString("ar-SA")} {game.guessGame ? "جولة" : "نقطة"}</strong></div>)}</div>
-    <div className="finish-actions"><button className="primary" onClick={onReplay}>العب مرة أخرى</button><a href="#">العودة للقائمة الرئيسية</a></div>
+    <h1 className="winner-banner">{title}</h1>
+    <div className="finish-scores">{teams.map((team) => <div className="finish-score" key={team.id}><b>{team.name}</b><strong>{score(team.score)}</strong></div>)}</div>
+    <div className="finish-actions"><button className="primary" onClick={onReplay}>العب مرة أخرى</button><ShareResult card={{
+      kicker: mode, title,
+      rows: teams.map((team) => ({ name: team.name, value: score(team.score) })),
+      text: `${title}. ${teams.map((team) => `${team.name}: ${score(team.score)}`).join("، ")}. تعالوا العبوا معنا بلبل:`,
+    }} /><a href="#">العودة للقائمة الرئيسية</a></div>
   </section>;
 }

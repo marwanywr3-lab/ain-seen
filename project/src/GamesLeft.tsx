@@ -35,7 +35,7 @@ export function GamesLeft() {
   if (packs.length === 0) return <section className="games-left"><p>ما عندك ألعاب. اشترِ باقة أو فعّل كودًا لتبدأ اللعب.</p></section>;
   return (
     <section className="games-left" aria-label="الألعاب المتبقية">
-      {packs.map((p) => {
+      {packs.filter((p) => p.games !== 0).map((p) => {
         const left = p.games === null ? null : Math.max(0, p.games - Number(p.used || 0));
         return (
           <article className={`games-card${left === 0 ? " empty" : ""}`} key={p.granted_at + p.package}>
@@ -47,7 +47,7 @@ export function GamesLeft() {
                 <small>متبقية من {p.games!.toLocaleString("ar-SA")} ألعاب</small>
               </>
             )}
-            <small>فُعّل {new Date(p.granted_at).toLocaleDateString("ar-SA")}</small>
+            <small>{p.package === "daily" ? "جائزة تحدي اليوم" : "فُعّل"} {new Date(p.granted_at).toLocaleDateString("ar-SA")}</small>
           </article>
         );
       })}
