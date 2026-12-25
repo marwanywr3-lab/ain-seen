@@ -12,6 +12,8 @@ import { accessRoutes, accountOf, takeGame, NO_CODE, NO_GAMES, SIGN_IN } from ".
 import { playRoutes } from "./play-billing";
 import { dailyRefunds, packageRoutes } from "./play-refunds";
 import { reviewRoutes } from "./reviews";
+import { dailyRoutes } from "./daily";
+import { prizeRoutes, settleDays } from "./daily-prizes";
 import { roleRoutes, staffOf, type Staff } from "./roles";
 
 import {
@@ -187,6 +189,8 @@ export default {
           (await roleRoutes(req, env, who)) ??
           (await reviewRoutes(req, env.DB, who)) ??
           (await questionRoutes(req, env, who)) ??
+          (await dailyRoutes(req, env)) ??
+          (await prizeRoutes(req, env, who)) ??
           (await accessRoutes(req, env)) ??
           (await playRoutes(req, env)) ??
           (await packageRoutes(req, env, who)) ??
@@ -328,9 +332,10 @@ export default {
     headers.set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
     return new Response(res.body, { status: res.status, headers });
   },
-  // Every day (Cron Trigger in wrangler.jsonc): expired rooms go, and Google is asked for refunds.
-  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
-    ctx.waitUntil(Promise.allSettled([cleanupExpired(env.DB), dailyRefunds(env)]));
+  // Cron Triggers in wrangler.jsonc. After midnight in Saudi Arabia the prizes of the day are given;
+  // in the morning expired rooms go, and Google is asked for refunds.
+  async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(Promise.allSettled([settleDays(env.DB), ...(event.cron === "35 21 * * *" ? [] : [cleanupExpired(env.DB), dailyRefunds(env)])]));
   },
 } satisfies ExportedHandler<Env>;
 export class GameRoom extends DurableObject<Env> {

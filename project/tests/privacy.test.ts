@@ -18,6 +18,8 @@ function makeDb() {
   CREATE TABLE user_entitlements(user_id TEXT NOT NULL,code_hash TEXT NOT NULL,package TEXT NOT NULL,granted_at INTEGER NOT NULL,PRIMARY KEY(user_id,code_hash));
   CREATE TABLE play_purchases(token_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL,product_id TEXT NOT NULL,games INTEGER NOT NULL,order_id TEXT,test INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL,debt INTEGER NOT NULL DEFAULT 0,refunded_at INTEGER,refund_used INTEGER);
   CREATE TABLE play_accounts(user_id TEXT PRIMARY KEY,owed INTEGER,refunds INTEGER,blocked INTEGER,updated_at INTEGER);
+  CREATE TABLE daily_prizes(day TEXT,place INTEGER,user_id TEXT,games INTEGER,created_at INTEGER,revoked INTEGER);
+  CREATE TABLE daily_runs(day TEXT,user_id TEXT,name TEXT,started_at INTEGER,answers TEXT,finished_at INTEGER,total_ms INTEGER,PRIMARY KEY(day,user_id));
   CREATE TABLE admin_roles(user_id TEXT PRIMARY KEY,role TEXT,name TEXT,created_at INTEGER);
   CREATE TABLE admin_requests(user_id TEXT PRIMARY KEY,name TEXT,created_at INTEGER);
   CREATE TABLE review_reports(id INTEGER PRIMARY KEY,user_id TEXT,name TEXT,status TEXT,created_at INTEGER,sent_at INTEGER);

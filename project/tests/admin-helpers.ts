@@ -12,7 +12,7 @@ export const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAA
 
 export function makeDb(admin = true) {
   const db = new DatabaseSync(":memory:");
-  for (const name of ["0009_user_library.sql", "0011_question_moderation.sql", "0012_player_contact_and_reports.sql", "0013_admin_auth_sessions.sql", "0014_account_consents.sql", "0015_content_reports.sql", "0016_access_codes.sql", "0017_entitlement_use.sql", "0032_player_input.sql", "0036_admin_catalog.sql", "0041_play_purchases.sql", "0042_roles_packages_refunds.sql", "0043_several_admins.sql"]) db.exec(migration(name));
+  for (const name of ["0009_user_library.sql", "0011_question_moderation.sql", "0012_player_contact_and_reports.sql", "0013_admin_auth_sessions.sql", "0014_account_consents.sql", "0015_content_reports.sql", "0016_access_codes.sql", "0017_entitlement_use.sql", "0032_player_input.sql", "0036_admin_catalog.sql", "0041_play_purchases.sql", "0042_roles_packages_refunds.sql", "0043_several_admins.sql", "0047_daily_challenge.sql"]) db.exec(migration(name));
   // Left by 0038: the written questions of the categories that became pictures.
   db.exec("CREATE TABLE questions_backup_20261224 AS SELECT * FROM questions WHERE 0");
   const statement = (text: string, params: unknown[] = []) => ({

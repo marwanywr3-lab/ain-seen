@@ -45,6 +45,8 @@ export async function eraseUser(db: D1Database, userId: string, emails: string[]
     // The purchase stays used (so it cannot be claimed again) but no longer points at the account.
     db.prepare("UPDATE play_purchases SET user_id='erased',order_id=NULL WHERE user_id=?").bind(userId),
     db.prepare("DELETE FROM play_accounts WHERE user_id=?").bind(userId),
+    db.prepare("DELETE FROM daily_runs WHERE user_id=?").bind(userId),
+    db.prepare("DELETE FROM daily_prizes WHERE user_id=?").bind(userId),
     db.prepare("DELETE FROM admin_roles WHERE user_id=?").bind(userId),
     db.prepare("DELETE FROM admin_requests WHERE user_id=?").bind(userId),
     db.prepare("DELETE FROM review_edits WHERE report_id IN (SELECT id FROM review_reports WHERE user_id=? AND status='draft')").bind(userId),
@@ -132,6 +134,8 @@ export async function privacyRoutes(req: Request, env: PrivacyEnv, verify: Verif
     const refunds = await env.DB.prepare("SELECT owed,refunds,blocked,updated_at FROM play_accounts WHERE user_id=?").bind(userId).first();
     const role = await env.DB.prepare("SELECT role,name,created_at FROM admin_roles WHERE user_id=?1 UNION ALL SELECT 'request',name,created_at FROM admin_requests WHERE user_id=?1").bind(userId).first();
     const reviews = await env.DB.prepare("SELECT r.id,r.status,r.created_at,r.sent_at,e.question_id,e.draft FROM review_reports r JOIN review_edits e ON e.report_id=r.id WHERE r.user_id=?").bind(userId).all<{ draft: string }>();
+    const daily = await env.DB.prepare("SELECT day,name,started_at,finished_at,total_ms,answers FROM daily_runs WHERE user_id=? ORDER BY day").bind(userId).all<{ answers: string }>();
+    const prizes = await env.DB.prepare("SELECT day,place,games,created_at,revoked FROM daily_prizes WHERE user_id=? ORDER BY day").bind(userId).all();
     const suggestions = emails.length
       ? await env.DB.prepare(`SELECT id,status,created_at,submitter_name,submitter_email,payload FROM questions WHERE lower(submitter_email) IN (${emails.map(() => "?").join(",")})`).bind(...emails).all<{ payload: string }>()
       : { results: [] };
@@ -159,6 +163,8 @@ export async function privacyRoutes(req: Request, env: PrivacyEnv, verify: Verif
       playPurchases: purchases.results,
       playRefunds: refunds,
       adminRole: role,
+      dailyChallenges: daily.results.map((r) => ({ ...r, answers: JSON.parse(r.answers) })),
+      dailyPrizes: prizes.results,
       reviewSuggestions: reviews.results.map((r) => ({ ...r, draft: JSON.parse(r.draft) })),
       suggestions: suggestions.results.map((r) => ({ ...r, payload: JSON.parse(r.payload) })),
     });
@@ -179,5 +185,8 @@ export async function cleanupExpired(db: D1Database, now = Date.now()): Promise<
   await db.batch([
     db.prepare("DELETE FROM game_rooms WHERE expires_at < ?").bind(now),
     db.prepare("DELETE FROM question_admin_sessions WHERE expires_at < ?").bind(now),
+    // Leaderboards of «تحدي اليوم» are kept for a month.
+    db.prepare("DELETE FROM daily_runs WHERE started_at < ?").bind(now - 30 * 86_400_000),
+    db.prepare("DELETE FROM daily_prizes WHERE created_at < ?").bind(now - 30 * 86_400_000),
   ]);
 }
