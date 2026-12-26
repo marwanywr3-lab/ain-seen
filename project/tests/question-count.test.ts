@@ -85,6 +85,11 @@ test("cars and film stories sit with their own groups and not with the challenge
   const placed = (id: string) => layout.find((g) => g.open?.includes(id))?.id;
   assert.equal(placed("cars"), "sports");
   assert.equal(placed("plot"), "screen");
+  // Football has a classification of its own, apart from cars and the other sports.
+  assert.deepEqual(layout.find((g) => g.id === "football")?.ids, ["c44", "c57", "c58", "c59", "c67", "c68"]);
+  assert.deepEqual(layout.find((g) => g.id === "sports")?.ids, ["c43", "c41", "c62"]);
+  const placedIds = layout.flatMap((g) => g.ids);
+  assert.equal(new Set(placedIds).size, placedIds.length);
   assert.ok(openCategories.some((c) => c.id === "cars") && lists.length === 7);
 });
 
