@@ -27,7 +27,7 @@ function shuffled<T>(items: readonly T[]): T[] {
 
 /** Two general categories, so that everybody has a chance, with questions that are answered by one press. */
 export function drawDaily(bank: readonly Question[], resting: readonly string[] = []): Question[] {
-  const fit = bank.filter((q) => !q.chess && !q.price && !q.open && q.options.length > 1 && q.options.includes(q.answer) && !(q.needsImage && !q.image));
+  const fit = bank.filter((q) => !q.chess && !q.cross && !q.price && !q.open && q.options.length > 1 && q.options.includes(q.answer) && !(q.needsImage && !q.image));
   const pools = new Map<string, Question[]>();
   for (const q of fit) (pools.get(q.categoryId) ?? pools.set(q.categoryId, []).get(q.categoryId)!).push(q);
   const enough = shuffled(categories.filter((c) => !subcategoryIds.has(c.id) && POINTS.every((p) => (pools.get(c.id) ?? []).filter((q) => q.points === p).length >= DAILY_PER_TIER)));
