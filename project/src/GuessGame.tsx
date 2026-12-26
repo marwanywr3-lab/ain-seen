@@ -1,3 +1,4 @@
+import { coverUrl } from "./cover-url";
 import { guessChallenge, mimeChallenge } from "./catalog";
 import { guessTopics } from "./guess-words";
 import { mimeTopics } from "./special-content";
@@ -64,7 +65,7 @@ export function GuessGame({
         <a href="#">الرئيسية</a>
       </div>
       <section className="panel guess-eyes">
-        <img src={page.image} alt="" width="180" height="180" />
+        <img src={coverUrl(page.image)} alt="" width="180" height="180" />
         <p>{page.rule}</p>
         {kind === "guess" && <DuelRules />}
       </section>

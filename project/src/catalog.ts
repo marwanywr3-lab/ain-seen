@@ -1,6 +1,7 @@
 import metadata from "./categories.json" with { type: "json" };
 import { builtInParents, builtInSubcategories, subcategoryIds } from "./category-kinds.ts";
 import { layout } from "./category-layout.ts";
+import { coverUrl } from "./cover-url.ts";
 import { builtInUpcoming } from "./upcoming.ts";
 export interface Category {
   accent?: string;
@@ -232,7 +233,8 @@ export const choiceFor = (id: string): Choice | undefined =>
   categories.find((c) => c.id === currentId(id)) ??
   lists.find((l) => l.id === id) ??
   challenges.find((c) => c.id === id);
-export const choiceImage = (choice: Choice): string => choice.image ?? pictureOf(choice.id);
+/** For showing only: what is stored is the plain address. */
+export const choiceImage = (choice: Choice): string => coverUrl(choice.image ?? pictureOf(choice.id));
 /** The secondary categories of a general one. */
 export const childrenOf = (id: string): (Category | MimeChallenge)[] =>
   [...categories, ...mimeCategories].filter((c) => c.parent === id);
