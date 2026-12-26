@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { createGame, mainSeconds, parseQuestions, transition, type GameState } from "../src/engine.ts";
-import { allowed, project } from "../src/protocol.ts";
-import { inPrice, priceOf, priceRange } from "../src/price.ts";
+import { allowed, project, validCommand } from "../src/protocol.ts";
+import { inPrice, priceMargin, priceOf, priceRange } from "../src/price.ts";
 import { anyAsks, anyLetters, drawAsks } from "../src/extra-content.ts";
 import { arabicLetters, englishLetters } from "../src/letter-items.ts";
 import { bundledSpecials } from "../src/special-content.ts";
@@ -21,9 +21,16 @@ const ask = (s: GameState, categoryId: string) => {
 const rival = (team: "red" | "blue") => (team === "red" ? "blue" : "red");
 
 test("the dearer the product, the smaller the share a guess may miss by", () => {
-  for (const [price, min, max] of [[2, 1, 3], [3, 2.5, 3.5], [10, 8, 12], [5, 4, 6], [100, 85, 115], [500, 450, 550], [1000, 920, 1080]])
+  for (const [price, min, max] of [[2, 1, 3], [3, 2, 4], [10, 8, 12], [5, 4, 6], [100, 85, 115], [500, 450, 550], [1000, 920, 1080]])
     assert.deepEqual(priceRange(price!), { min, max }, String(price));
   for (let p = 0.5; p < 5000; p += 0.5) { const r = priceRange(p); assert.ok(r.max - r.min >= 1 && r.min * 2 % 1 === 0 && r.max * 2 % 1 === 0 && r.min <= p && p <= r.max, String(p)); }
+  // The margin players see moves around the rule, and is the same up and down.
+  for (const price of [2, 7, 20, 64, 150, 480, 989, 3999]) {
+    const all = Array.from({ length: 21 }, (_, i) => priceMargin(price, i / 21));
+    assert.ok(Math.min(...all) >= 1 && new Set(all).size > 1, `${price}: ${all}`);
+    for (const m of all) if (price - m >= 0.5) assert.equal(priceRange(price, m).max - price, price - priceRange(price, m).min, `${price} ${m}`);
+  }
+  assert.deepEqual([priceMargin(20, 0), priceMargin(20, 0.999)], [3, 5.5]);
   for (const [text, n] of [["١٢٫٥ ريال", 12.5], ["12.5", 12.5], ["12,5", 12.5], ["1,299", 1299], ["١٬٢٩٩ ريال", 1299], ["ما أدري", null]] as const) assert.equal(priceOf(text), n, text);
   assert.ok(inPrice({ min: 10, max: 15 }, "15") && !inPrice({ min: 10, max: 15 }, "15.5") && !inPrice({ min: 10, max: 15 }, ""));
 });
@@ -48,6 +55,7 @@ test("without a host a price inside the range is right, and the range stays secr
   const team = s.turn, q = s.current!;
   const seen = project(s, "red")!.current!;
   assert.equal(seen.price, undefined);
+  assert.equal(seen.margin, q.price!.max - priceOf(q.answer)!);
   assert.deepEqual(seen.options, []);
   s = transition(s, { type: "TYPE_ANSWER", team, text: String(q.price!.max) }, 1);
   s = transition(s, { type: "TYPE_ANSWER", team: rival(team), text: String(q.price!.max + 0.5) }, 2);
@@ -69,7 +77,7 @@ test("«إنسان حيوان أيّا كان» draws its questions: at most two
   }
 });
 
-test("both teams answer it at once, and in a match without a host either captain gives the points", () => {
+test("without a host a captain ticks what the team got right and the other one confirms; the first right answer has a bonus", () => {
   const game = createGame(bank, ["أ", "ب"], 9, { categoryIds: ["any"], auto: true, phones: true, anySeconds: 60, anyCount: 3 });
   let s = ask(game, "any");
   const team = s.turn, points = s.current!.points;
@@ -77,16 +85,53 @@ test("both teams answer it at once, and in a match without a host either captain
   assert.equal(project(s, "blue")!.current!.open!.asks!.length, 3);
   assert.equal(mainSeconds(game, s.current!), 60);
   assert.equal(mainSeconds({ turnSeconds: 20 }, s.current!), 90);
-  const award = { type: "AWARD", winner: rival(team) } as const;
-  assert.ok(!allowed("blue", "phones", award, null, true, { game: s }));
+  const tick = (by: "red" | "blue", slots: number[]) => ({ type: "MARK_SLOTS", team: by, slots }) as const;
   assert.equal(transition(s, { type: "TYPE_ANSWER", team, text: "شي" }, 1), s);
   s = transition(s, { type: "LOCK_ANSWER", team }, 2);
-  assert.equal(s.phase, "ANSWER");
-  for (const captain of ["red", "blue"] as const) assert.ok(allowed(captain, "phones", award, null, true, { game: s }));
-  assert.ok(!allowed("viewer", "phones", award, null, true, { game: s }));
-  s = transition(s, award, 3);
-  assert.equal(s.teams[rival(team)].score, points);
-  assert.equal(s.teams[team].score, 0);
+  assert.equal(s.phase, "MARK");
+  assert.ok(allowed(team, "phones", tick(team, [0]), null, true) && !allowed(team, "phones", tick(rival(team), [0]), null, true));
+  assert.ok(!allowed("viewer", "phones", tick(team, [0]), null, true));
+  // With an outside host only the host ticks.
+  assert.ok(!allowed(team, "phones", tick(team, [0])) && allowed("host", "phones", tick(team, [0])));
+  assert.ok(validCommand(tick("red", [0, 4])) && !validCommand(tick("red", [5])) && !validCommand({ type: "MARK_SLOTS", team: "red" }));
+  assert.equal(transition(s, tick(rival(team), [0]), 3), s);
+  s = transition(s, tick(team, [0, 2]), 3);
+  assert.deepEqual([s.phase, project(s, rival(team))!.claim], ["MARK", [0, 2]]);
+  assert.equal(transition(s, tick(team, [0, 2]), 3), s);
+  // The other team takes one tick off, and cannot add any.
+  s = transition(s, tick(rival(team), [0, 1]), 4);
+  assert.deepEqual([s.phase, s.slots![team]], ["REBOUND", [0]]);
+  s = transition(s, { type: "EXPIRE_TIMER", timerId: s.timerId }, s.deadline!);
+  s = transition(s, tick(rival(team), [1]), 90_000);
+  s = transition(s, tick(team, [1]), 90_001);
+  assert.equal(s.phase, "RESOLUTION");
+  assert.deepEqual([s.teams[team].score, s.teams[rival(team)].score], [points / 2, points / 4]);
+  // Undone, both get back to where they were.
+  s = transition(transition(s, { type: "RESOLVE_ROUND" }, 90_002), { type: "UNDO_CELL", cellId: s.activeId! }, 90_003);
+  assert.deepEqual([s.teams[team].score, s.teams[rival(team)].score, s.turn], [0, 0, team]);
+});
+
+test("the bonus passes to the other team only when the owners got nothing, and a double needs one right answer", () => {
+  const play = (count: 3 | 4 | 5, own: number[], theirs: number[], double = false, start = 0) => {
+    let s = createGame(bank, ["أ", "ب"], 9, { categoryIds: ["any"], anyCount: count });
+    const team = s.turn;
+    s.teams.red.score = s.teams.blue.score = start;
+    s = transition(s, { type: "SELECT_CELL", team, cellId: s.cells.find((c) => c.points === 400)!.id }, 0);
+    if (double) s = transition(s, { type: "TRIGGER_DOUBLE_DOWN", team }, 0);
+    s = transition(transition(s, { type: "REVEAL_QUESTION" }, 0), { type: "LOCK_ANSWER", team }, 1);
+    s = transition(s, { type: "MARK_SLOTS", team, slots: own }, 2);
+    if (s.phase === "REBOUND") s = transition(transition(s, { type: "LOCK_ANSWER", team: rival(team) }, 3), { type: "MARK_SLOTS", team: rival(team), slots: theirs }, 4);
+    assert.equal(s.phase, "RESOLUTION");
+    return [s.teams[team].score, s.teams[rival(team)].score];
+  };
+  assert.deepEqual(play(3, [0, 1, 2], []), [400, 0]);
+  assert.deepEqual(play(3, [0], [1, 2]), [200, 200]);
+  assert.deepEqual(play(3, [], [1]), [0, 200]);
+  assert.deepEqual(play(4, [0], [1]), [160, 80]);
+  assert.deepEqual(play(5, [0], [1, 2]), [80, 160]);
+  assert.deepEqual(play(5, [], []), [0, 0]);
+  assert.deepEqual(play(4, [0, 1, 2, 3], [], true), [800, 0]);
+  assert.deepEqual(play(3, [], [0], true, 1000), [200, 1200]);
 });
 
 test("the letters: a request or a full question, and an answer that starts with the letter", () => {
@@ -98,7 +143,7 @@ test("the letters: a request or a full question, and an answer that starts with 
 });
 
 test("«طب» is one category made of the general and the specialised", () => {
-  for (const id of ["c98", "c99"]) for (const p of POINTS) assert.equal(bank.filter((q) => q.categoryId === id && q.points === p).length, 30);
+  for (const [id, each] of [["c98", 30], ["c99", 50]] as const) for (const p of POINTS) assert.equal(bank.filter((q) => q.categoryId === id && q.points === p).length, each);
   assert.ok(categories.some((c) => c.id === "c98" && c.name === "طب (عام)"));
   const s = createGame(bank, ["أ", "ب"], 3, { categoryIds: ["c100"] });
   assert.ok(s.cells.length > 0 && s.cells.every((c) => ["c98", "c99"].includes(c.question.categoryId) || c.question.categoryId === "c100"));
@@ -116,6 +161,8 @@ test("the second content migration brings the stored bank to the bundled one, an
   old(302000, "c20", 200); old(71, "c20", 200, "player"); old(306271, "c45", 200); old(930000, "letters-ar", 200); old(306274, "c45", 200);
   db.exec("PRAGMA foreign_keys=ON");
   db.exec(read("../migrations/0039_prices_medicine_letters.sql"));
+  // Part 2 changed some of them again.
+  db.exec(read("../migrations/0049_part_two_changes.sql"));
   const stored = (where: string) => (db.prepare(`SELECT payload FROM questions WHERE ${where} ORDER BY id`).all() as { payload: string }[]).map((r) => JSON.parse(r.payload));
   // Categories that became pictures only later on have no written questions left in the bundled bank.
   const picturesOnly = new Set(bank.filter((q) => q.id > 340000 && q.id < 350000).map((q) => q.categoryId));

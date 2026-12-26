@@ -853,5 +853,23 @@
     "icon": "redesign/categories/c99.webp",
     "presentation": "text",
     "accent": "#cbeef7"
+  },
+  {
+    "id": "c101",
+    "name": "كلمات متقاطعة",
+    "description": "كلمات متقاطعة",
+    "iconId": "category-v3-101",
+    "icon": "redesign/categories/c101.webp",
+    "presentation": "text",
+    "accent": "#d9e8fb"
+  },
+  {
+    "id": "c102",
+    "name": "شكل الدول",
+    "description": "شكل الدول",
+    "iconId": "category-v3-102",
+    "icon": "redesign/categories/c102.webp",
+    "presentation": "text",
+    "accent": "#cbe3f7"
   }
 ]

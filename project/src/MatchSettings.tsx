@@ -81,7 +81,7 @@ export function MatchSettings({ options, ids, count, auto = false, disabled = fa
       {options.helpers.includes("FRIEND") && (
         <Slider label="وقت الفزعة" {...FRIEND_SECONDS} value={options.friendSeconds} disabled={disabled} note="يبدأ لما يرد الصديق" onChange={(friendSeconds) => onChange({ friendSeconds })} />
       )}
-      {hasTable(ids) && !auto && (
+      {hasTable(ids) && (
         <Slider label="وقت «إنسان حيوان جماد»" {...TABLE_RANGE} value={options.tableSeconds} disabled={disabled} onChange={(tableSeconds) => onChange({ tableSeconds })} />
       )}
       {hasAny(ids) && (

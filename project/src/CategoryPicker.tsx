@@ -5,6 +5,8 @@ import { countries } from "./category-kinds";
 import { useAccountLibrary } from "./account";
 import { CategorySections } from "./CategoryGroups";
 import { ListDialog } from "./ListDialog";
+import { DrawFilter } from "./DrawFilter";
+import { fitExcluded, keepExcluded, storedExcluded } from "./draw-filter";
 import { TrialMark } from "./TrialDialog";
 import { HeartMark, useHearts } from "./Hearts";
 /** «تخصيص» of the chosen lists; left out where no match is being set up. */
@@ -60,6 +62,10 @@ export function CategoryPicker({
   const full = value.length >= limit;
   const over = value.length - limit;
   const [customizing, setCustomizing] = useState<string | null>(null);
+  const [filtering, setFiltering] = useState(false);
+  const [removed, setRemoved] = useState(storedExcluded);
+  const every = categories.map((c) => c.id);
+  const excluded = fitExcluded(removed, every, limit);
   const customized = lists.find((l) => l.id === customizing && value.includes(l.id));
   const count = value.length.toLocaleString("ar-SA");
   const toggle = (id: string) =>
@@ -86,7 +92,7 @@ export function CategoryPicker({
           onClick={() => {
             // A partial choice is kept and only the missing places are drawn; a full or empty one is drawn anew.
             const kept = full ? [] : value;
-            const shuffled = categories.map((c) => c.id).filter((id) => !kept.includes(id));
+            const shuffled = every.filter((id) => !kept.includes(id) && !excluded.includes(id));
             for (let i = shuffled.length - 1; i > 0; i--) {
               let n;
               const limit = Math.floor(0x100000000 / (i + 1)) * (i + 1);
@@ -101,6 +107,7 @@ export function CategoryPicker({
         >
           {value.length > 0 && !full ? `قرعة الباقي (${(limit - value.length).toLocaleString("ar-SA")})` : `قرعة ${limit.toLocaleString("ar-SA")} ${limit > 2 && limit < 11 ? "فئات" : "فئة"}`}
         </button>
+        <button type="button" disabled={disabled} onClick={() => setFiltering(true)}>فلتر القرعة{excluded.length > 0 && ` (${excluded.length.toLocaleString("ar-SA")} مستبعدة)`}</button>
         <button
           disabled={disabled || !value.length}
           onClick={() => onChange([])}
@@ -236,6 +243,7 @@ export function CategoryPicker({
         </button>
       </div>
       {children && <div className="category-confirm">{children}</div>}
+      {filtering && <DrawFilter all={every} count={limit} excluded={excluded} onChange={(ids) => { setRemoved(ids); keepExcluded(ids); }} onClose={() => setFiltering(false)} />}
       {customized && listSettings && (
         <ListDialog
           list={customized}

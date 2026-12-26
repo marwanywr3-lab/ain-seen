@@ -31,7 +31,7 @@ export function AnswerArea({ game, disabled, confirm, me, can, host, dispatch }:
   const waiting = game.friend?.stage === "wait";
   const mine = answering && can(team);
   const kept = (playing && me?.seat && game.picks?.[me.seat]) || [];
-  const shared = isShared(game.current), any = game.current?.open?.kind === "any";
+  const shared = isShared(game.current);
   const unit = game.current?.unit;
   // A chess move is made and fixed on the board itself.
   if (game.current?.chess && !game.suddenDeath) return null;
@@ -44,8 +44,17 @@ export function AnswerArea({ game, disabled, confirm, me, can, host, dispatch }:
           {tapping ? (left === 2 ? "اختاروا إجابتين." : left === 1 ? "باقي لكم إجابة ثانية." : "اختاروا إجابتكم.") : game.auto ? (unit ? "اكتبوا السعر." : "اكتبوا إجابتكم.") : left ? "لكم إجابتين بصوت عالي." : "جاوبوا بصوت عالي."}
         </p>
       )}
-      {playing && shared && <p className="answer-turn">{any ? "الفريقين يجاوبون مع بعض، وبعدها تتفقون مين ياخذ النقاط." : "الفريقين يكمّلون الجدول مع بعض."}</p>}
-      {playing && unit && <p className="answer-turn">اللي يقرّب من السعر الصحيح تُحسب له.</p>}
+      {playing && shared && (
+        <p className="answer-turn">
+          {game.phase === "REBOUND" ? "الارتداد" : "الدور"} على <b>{game.teams[team!].name}</b>: {game.phase === "REBOUND" ? "جاوبوا الخانات الباقية فقط." : "جاوبوا كل اللي تقدرون عليه، وكل خانة لها نقاطها."}
+        </p>
+      )}
+      {playing && unit && (
+        <p className="answer-turn">
+          اللي يقرّب من السعر الصحيح تُحسب له.
+          {game.current?.margin && <b className="price-margin">المدى المسموح: <span dir="ltr">±{game.current.margin.toLocaleString("ar-SA")}</span> {unit}</b>}
+        </p>
+      )}
       {tapping && (
         <div className="options">
           {game.current!.options.map((option, index) => {
@@ -82,9 +91,9 @@ export function AnswerArea({ game, disabled, confirm, me, can, host, dispatch }:
           <TypeAnswer key={`${game.phase}-${kept.length}`} label={unit ? `السعر بالـ${unit}` : "إجابة فريقكم"} numeric={Boolean(unit)} button="تثبيت الإجابة" disabled={disabled || waiting} onSubmit={(text) => dispatch({ type: "TYPE_ANSWER", team, text })} />
         </>
       )}
-      {!tapping && (!game.auto || any) && playing && (mine || host) && !waiting && (
+      {!tapping && (!game.auto || shared) && playing && (mine || host) && !waiting && (
         <div className="reveal-controls">
-          <button type="button" className="primary" disabled={disabled} onClick={() => dispatch({ type: "LOCK_ANSWER", team: team! })}>{any ? "خلصنا" : shared ? "خلصنا الجدول" : "تثبيت الإجابة"}</button>
+          <button type="button" className="primary" disabled={disabled} onClick={() => dispatch({ type: "LOCK_ANSWER", team: team! })}>{shared ? "خلصنا" : "تثبيت الإجابة"}</button>
         </div>
       )}
       {game.phase === "SUDDEN_BUZZ" && (

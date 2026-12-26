@@ -1,4 +1,5 @@
 import { carItems } from "./car-items.ts";
+import { medicalNames } from "./medical-names.ts";
 
 // Other names players may type for an answer. Cars are listed in English, so most of these are their Arabic names.
 const brands: Record<string, string[]> = {
@@ -62,7 +63,7 @@ const others: Record<string, string[]> = {
   "برج إيفل": ["ايفل"], "طاحونة هواء": ["طاحونة"], "منارة": ["فنار"], "حلزون": ["حلزونة"], "دلافين": ["دولفين", "دلفين"], "سلطعون": ["كابوريا", "سرطان", "سرطان البحر"], "يعسوب": ["دبور"], "بطاطس مقلية": ["بطاطس", "بطاط", "فرايز"], "تمثال الحرية": ["الحرية"],
 };
 
-const table: Record<string, string[]> = { ...others };
+const table: Record<string, string[]> = { ...others, ...medicalNames };
 for (const [, name] of carItems.flat()) {
   const brand = Object.keys(brands).find((b) => name.startsWith(b + " "));
   if (!brand) continue;

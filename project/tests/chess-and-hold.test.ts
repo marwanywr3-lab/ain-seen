@@ -46,23 +46,28 @@ test("the answer of every chess question is a move its board allows, and no mode
     const s = playing({ choices: true, auto });
     assert.deepEqual(project(s, "red")!.current!.options, []);
     assert.equal("answer" in project(s, "red")!.current!, false);
-    // The old ways to answer are closed.
-    assert.strictEqual(transition(s, { type: "LOCK_ANSWER", team: s.turn }, 1), s);
+    // A team may end its turn without a move.
+    assert.equal(transition(s, { type: "LOCK_ANSWER", team: s.turn }, 1).phase, "REBOUND");
   }
 });
 
-test("without a host a right move scores by itself, and two wrong ones show the answer for nobody", () => {
+test("without a host both teams move before anything is judged, and the owners come first", () => {
   let s = playing({ choices: true, auto: true });
   const owner = s.turn;
   assert.strictEqual(transition(s, { type: "MOVE_PIECE", team: other(owner), move: rightMove(s) }, 1), s);
-  const won = transition(s, { type: "MOVE_PIECE", team: owner, move: rightMove(s) }, 1);
+  let won = transition(s, { type: "MOVE_PIECE", team: owner, move: rightMove(s) }, 1);
+  assert.deepEqual([won.phase, won.teams[owner].score], ["REBOUND", 0]);
+  // The other team sees the move, not whether it was right.
+  assert.deepEqual(project(won, "red")!.moves, [{ team: owner, move: rightMove(s) }]);
+  won = transition(won, { type: "LOCK_ANSWER", team: other(owner) }, 2);
   assert.equal(won.phase, "RESOLUTION");
   assert.equal(won.teams[owner].score, s.current!.points);
+  assert.equal(project(won, "red")!.moves![0]!.correct, true);
 
   const [first, second] = wrongMoves(s) as [string, string];
   s = transition(s, { type: "MOVE_PIECE", team: owner, move: first }, 1);
   assert.deepEqual([s.phase, s.answerTeam, s.moves!.length], ["REBOUND", other(owner), 1]);
-  // The move that was just refused is not worth a turn.
+  // The owners' move cannot be made again.
   assert.strictEqual(transition(s, { type: "MOVE_PIECE", team: other(owner), move: first }, 2), s);
   const stolen = transition(s, { type: "MOVE_PIECE", team: other(owner), move: rightMove(s) }, 2);
   assert.equal(stolen.teams[other(owner)].score, s.current!.points);
@@ -71,10 +76,12 @@ test("without a host a right move scores by itself, and two wrong ones show the 
   assert.ok(project(s, "red")!.current!.answer);
 });
 
-test("with a host the move is judged at once and the host gives the points", () => {
+test("with a host the moves are judged after the rebound and the host gives the points", () => {
   let s = playing();
   const owner = s.turn;
   s = transition(s, { type: "MOVE_PIECE", team: owner, move: rightMove(s) }, 1);
+  assert.equal(s.phase, "REBOUND");
+  s = transition(s, { type: "LOCK_ANSWER", team: other(owner) }, 1);
   assert.deepEqual([s.phase, s.teams[owner].score, s.deadline], ["ANSWER", 0, null]);
   s = transition(s, { type: "AWARD", winner: owner }, 2);
   assert.equal(s.teams[owner].score, s.current!.points);

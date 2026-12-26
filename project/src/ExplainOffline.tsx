@@ -12,6 +12,7 @@ import { DuelSettings } from "./DuelRound";
 import { ExplainSeconds, ReboundSeconds } from "./MatchSettings";
 import { QuestionStage } from "./QuestionStage";
 import { ScoreCards } from "./ScoreCards";
+import { ScoreLog } from "./ScoreLog";
 import { useAinSeenEngine } from "./useAinSeenEngine";
 
 const games = {
@@ -59,6 +60,7 @@ export function ExplainOffline({ kind, names }: { kind: keyof typeof games; name
               <ScoreCards game={s} note={() => "جولات فاز بها"} onEdit={["BOARD", "RESOLUTION"].includes(s.phase) ? (team, score) => dispatch({ type: "CORRECT_SCORE", team, score }) : undefined} />
               <div className="toolbar">
                 <b>الجولة {(s.phase === "BOARD" ? s.round + 1 : s.round).toLocaleString("ar-SA")} · الدور: {s.teams[turnNow(s)].name}</b>
+                <ScoreLog game={s} />
                 <button onClick={() => dispatch({ type: "END_MATCH" })}>إنهاء اللعبة</button>
               </div>
             </>

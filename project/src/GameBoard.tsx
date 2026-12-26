@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { cellCategory } from "./engine";
 import { categoryFor, choiceImage, choiceNamed } from "./catalog";
 type BoardCell = {
   id: string;
@@ -12,12 +13,15 @@ export function GameBoard({
   enabled,
   onSelect,
   onUndo,
+  onSwap,
 }: {
   cells: BoardCell[];
   enabled: boolean;
   onSelect: (id: string) => void;
   /** One shared screen: pressing an answered question offers to take its answer back. */
   onUndo?: (id: string) => void;
+  /** Offers another category in the place of one none of whose questions was opened. */
+  onSwap?: (categoryId: string) => void;
 }) {
   const colors = [
     "#d9ebff",
@@ -71,6 +75,11 @@ export function GameBoard({
             {Array.from({ length: left }, (_, slot) => column(slot))}
             <div className="category-strip">
               <h3>{name}</h3>
+              {onSwap && rows.every((c) => c.status === "available") && (
+                <button type="button" className="swap-category" title="استبدال الفئة" aria-label={`استبدال فئة ${name}`} onClick={() => onSwap(cellCategory(rows[0]!))}>
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.900L20 8.500M20 3.500v5h-5" /></svg>
+                </button>
+              )}
               <img src={choice ? choiceImage(choice) : undefined} alt={name} width="150" height="180" />
               <div className="category-strip-bottom" />
             </div>

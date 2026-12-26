@@ -7,7 +7,7 @@ import type { Question } from "./engine";
 import { mimeGeneral, openCategories, challenges } from "./catalog";
 import { jsonFile, saveFile, zip } from "./question-export";
 import { problems } from "./question-rules";
-import { numberedImages, readReviewed, reviewed, reviewPrompt, reviewRows, type Reviewed } from "./review-file";
+import { byCategory, numberedImages, readReviewed, reviewed, reviewPrompt, reviewRows, type Reviewed } from "./review-file";
 
 const AT_ONCE = 6;
 /** Runs a job for every item, a few at a time. */
@@ -18,6 +18,24 @@ async function each<T>(items: readonly T[], job: (item: T) => Promise<void>): Pr
   }));
 }
 const extension = (type: string) => (type.includes("png") ? "png" : type.includes("webp") ? "webp" : "jpg");
+
+/** Downloads numbered pictures as files named by their numbers, and says which ones did not come. */
+export async function fetchPictures(pictures: readonly { number: number; image: string }[], onStep: (text: string) => void) {
+  const files: [string, Uint8Array][] = [], failed: number[] = [];
+  let done = 0;
+  await each(pictures, async ({ number, image }) => {
+    try {
+      const response = await fetch(image);
+      const type = response.headers.get("Content-Type") ?? "";
+      if (!response.ok || !type.startsWith("image/")) throw Error();
+      files.push([`${number}.${extension(type)}`, new Uint8Array(await response.arrayBuffer())]);
+    } catch {
+      failed.push(number);
+    }
+    onStep(`نجمع الصور: ${num(++done)} من ${num(pictures.length)}…`);
+  });
+  return { files: files.sort((a, b) => parseInt(a[0]) - parseInt(b[0])), failed: failed.sort((a, b) => a - b) };
+}
 
 export function ReviewTools({ base, data, categoryId, shown, all, onSaved }: Pick<AdminProps, "base" | "data"> & {
   categoryId: string;
@@ -53,22 +71,10 @@ export function ReviewTools({ base, data, categoryId, shown, all, onSaved }: Pic
   };
   const download = async () => {
     start();
-    const files: [string, Uint8Array][] = [], failed: number[] = [];
-    let done = 0;
-    await each(pictures, async ({ number, image }) => {
-      try {
-        const response = await fetch(image);
-        const type = response.headers.get("Content-Type") ?? "";
-        if (!response.ok || !type.startsWith("image/")) throw Error();
-        files.push([`${number}.${extension(type)}`, new Uint8Array(await response.arrayBuffer())]);
-      } catch {
-        failed.push(number);
-      }
-      setBusy(`نجمع الصور: ${num(++done)} من ${num(pictures.length)}…`);
-    });
-    if (files.length) saveFile(await zip(files.sort((a, b) => parseInt(a[0]) - parseInt(b[0])), "application/zip"), `bulbul-${categoryId}-images.zip`);
+    const { files, failed } = await fetchPictures(pictures, setBusy);
+    if (files.length) saveFile(await zip(files, "application/zip"), `bulbul-${categoryId}-images.zip`);
     setBusy("");
-    if (failed.length) setError(`ما قدرنا ننزل ${num(failed.length)} صورة، أرقامها: ${failed.sort((a, b) => a - b).map(num).join("، ")}.`);
+    if (failed.length) setError(`ما قدرنا ننزل ${num(failed.length)} صورة، أرقامها: ${failed.map(num).join("، ")}.`);
     if (files.length) setNote(`نزل ملف فيه ${num(files.length)} صورة. رقم كل صورة هو نفسه imageNumber في ملف json.`);
   };
   return (
@@ -89,7 +95,12 @@ export function ReviewTools({ base, data, categoryId, shown, all, onSaved }: Pic
 }
 
 /** The returned file against the questions as they are now; nothing is stored before the admin has seen what changes. */
-function EditsWindow({ base, data, category, onSaved, onClose }: Pick<AdminProps, "base" | "data"> & { category: AnyCategory; onSaved: (note: string) => void; onClose: () => void }) {
+export function EditsWindow({ base, data, category, onSaved, onClose }: Pick<AdminProps, "base" | "data"> & {
+  /** Left out for a file of several categories: each question then names its own. */
+  category?: AnyCategory;
+  onSaved: (note: string) => void;
+  onClose: () => void;
+}) {
   const [rows, setRows] = useState<Reviewed[] | null>(null);
   const [skipped, setSkipped] = useState<number[]>([]);
   const [text, setText] = useState("");
@@ -101,8 +112,12 @@ function EditsWindow({ base, data, category, onSaved, onClose }: Pick<AdminProps
     setError(""); setRows(null); setSkipped([]); setBusy("نقارن بالأسئلة الحالية…");
     try {
       const items = readReviewed(content);
-      const { questions } = await api<{ questions: { question: Question }[] }>(base, `/admin/content/questions?category=${category.id}`);
-      setRows(reviewed(items, questions.map((e) => e.question), category, known, problems));
+      const all: Reviewed[] = [];
+      for (const part of category ? [{ category, items }] : byCategory(items, known)) {
+        const { questions } = await api<{ questions: { question: Question }[] }>(base, `/admin/content/questions?category=${part.category.id}`);
+        all.push(...reviewed(part.items, questions.map((e) => e.question), part.category, known, problems));
+      }
+      setRows(all);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -133,7 +148,7 @@ function EditsWindow({ base, data, category, onSaved, onClose }: Pick<AdminProps
   };
   const head = (r: Reviewed) => <b>رقم {r.id.toLocaleString("en-US", { useGrouping: false })}</b>;
   return (
-    <Dialog title={`استيراد التعديلات: ${category.name}`} wide onClose={onClose}>
+    <Dialog title={category ? `استيراد التعديلات: ${category.name}` : "استيراد تعديلات عدة فئات"} wide onClose={onClose}>
       <div className="import-window">
         <p>ارفع الملف الراجع من المراجعة، أو الصق الرد كاملًا. نوريك الفروقات أول، وما ينحفظ شيء إلا بعد ما تضغط الحفظ. الأسئلة غير الموجودة في الملف تبقى كما هي.</p>
         <label>ملف json<input type="file" accept=".json,.txt,application/json,text/plain" disabled={Boolean(busy)} onChange={(e) => { void e.target.files?.[0]?.text().then(read); e.target.value = ""; }} /></label>

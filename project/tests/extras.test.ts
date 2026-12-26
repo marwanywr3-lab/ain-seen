@@ -103,7 +103,7 @@ test("typed answers forgive spelling habits and nothing else", () => {
   assert.ok(same("على قدر أهل العزم تأتي العزائم", "على قدر اهل العزم تاتي العزايم", { kind: "dots" }));
 });
 
-test("«إنسان حيوان جماد» draws a letter per cell, gives more time, and the host awards it", () => {
+test("«إنسان حيوان جماد» draws a letter per cell, gives more time, and every column is worth a fifth", () => {
   const s0 = createGame(bank, ["أ", "ب"], 9, { categoryIds: ["table", "guess", "dots", "zoom", "letters-ar", quiz], turnSeconds: 20 });
   const cells = s0.cells.filter((c) => c.categoryId === "table");
   assert.equal(cells.length, 6);
@@ -124,14 +124,15 @@ test("«إنسان حيوان جماد» draws a letter per cell, gives more tim
   assert.equal(mainSeconds({ turnSeconds: 20, tableSeconds: 180 }, cells[0]!.question), 180);
   let s = ask(s0, "table");
   const team = s.turn, points = s.current!.points;
-  // Both teams write at the same time, so the table has no rebound.
   s = transition(s, { type: "LOCK_ANSWER", team }, 2);
-  assert.equal(s.phase, "REVIEW");
-  s = settle(s, team);
-  assert.equal(s.teams[team].score, points);
-  s = transition(s, { type: "RESOLVE_ROUND" }, 5);
-  s = settle(ask(s, "table"), null);
-  assert.equal(s.teams[team].score, points);
+  assert.equal(s.phase, "MARK");
+  s = transition(s, { type: "MARK_SLOTS", team, slots: [0, 1, 4] }, 3);
+  assert.deepEqual([s.phase, s.answerTeam], ["REBOUND", rival(team)]);
+  s = transition(s, { type: "LOCK_ANSWER", team: rival(team) }, 4);
+  // What the owners got is not up for the other team any more.
+  s = transition(s, { type: "MARK_SLOTS", team: rival(team), slots: [0, 2] }, 5);
+  assert.equal(s.phase, "RESOLUTION");
+  assert.deepEqual([s.teams[team].score, s.teams[rival(team)].score], [points * 0.6, points * 0.2]);
 });
 
 test("النشال takes the points from the opponent but never below zero", () => {

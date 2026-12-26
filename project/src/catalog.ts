@@ -148,7 +148,7 @@ const builtInLists: readonly CategoryList[] = [
   },
   {
     id: "list-geography", name: "لستة الجغرافيا", image: "./redesign/lists/list-geography.png",
-    members: ["c01", "c13", "c17", "c33", "c34", "c18", "c28", "c77", "c78", "c79", "c80", "c81", "c85"],
+    members: ["c01", "c13", "c17", "c33", "c34", "c18", "c28", "c77", "c78", "c79", "c80", "c81", "c85", "c102"],
   },
   // Its members are challenges, not bank categories: each cell is one of them.
   {
@@ -316,7 +316,7 @@ export function cleanListOptions(input: unknown, ids: readonly string[], questio
 export const totalQuestions = (ids: readonly string[], questionCount: number, options: ListOptions = {}): number =>
   ids.reduce((sum, id) => sum + (options[id]?.count ?? questionCount), 0);
 /** Categories only a person can judge: closed when the game itself scores the match. */
-export const HOST_ONLY = ["letters-ar", "letters-en", "table"];
+export const HOST_ONLY = ["letters-ar", "letters-en"];
 export const needsHost = (ids: readonly string[]): boolean => ids.some((id) => HOST_ONLY.includes(id));
 export const hasGuess = (ids: readonly string[]): boolean => holds(ids, [guessChallenge.id]);
 export const categoryFor = (name: string) =>

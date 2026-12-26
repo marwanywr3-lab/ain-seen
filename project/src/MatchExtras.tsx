@@ -1,11 +1,13 @@
-import { answeredByChoice, cardHelp, cardNames, isShared, other, type GameState, type JokerCard, type Question, type TeamId } from "./engine";
-import type { ReactNode } from "react";
+import { answeredByChoice, cardHelp, cardNames, isShared, other, slotCount, slotShares, type GameAction, type GameState, type JokerCard, type Question, type TeamId } from "./engine";
+import { useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { ChessBoard } from "./ChessBoard";
 import { moveOf } from "./chess-moves";
+import { CrossGrid } from "./CrossGrid";
 import { tableColumns } from "./extra-content";
 
 type HelperGame = Pick<GameState, "phase" | "turn" | "double" | "deadline" | "suddenDeath" | "teams" | "choices" | "hidden" | "twoAnswers" | "picks" | "friend" | "hold" | "moves"> & {
-  current: { options?: string[]; open?: Question["open"]; chess?: Question["chess"]; unit?: string } | null;
+  current: { options?: string[]; open?: Question["open"]; chess?: Question["chess"]; cross?: Question["cross"]; unit?: string } | null;
 };
 /** Whether a helper can be pressed now; the engine applies the same rules. */
 export function helperReady(s: HelperGame, team: TeamId, card: JokerCard): boolean {
@@ -55,19 +57,47 @@ export function HelperNotices({ game }: { game: Pick<GameState, "phase" | "turn"
   );
 }
 
+/** A picture with a button that spreads it over the width of the screen. The large one shows no more than the small one. */
+function Zoomable({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+  return (
+    <div className="zoomable">
+      {children}
+      <button type="button" className="zoom-button" onClick={() => setOpen(true)}>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5" /></svg>
+        تكبير الصورة
+      </button>
+      {open && createPortal(
+        <div className="picture-full" dir="rtl" role="dialog" aria-modal="true" aria-label="الصورة مكبّرة" onClick={() => setOpen(false)}>
+          {children}
+          <button type="button" autoFocus className="zoom-close">تصغير الصورة</button>
+        </div>,
+        document.body,
+      )}
+    </div>
+  );
+}
+
 /** What comes with the question: a career table, a chess position, a letter or a picture. `board` is a chess board to play on. */
-export function OpenArt(props: { question: Pick<Question, "open" | "career" | "chess" | "image" | "section"> & { answer?: string }; revealed: boolean; hint?: string; board?: ReactNode }) {
-  const { image, section } = props.question;
+export function OpenArt(props: { question: Pick<Question, "open" | "career" | "chess" | "cross" | "image" | "answerImage" | "section"> & { answer?: string }; revealed: boolean; hint?: string; board?: ReactNode; taken?: readonly number[] }) {
+  const { image, answerImage, section } = props.question;
   return (
     <>
       {section && <p className="section-mark">📂 {section}</p>}
-      {image && <div className="question-image"><img src={image} alt="صورة السؤال" /></div>}
+      {image && <Zoomable key={image}><div className="question-image"><img src={image} alt="صورة السؤال" /></div></Zoomable>}
       {props.board || <OwnArt {...props} />}
+      {props.revealed && answerImage && <Zoomable key={answerImage}><div className="question-image answer-image"><img src={answerImage} alt="صورة توضّح الإجابة" /></div></Zoomable>}
     </>
   );
 }
-function OwnArt({ question, revealed, hint }: { question: Pick<Question, "open" | "career" | "chess"> & { answer?: string }; revealed: boolean; hint?: string }) {
-  const { open, career, chess, answer } = question;
+function OwnArt({ question, revealed, hint, taken = [] }: { question: Pick<Question, "open" | "career" | "chess" | "cross"> & { answer?: string }; revealed: boolean; hint?: string; taken?: readonly number[] }) {
+  const { open, career, chess, cross, answer } = question;
   if (career)
     return (
       <div className="career">
@@ -83,19 +113,19 @@ function OwnArt({ question, revealed, hint }: { question: Pick<Question, "open" 
       </div>
     );
   if (chess) return <ChessBoard fen={chess.fen} last={chess.last} move={revealed && answer ? moveOf(answer) : undefined} />;
+  if (cross) return <CrossGrid cross={cross} answer={revealed ? answer : undefined} />;
   if (open?.kind === "table")
     return (
       <div className="table-game">
         <div className="letter-cell"><span dir="auto">{open.letter}</span></div>
         <div className="table-sheet" role="group" aria-label={`جدول على حرف ${open.letter}`}>
-          {tableColumns.map((name) => (
-            <label key={name}>
+          {tableColumns.map((name, i) => (
+            <label key={name} className={taken.includes(i) ? "taken" : ""}>
               <span>{name}</span>
-              <input type="text" autoComplete="off" spellCheck={false} enterKeyHint="next" aria-label={`${name} بحرف ${open.letter}`} readOnly={revealed} />
+              <input type="text" autoComplete="off" spellCheck={false} enterKeyHint="next" aria-label={`${name} بحرف ${open.letter}`} readOnly={revealed || taken.includes(i)} />
             </label>
           ))}
         </div>
-        {!revealed && <p className="table-note">كمّلوا الخمس خانات على الحرف، والمقدم يحدد الفائز في النهاية.</p>}
       </div>
     );
   if (open?.kind === "any")
@@ -103,10 +133,10 @@ function OwnArt({ question, revealed, hint }: { question: Pick<Question, "open" 
       <div className="table-game any-game">
         <div className="letter-cell"><span dir="auto">{open.letter}</span></div>
         <div className="table-sheet" role="group" aria-label={`أسئلة على حرف ${open.letter}`}>
-          {open.asks?.map((ask) => (
-            <label key={ask}>
+          {open.asks?.map((ask, i) => (
+            <label key={ask} className={taken.includes(i) ? "taken" : ""}>
               <span>{ask}</span>
-              <input type="text" autoComplete="off" spellCheck={false} enterKeyHint="next" aria-label={ask} readOnly={revealed} />
+              <input type="text" autoComplete="off" spellCheck={false} enterKeyHint="next" aria-label={ask} readOnly={revealed || taken.includes(i)} />
             </label>
           ))}
         </div>
@@ -116,17 +146,21 @@ function OwnArt({ question, revealed, hint }: { question: Pick<Question, "open" 
   if (open?.kind === "zoom") {
     const [x, y] = open.focus ?? [50, 50];
     return (
-      <div className="zoom-frame">
-        <img src={open.image} alt={revealed ? "الصورة كاملة" : "صورة مقرّبة"} style={{ transformOrigin: `${x}% ${y}%`, transform: revealed ? "none" : "scale(5)" }} />
-      </div>
+      <Zoomable key={open.image}>
+        <div className="zoom-frame">
+          <img src={open.image} alt={revealed ? "الصورة كاملة" : "صورة مقرّبة"} style={{ transformOrigin: `${x}% ${y}%`, transform: revealed ? "none" : "scale(5)" }} />
+        </div>
+      </Zoomable>
     );
   }
   if (open?.kind === "car")
     return (
-      <figure className="car-frame">
-        <img src={revealed && open.original ? open.original : open.image} alt="صورة سيارة" />
-        {revealed && open.credit && <figcaption dir="ltr">📷 {open.credit}{open.original ? "" : " · edited"}</figcaption>}
-      </figure>
+      <Zoomable key={open.image}>
+        <figure className="car-frame">
+          <img src={revealed && open.original ? open.original : open.image} alt="صورة سيارة" />
+          {revealed && open.credit && <figcaption dir="ltr">📷 {open.credit}{open.original ? "" : " · edited"}</figcaption>}
+        </figure>
+      </Zoomable>
     );
   if (open?.kind === "dots" && !revealed) return <p>اقرأوا البيت أو المثل اللي بدون نقاط بصوت عالي.</p>;
   return null;
@@ -148,6 +182,46 @@ export function BackButton({ disabled = false, onBack }: { disabled?: boolean; o
   return (
     <div className="back-row">
       <button type="button" className="back-question" disabled={disabled} onClick={onBack}>ارجع</button>
+    </div>
+  );
+}
+
+/** A letter question after a team's turn: ticks what it got right. Without a host the team ticks and the other one confirms. */
+export function MarkSlots({ game: s, disabled = false, can, host, dispatch }: {
+  game: Pick<GameState, "auto" | "claim" | "slots" | "answerTeam" | "turn" | "teams" | "result"> & { current: { open?: Question["open"]; points: number } | null };
+  disabled?: boolean;
+  can: (team: TeamId) => boolean;
+  host: boolean;
+  dispatch: (action: GameAction) => void;
+}) {
+  const team = s.answerTeam!, judge = s.auto && s.claim ? other(team) : team;
+  const [ticked, setTicked] = useState<readonly number[]>(s.claim ?? []);
+  const taken = team === s.turn ? [] : (s.slots?.[s.turn] ?? []);
+  const names = s.current?.open?.kind === "any" ? (s.current.open.asks ?? []) : tableColumns;
+  const { each, bonus } = slotShares(slotCount(s.current));
+  const worth = (percent: number) => ((s.current!.points * percent) / 100).toLocaleString("ar-SA");
+  const mine = s.auto ? can(judge) : host || can(team);
+  const first = team === s.turn || !taken.length;
+  const { name } = s.teams[team];
+  return (
+    <div className="mark-slots" role="group" aria-label={`خانات ${name} الصحيحة`}>
+      <h3>{!mine ? (s.claim ? `ننتظر موافقة ${s.teams[judge].name}…` : s.auto ? `${name} يعلّمون خاناتهم الصحيحة…` : "المقدم يعلّم الخانات الصحيحة…") : s.claim ? `${name} يقولون هذي خاناتهم الصحيحة. شيلوا اللي ما توافقون عليها:` : s.auto ? "علّموا الخانات اللي جاوبتوها صح" : `وش جاوبوا ${name} صح؟`}</h3>
+      <div className="slot-list">
+        {names.map((ask, i) => {
+          const on = (mine ? ticked : (s.claim ?? [])).includes(i), gone = taken.includes(i);
+          return (
+            <button
+              type="button" key={ask} aria-pressed={on || gone} className={gone ? "gone" : on ? "on" : ""}
+              disabled={disabled || !mine || gone || Boolean(s.claim && !s.claim.includes(i))}
+              onClick={() => setTicked(on ? ticked.filter((x) => x !== i) : [...ticked, i])}
+            >
+              <span aria-hidden="true">{on || gone ? "✓" : ""}</span>{ask}{gone && <small>{s.teams[s.turn].name}</small>}
+            </button>
+          );
+        })}
+      </div>
+      <small>كل خانة {worth(each)} نقطة{bonus > 0 && first ? `، ومعها بونص ${worth(bonus)} لأول إجابة صحيحة` : ""}</small>
+      {mine && <button type="button" className="primary" disabled={disabled} onClick={() => dispatch({ type: "MARK_SLOTS", team: judge, slots: [...ticked] })}>{s.claim ? "موافقين" : ticked.length ? "اعتماد الخانات" : "ولا خانة صحيحة"}</button>}
     </div>
   );
 }

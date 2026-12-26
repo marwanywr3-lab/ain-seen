@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { AdminCategories, dateText, num, type AdminProps, type Overview } from "./AdminCategories";
 import { CreatePage } from "./AdminCreate";
+import { ExportCategories } from "./AdminExport";
 import { PackagesAdmin } from "./AdminPackages";
 import { PrizesAdmin } from "./AdminPrizes";
 import { MyReport, ReviewReports } from "./AdminReviews";
@@ -92,9 +93,12 @@ export function QuestionDashboard({ base }: { base: string }) {
 
 function ReviewPage(props: AdminProps) {
   const [category, setCategory] = useState("");
+  const [exporting, setExporting] = useState(false);
+  if (exporting) return <ExportCategories {...props} onBack={() => setExporting(false)} />;
   if (category) return <CategoryWork {...props} categoryId={category} mode="review" onBack={() => setCategory("")} />;
   return (
     <>
+      {props.role !== "reviewer" && <div className="toolbar"><button type="button" onClick={() => setExporting(true)}>تصدير عدة فئات أو تصنيفات مع صورها</button></div>}
       {props.role === "reviewer" && <p>اختر فئة وعدّل أسئلتها. تعديلاتك تتجمع في «تقريري»، وما يتغير شيء في اللعبة قبل موافقة الإدارة.</p>}
       <AdminCategories
         data={props.data}

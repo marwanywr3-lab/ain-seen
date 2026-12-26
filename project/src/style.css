@@ -1801,12 +1801,12 @@ button.score > b, button.score > strong, button.score > small { display:block; }
 .career-hint { padding:10px; border-radius:12px; background:#fff3cf; text-align:center; font-weight:800; }
 .chess { display:grid; grid-template-columns:18px minmax(0,1fr); width:min(440px,100%); margin:12px auto; }
 /* The colours are variables: the app's dark mode rewrites plain ones, and black pieces turned white. */
-.chess-board { --light:#d3e0f0; --dark:#6f96c6; --moved:#f3d774; --chosen:#8fd6a3; --white:#fff; --black:#14243c; display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); grid-template-rows:repeat(8,minmax(0,1fr)); aspect-ratio:1; border:3px solid #0b2545; border-radius:6px; overflow:hidden; }
+.chess-board { --light:#d3e0f0; --dark:#6f96c6; --moved:#f3d774; --chosen:#8fd6a3; color-scheme:only light; display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); grid-template-rows:repeat(8,minmax(0,1fr)); aspect-ratio:1; border:3px solid #0b2545; border-radius:6px; overflow:hidden; }
 .chess-board .square { position:relative; display:grid; place-items:center; min-width:0; min-height:0; width:auto; margin:0; padding:0; border:0; border-radius:0; box-shadow:none; overflow:hidden; transform:none; }
 .chess-board .light { background:var(--light); } .chess-board .dark { background:var(--dark); } .chess-board .moved { background:var(--moved); } .chess-board .chosen { background:var(--chosen); }
 .chess-board.playable .square { cursor:pointer; opacity:1; } .chess-board .square:focus-visible { outline:3px solid #0b2545; outline-offset:-3px; }
 .chess-board .target::after { content:""; position:absolute; width:30%; height:30%; border-radius:50%; background:#1b7f45cc; } .chess-board .take::after { width:86%; height:86%; background:none; border:4px solid #1b7f45cc; box-sizing:border-box; }
-.chess-board svg { width:94%; height:94%; stroke-width:1.6; stroke-linejoin:round; stroke-linecap:round; pointer-events:none; } .chess-board .white { fill:var(--white); stroke:var(--black); } .chess-board .black { fill:var(--black); stroke:#eaf1fa; stroke-width:1.1; }
+.chess-board img { display:block; width:94%; height:94%; pointer-events:none; }
 .chess figcaption p { margin:8px 0; font-weight:600; } .chess-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; } .chess-actions button { margin:0; } .chess-wrong { color:#a3222d; font-weight:700; } .chess-right { color:#1b7f45; font-weight:800; }
 .chess-ranks { padding:3px 0; display:grid; grid-template-rows:repeat(8,1fr); align-items:center; font-size:12px; }
 .chess-files { grid-column:2; padding:0 3px; display:grid; grid-template-columns:repeat(8,1fr); text-align:center; font-size:12px; }
@@ -1972,3 +1972,44 @@ button.heart-mark { right:auto; left:0; }
 .cup-match button { width:100%; min-height:40px; margin:0; padding:6px; border-radius:0; font-size:15px; }
 .cup-champion p { font-size:20px; font-weight:800; }
 @media (prefers-reduced-motion:reduce) { .cup-pair .cup-place.filled { animation:none; } }
+/* Changing a category that was not opened */
+.category-strip { position:relative; }
+.category-strip .swap-category { position:absolute; bottom:8px; inset-inline-end:8px; display:grid; place-items:center; width:40px; height:40px; min-height:0; margin:0; padding:0; border:2px solid #0b2545; border-radius:50%; background:#fff; color:#0b2545; box-shadow:0 2px 6px #0b254540; }
+.swap-request { text-align:center; border:2px solid #2f80ed; } .swap-request p { margin:0 0 10px; font-weight:700; } .swap-request .consent-actions { justify-content:center; }
+.swap-picker .category-choice small { display:block; }
+/* The record of the points */
+.score-log { list-style:none; margin:0; padding:0; } .score-log li { display:flex; align-items:center; gap:12px; padding:10px 4px; border-bottom:1px solid #e0e6ee; }
+.score-log li > b { flex:0 0 72px; text-align:center; font-size:18px; } .score-log .plus { color:#1b7f45; } .score-log .minus { color:#b3261e; }
+.score-log li > span { flex:1; min-width:0; overflow-wrap:anywhere; } .score-log small { display:block; color:#4b5a70; } .score-log li > small { white-space:nowrap; font-size:12px; }
+/* A picture over the whole screen */
+.zoomable { text-align:center; } .zoom-button { display:inline-flex; align-items:center; gap:6px; margin:0 auto 12px; }
+.picture-full { position:fixed; inset:0; z-index:1100; display:grid; place-items:center; background:#0b1626; overflow:hidden; cursor:zoom-out; }
+.picture-full :is(.question-image,.car-frame) { display:contents; } .picture-full figcaption { display:none; }
+.picture-full :is(.question-image,.car-frame) img { width:100vw; max-width:none; height:auto; max-height:100vh; max-height:100dvh; aspect-ratio:auto; margin:0; border:0; border-radius:0; object-fit:contain; background:transparent; }
+.picture-full .zoom-frame { width:min(100vw,100vh); width:min(100vw,100dvh); margin:0; border:0; border-radius:0; }
+.picture-full .zoom-close { position:absolute; bottom:max(16px,env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); margin:0; background:#fff; color:#0b2545; border:2px solid #0b2545; }
+/* What the draw may pick */
+.draw-filter, .draw-filter ul { list-style:none; margin:0; padding:0; } .draw-filter > li { border-bottom:1px solid #e0e6ee; } .draw-filter > li > div { display:flex; align-items:center; gap:8px; }
+.draw-filter label { flex:1; display:flex; align-items:center; gap:10px; min-height:46px; margin:0; font-weight:700; cursor:pointer; } .draw-filter input { width:22px; height:22px; margin:0; flex:0 0 auto; } .draw-filter label small { font-weight:400; color:#4b5a70; }
+.draw-filter > li > div button { flex:0 0 auto; width:44px; min-height:40px; margin:0; padding:0; } .draw-filter ul { padding-inline-start:30px; } .draw-filter ul label { font-weight:400; min-height:40px; } .error-text { color:#b3261e; }
+.export-groups { justify-content:flex-start; gap:8px; } .export-groups button { margin:0; } .export-groups button[aria-pressed="true"] { background:#0b2545; color:#fff; }
+.price-margin { display:block; margin-top:6px; font-size:1.15rem; }
+.chess-fixed { font-weight:700; }
+.table-sheet label.taken { opacity:.45; }
+.mark-slots { display:grid; justify-items:center; gap:10px; margin:14px 0; text-align:center; }
+.mark-slots h3 { margin:0; }
+.slot-list { display:grid; gap:8px; width:min(100%,420px); }
+.slot-list button { display:flex; align-items:center; gap:10px; margin:0; min-height:46px; text-align:start; font-weight:700; }
+.slot-list button span { flex:0 0 26px; height:26px; display:grid; place-items:center; border:2px solid currentColor; border-radius:8px; }
+.slot-list button small { margin-inline-start:auto; }
+.slot-list button.on { background:#1b7f45; color:#fff; border-color:#1b7f45; }
+.slot-list button.gone { opacity:.55; }
+
+/* «كلمات متقاطعة» */
+.cross-art { margin: 12px auto; text-align: center; }
+.cross-grid { display: grid; gap: 4px; width: 100%; margin: 0 auto 8px; direction: rtl; }
+.cross-grid span { aspect-ratio: 1; display: grid; place-items: center; font-size: clamp(1rem, 5vw, 1.6rem); font-weight: 800; line-height: 1; }
+.cross-grid .cell { border: 1px solid #b9cbe2; border-radius: 6px; background: #fff; color: #14304f; }
+.cross-grid .target { border: 2px solid #2f80ed; background: #e4efff; }
+.cross-grid .blank { background: #fff6d6; color: #0b6b3a; }
+.answer-image { margin-top: 10px; }

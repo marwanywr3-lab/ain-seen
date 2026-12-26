@@ -23,6 +23,9 @@ import {
   parseQuestions,
   transition,
   isExplained,
+  boardCategories,
+  canSwapCategory,
+  swapCategory,
   type GameState,
   type Question,
 } from "../src/engine";
@@ -30,6 +33,7 @@ import {
   allowed,
   project,
   scoresItself,
+  swapReply,
   validCommand,
   type Role,
   type Mode,
@@ -565,7 +569,7 @@ export class GameRoom extends DurableObject<Env> {
     // The admin's categories and words live in the database; a room looks at most every half minute, and plays on without them.
     try {
       await loadCatalog(this.env.DB, 30_000);
-      if (["SET_CATEGORIES", "START", "GUESS_ROUND"].includes(String((msg.action as { type?: unknown } | undefined)?.type))) await loadSpecials(this.env.DB, 30_000);
+      if (["SET_CATEGORIES", "START", "GUESS_ROUND", "SWAP_CATEGORY", "SWAP_REPLY"].includes(String((msg.action as { type?: unknown } | undefined)?.type))) await loadSpecials(this.env.DB, 30_000);
     } catch {
       console.error("catalog not refreshed", s.code);
     }
@@ -674,6 +678,28 @@ export class GameRoom extends DurableObject<Env> {
       if (s.game && s.game.phase !== "BOARD" && s.game.phase !== "RESOLUTION")
         return json({ error: "الإيقاف بين الجولات فقط" }, 409);
       s.paused = action.paused;
+    } else if (action.type === "SWAP_CATEGORY" || action.type === "SWAP_REPLY") {
+      if (!s.game || s.paused) return json({ error: "المباراة غير جاهزة" }, 409);
+      const team = role === "red" || role === "blue" ? role : (s.hostTeam ?? null);
+      const swap = action.type === "SWAP_CATEGORY" ? { from: action.from, to: action.to } : s.game.swap;
+      const reply = action.type === "SWAP_REPLY" ? swapReply(s.game, team, action.accept) : null;
+      if (!swap || (action.type === "SWAP_REPLY" && !reply)) return json({ error: "الإجراء غير متاح الآن" }, 409);
+      if (reply === "drop") s.game = { ...s.game, swap: null };
+      else {
+        if (!canSwapCategory(s.game, swap.from)) return json({ error: "هذي الفئة انفتح منها سؤال، فما تنستبدل" }, 409);
+        if (s.game.swap && !reply) return json({ error: "فيه طلب استبدال ينتظر الرد" }, 409);
+        try {
+          // A room keeps few questions of each category, so the new one is drawn from the whole bank.
+          const next = swapCategory(s.game, (await bank(this.env)).questions, swap.from, swap.to, crypto.getRandomValues(new Uint32Array(1))[0]!, s.asked ?? []);
+          const people = this.presence();
+          if (this.auto() && hasMime([swap.to]) && people.red + people.blue + people.viewer < 3) throw Error("بدون صوت يحتاج لاعب ثالث على الأقل يدخل بالرمز: واحد يمثّل وواحد يكتب");
+          // Built once before it is asked for as well, so the other captain is never asked about a change that cannot be made.
+          s.game = this.auto() && !reply ? { ...s.game, swap: { team: team!, ...swap } } : next;
+        } catch (e) {
+          return json({ error: (e as Error).message }, 409);
+        }
+        if (!s.game.swap) s.categoryIds = boardCategories(s.game.cells);
+      }
     } else {
       if (!s.game || s.paused)
         return json({ error: "المباراة غير جاهزة" }, 409);

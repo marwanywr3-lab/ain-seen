@@ -129,8 +129,8 @@ test("players get the choices without the answer, only when the match uses them"
   assert.ok(!allowed("blue", "phones", { type: "SUBMIT_ANSWER", team: "red", index: 0 }));
 });
 test("a match without a host has no category that needs one", () => {
-  const ids = [...categories.slice(0, 2).map((c) => c.id), "table"];
+  const ids = [...categories.slice(0, 2).map((c) => c.id), "letters-ar"];
   assert.throws(() => game(true, { auto: true, categoryIds: ids }));
   const s = game(true, { auto: true, categoryIds: ["list-challenges"], questionCount: 12 });
-  assert.ok(s.cells.every((c) => !["letter", "table"].includes(c.question.open?.kind ?? "")));
+  assert.ok(s.cells.every((c) => c.question.open?.kind !== "letter"));
 });

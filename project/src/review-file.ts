@@ -51,9 +51,39 @@ export const reviewRows = (questions: readonly Question[], all: readonly Questio
   return questions.map((q) => reviewRow(q, category, numbers));
 };
 
-export function reviewPrompt(rows: readonly ReviewRow[], category: Known): string {
-  const own = conditionsOf(category.id);
-  return `أنت مراجع أسئلة للعبة «بلبل»، وهي لعبة أسئلة عربية جماعية. راجع أسئلة فئة «${category.name}» الموجودة بصيغة JSON في آخر الرسالة، وعدّل ما يحتاج تعديلًا، ثم أعد الـJSON بعد المراجعة.
+/** Several categories as one file: the pictures get one numbering over all of them, and each row says which category it is from. */
+export function bundle(parts: readonly { category: Known; questions: readonly Question[] }[]): { rows: ReviewRow[]; pictures: { number: number; image: string }[]; prompt: string } {
+  const all = parts.flatMap((p) => p.questions), numbers = imageNumbers(all);
+  return {
+    rows: parts.flatMap((p) => p.questions.map((q): ReviewRow => ({ ...reviewRow(q, p.category, numbers), categoryId: p.category.id }))),
+    pictures: numberedImages(all),
+    prompt: promptFor(parts.map((p) => p.category), "الموجودة في الملف questions.json، وصورها في المجلد images"),
+  };
+}
+/** The rows of a returned file under their categories. A row that names none falls under the first, which refuses it. */
+export function byCategory<T extends Known>(items: readonly unknown[], known: readonly T[]): { category: T; items: unknown[] }[] {
+  const parts = new Map<T, unknown[]>();
+  const strays: unknown[] = [];
+  for (const item of items) {
+    const category = known.find((c) => c.id === (item as { categoryId?: unknown } | null)?.categoryId);
+    if (category) parts.set(category, [...(parts.get(category) ?? []), item]);
+    else strays.push(item);
+  }
+  if (!parts.size) throw Error("الملف ما فيه categoryId، فهو ليس من «تصدير عدة فئات». استورده من صفحة الفئة نفسها.");
+  const [first] = parts.values();
+  first!.push(...strays);
+  return [...parts].map(([category, items]) => ({ category, items }));
+}
+export const reviewPrompt = (rows: readonly ReviewRow[], category: Known): string =>
+  `${promptFor([category], "الموجودة بصيغة JSON في آخر الرسالة")}
+
+الأسئلة:
+${JSON.stringify(rows, null, 1)}`;
+
+function promptFor(categories: readonly Known[], place: string): string {
+  const several = categories.length > 1 || place.includes("questions.json");
+  const own = categories.map((c) => ({ name: c.name, conditions: conditionsOf(c.id) })).filter((c) => c.conditions.length);
+  return `أنت مراجع أسئلة للعبة «بلبل»، وهي لعبة أسئلة عربية جماعية. راجع أسئلة ${categories.length > 1 ? "فئات" : "فئة"} ${categories.map((c) => `«${c.name}»`).join("، ")} ${place}، وعدّل ما يحتاج تعديلًا، ثم أعد الـJSON بعد المراجعة.
 
 راجع كل سؤال على هذه النقاط:
 1. النص واضح وصحيح لغويًا، ولا يحتوي إجابته في داخله.
@@ -62,17 +92,14 @@ export function reviewPrompt(rows: readonly ReviewRow[], category: Known): strin
 4. الفئة مناسبة للسؤال وللإجابة.
 5. الأسئلة التي قيمة needsImage فيها true تحتاج صورتها. كل صورة مرقمة، ورقمها في imageNumber هو اسم ملفها. إذا كانت الصورة مرفقة عندك فتأكد أنها تناسب السؤال والإجابة والمستوى والفئة. وإذا لم تكن مرفقة، أو كان imageNumber فارغًا، فتجاوز السؤال تمامًا ولا تذكره في الـJSON الذي تعيده، وأكمل بقية الأسئلة.
 ${generalConditions.map((c, i) => `${i + 6}. ${c}`).join("\n")}
-${own.length ? `\nشروط خاصة بفئة «${category.name}»:\n${own.map((c) => `- ${c}`).join("\n")}\n` : ""}
+${own.map((c) => `\nشروط خاصة بفئة «${c.name}»:\n${c.conditions.map((x) => `- ${x}`).join("\n")}\n`).join("")}
 قواعد الرد:
 - أعد أولًا قائمة JSON واحدة صالحة، بنفس أسماء الحقول، وتحتوي كل الأسئلة التي راجعتها، المعدّل منها وغير المعدّل.
-- لا تغيّر id ولا imageNumber ولا needsImage، ولا تضف أسئلة جديدة، ولا تحذف حقولًا.
+- لا تغيّر id ${several ? "ولا categoryId " : ""}ولا imageNumber ولا needsImage، ولا تضف أسئلة جديدة، ولا تحذف حقولًا.
 - answer لازم تطابق أحد الخيارات حرفيًا إذا كان للسؤال options، والخيارات أربعة مختلفة.
 - points واحدة من 200 أو 400 أو 600 فقط.
 - لا تخمّن: إذا لم تكن متأكدًا من معلومة فاترك السؤال كما هو واذكر رقمه في الملاحظة بعد الـJSON.
-- بعد الـJSON اكتب ملاحظة قصيرة: ما الذي عدّلته ولماذا. وإذا تجاوزت أسئلة لأن صورها غير مرفقة، فاطلب مني صورها بأرقامها، واذكر أرقام الأسئلة التي ليس لها رقم صورة.
-
-الأسئلة:
-${JSON.stringify(rows, null, 1)}`;
+- بعد الـJSON اكتب ملاحظة قصيرة: ما الذي عدّلته ولماذا. وإذا تجاوزت أسئلة لأن صورها غير مرفقة، فاطلب مني صورها بأرقامها، واذكر أرقام الأسئلة التي ليس لها رقم صورة.`;
 }
 
 export interface Change { field: string; before: string; after: string }

@@ -3,12 +3,15 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { CategoryPicker } from "./CategoryPicker";
 import { DEFAULT_CHOICES, totalQuestions, validChoiceCount } from "./catalog";
 import { clearHandedCategories, handedCategories } from "./picked";
-import { createGame, turnNow, type GameAction, type GameState, type Question, type TeamId } from "./engine";
+import { boardCategories, createGame, swapCategory, turnNow, type GameAction, type GameState, type Question, type TeamId } from "./engine";
 import { Dialog } from "./Dialog";
 import { defaultOptions, withOptions, type MatchOptions } from "./match-options";
 import { ColorPicker, HelperPicker, MatchSettings } from "./MatchSettings";
 import { QuestionStage } from "./QuestionStage";
 import { ScoreCards } from "./ScoreCards";
+import { ScoreLog } from "./ScoreLog";
+import { SwapDialog } from "./SwapCategory";
+import { defaultTeams, saveTeams, useTeams } from "./teams";
 import { askedQuestions, noteAsked } from "./asked";
 import { OFFLINE_MATCH, useAinSeenEngine } from "./useAinSeenEngine";
 import { leader } from "./cup";
@@ -47,13 +50,11 @@ function CupFinish({ game, onDone }: { game: GameState; onDone: (winner: TeamId)
 }
 export function OfflineApp({ cup }: { cup?: CupPlay }) {
   const { base, ready: serviceReady } = useServiceUrl();
-  const { state: s, start, reset, dispatch, remaining } = useAinSeenEngine(cup?.storageKey ?? OFFLINE_MATCH);
-  const [names, setNames] = useState<[string, string]>(cup?.names ?? [
-    "الفريق الأحمر",
-    "الفريق الأزرق",
-  ]);
+  const { state: s, start, replace, reset, dispatch, remaining } = useAinSeenEngine(cup?.storageKey ?? OFFLINE_MATCH);
+  const teams = useTeams();
+  const names = cup?.names ?? teams.names;
   const [ids, setIds] = useState<string[]>(cup?.categoryIds ?? handedCategories);
-  useArchiveGame(s, s?.archiveId, "offline", s?.startedAt, { categoryIds: ids, roomMode: "offline" });
+  useArchiveGame(s, s?.archiveId, "offline", s?.startedAt, { categoryIds: s ? boardCategories(s.cells) : ids, roomMode: "offline" });
   // A replay from «ألعابي» opens here with the same categories; it is free while they stay unchanged.
   const [replayFrom, setReplayFrom] = useState<{ archiveId: string; categoryIds: string[] } | null>(null);
   useEffect(() => {
@@ -72,11 +73,15 @@ export function OfflineApp({ cup }: { cup?: CupPlay }) {
   }, []);
   const [handed] = useState(() => !cup && validChoiceCount(handedCategories().length));
   useEffect(clearHandedCategories, []);
-  const [colors, setColors] = useState<[string, string]>(["#bd3540", "#205cb5"]);
+  // The teams of a tournament change with every match, so their colours are not kept.
+  const [cupColors, setCupColors] = useState(defaultTeams.colors);
+  const colors = cup ? cupColors : teams.colors;
+  const setColors = (next: [string, string]) => (cup ? setCupColors(next) : saveTeams({ colors: next }));
   const [options, setOptions] = useState<MatchOptions>(cup?.options ?? defaultOptions);
   const change = (next: Partial<MatchOptions>) => setOptions((now) => withOptions(now, next));
   const [count, setCount] = useState(() => (cup?.categoryIds ?? handedCategories()).length || DEFAULT_CHOICES);
   const [undoing, setUndoing] = useState<string | null>(null);
+  const [swapping, setSwapping] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
   const [cached, setCached] = useState(false);
@@ -125,7 +130,7 @@ export function OfflineApp({ cup }: { cup?: CupPlay }) {
       start(game);
       cup?.onStart(options, ids);
       // The pictures of this match are fetched now, so a weak connection does not hold a question back.
-      for (const cell of game.cells) for (const src of [cell.question.image, cell.question.open?.image]) if (src) new Image().src = src;
+      for (const cell of game.cells) for (const src of [cell.question.image, cell.question.answerImage, cell.question.open?.image]) if (src) new Image().src = src;
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -133,6 +138,19 @@ export function OfflineApp({ cup }: { cup?: CupPlay }) {
     }
   };
   const send = (a: GameAction) => dispatch(a);
+  const swap = (to: string) => {
+    if (!s || !swapping) return;
+    try {
+      if (!availableQuestions) throw Error("بنك الأسئلة غير جاهز على هذا الجهاز.");
+      const next = swapCategory(s, availableQuestions, swapping, to, crypto.getRandomValues(new Uint32Array(1))[0]!, askedQuestions());
+      replace(next);
+      setIds(boardCategories(next.cells));
+      setError("");
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setSwapping(null);
+  };
   const missing = count - ids.length;
   const undoCell = s?.cells.find((c) => c.id === undoing);
   const ownColors = { red: colors[0], blue: colors[1] };
@@ -165,11 +183,7 @@ export function OfflineApp({ cup }: { cup?: CupPlay }) {
                   maxLength={32}
                   value={name}
                   onChange={(e) =>
-                    setNames(
-                      i === 0
-                        ? [e.target.value, names[1]]
-                        : [names[0], e.target.value],
-                    )
+                    saveTeams({ names: i === 0 ? [e.target.value, names[1]] : [names[0], e.target.value] })
                   }
                 />
               </label>}
@@ -206,6 +220,7 @@ export function OfflineApp({ cup }: { cup?: CupPlay }) {
             <span>
               {s.cells.filter((c) => c.status === "exhausted").length} / {s.cells.length.toLocaleString("ar-SA")}
             </span>
+            <ScoreLog game={s} />
             <button onClick={() => send({ type: "END_MATCH" })}>
               إنهاء المباراة
             </button>
@@ -218,6 +233,7 @@ export function OfflineApp({ cup }: { cup?: CupPlay }) {
                 send({ type: "SELECT_CELL", team: s.turn, cellId })
               }
               onUndo={setUndoing}
+              onSwap={setSwapping}
             />
           ) : s.phase === "FINISHED" && cup ? (
             <CupFinish game={s} onDone={(winner) => { const scores: [number, number] = [s.teams.red.score, s.teams.blue.score]; reset(); cup.onFinish(winner, scores); }} />
@@ -228,9 +244,10 @@ export function OfflineApp({ cup }: { cup?: CupPlay }) {
               <QuestionStage game={s} remaining={remaining} disabled={false} can={() => true} host runs mayAsk pausable dispatch={send} />
             </section>
           )}
+          {swapping && s.phase === "BOARD" && <SwapDialog from={swapping} playing={boardCategories(s.cells)} onSwap={swap} onClose={() => setSwapping(null)} />}
           {undoCell && s.phase === "BOARD" && (
             <Dialog title="إلغاء إجابة السؤال؟" onClose={() => setUndoing(null)}>
-              <p>سؤال «{undoCell.category}» بقيمة {ar(undoCell.points)} يرجع كأنه ما انلعب، ويطلع مكانه سؤال جديد بنفس المستوى. وترجع النقاط والوسائل والدبل مثل قبله.</p>
+              <p>سؤال «{undoCell.category}» بقيمة {ar(undoCell.points)} يرجع كأنه ما انلعب، ويطلع مكانه سؤال جديد بنفس المستوى. وترجع النقاط والوسائل والدبل مثل قبله، ويرجع الدور للفريق اللي اختاره.</p>
               <div className="consent-actions">
                 <button className="primary" onClick={() => { send({ type: "UNDO_CELL", cellId: undoCell.id }); setUndoing(null); }}>إلغاء الإجابة</button>
                 <button onClick={() => setUndoing(null)}>خلها</button>

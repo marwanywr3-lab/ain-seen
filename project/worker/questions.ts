@@ -38,7 +38,7 @@ async function writtenQuestions(db: D1Database): Promise<Question[]> {
 }
 const builtInNames = new Map(builtInItems().filter((i) => i.kind === "category" && i.state === "active").map((i) => [i.id, i.name]));
 /** Categories that came after the last app that knows only the bundled ones. */
-const laterIds = new Set(["c96", "c97", "c98", "c99", "c100"]);
+const laterIds = new Set(["c96", "c97", "c98", "c99", "c100", "c101", "c102"]);
 /** Apps from before the admin's own categories know only the bundled ones, by their bundled names, and show no pictures. */
 export const forBundledApps = (questions: Question[]): Question[] =>
   questions.flatMap((q) => (builtInNames.has(q.categoryId) && !laterIds.has(q.categoryId) && !q.image ? [{ ...q, category: builtInNames.get(q.categoryId)! }] : []));
@@ -134,7 +134,9 @@ export async function questionRoutes(req: Request, env: QuestionEnv, staff: () =
   if (url.pathname === "/questions" && req.method === "GET") {
     const active = await activeQuestions(env.DB);
     if (url.searchParams.get("v") === "3") return json(active);
-    const questions = forBundledApps([...await writtenQuestions(env.DB), ...active.questions]);
+    // Some of the written questions came back since, so each is sent once.
+    const live = new Set(active.questions.map((q) => q.id));
+    const questions = forBundledApps([...(await writtenQuestions(env.DB)).filter((q) => !live.has(q.id)), ...active.questions]);
     return json({ questions: url.searchParams.get("v") === "2" ? questions : forOlderApps(questions) });
   }
   if (url.pathname === "/catalog" && req.method === "GET") return json({ catalog: publicItems((await loadCatalog(env.DB))!) });

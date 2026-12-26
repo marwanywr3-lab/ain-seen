@@ -26,6 +26,11 @@ export function useAinSeenEngine(storageKey = OFFLINE_MATCH) {
     ref.current = fresh;
     setState(fresh);
   }, []);
+  /** The same match with another board: a category was swapped. */
+  const replace = useCallback((game: GameState) => {
+    ref.current = game;
+    setState(game);
+  }, []);
   const reset = useCallback(() => {
     try { localStorage.removeItem(storageKey); } catch { /* optional storage */ }
     ref.current = null;
@@ -65,6 +70,7 @@ export function useAinSeenEngine(storageKey = OFFLINE_MATCH) {
   return {
     state,
     start,
+    replace,
     reset,
     dispatch,
     remaining:
