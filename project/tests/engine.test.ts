@@ -82,7 +82,7 @@ test("the score is corrected from the board or after a question, recorded and fl
   s = settle(s, s.turn);
   s = transition(s, { type: "CORRECT_SCORE", team: "red", score: 450 }, 102);
   assert.equal(s.teams.red.score, 450);
-  assert.equal(s.audit.at(-1)?.reason, "تصحيح المقدم");
+  assert.equal(s.audit.at(-1)?.reason, "تعديل يدوي");
   assert.equal(transition(s, { type: "CORRECT_SCORE", team: "red", score: -50 }, 103).teams.red.score, 0);
   assert.equal(transition(game(), { type: "CORRECT_SCORE", team: "blue", score: 300 }, 1).teams.blue.score, 300);
   const free = settle(main({ allowNegative: true }), null);

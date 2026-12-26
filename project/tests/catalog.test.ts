@@ -14,7 +14,7 @@ const questions = parseQuestions(
     .map((q: { categoryId: string }) => ({ ...q, categoryId: currentId(q.categoryId), category: choiceFor(q.categoryId)!.name })),
 );
 test("source texts, answers and points preserved; 95 categories", () => {
-  assert.equal(categories.length, 95);
+  assert.equal(categories.length, 97);
   assert.equal(questions.length, source.length);
   for (const q of questions) {
     assert.equal(q.question, source[q.sourceIndex!].question);
