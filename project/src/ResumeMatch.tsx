@@ -38,7 +38,7 @@ export function ResumeMatch({ route }: { route: string }) {
     const code = roomCode(route);
     // On the suggestion page the way back stays until it is used or the page is left.
     const suggesting = route === "#suggest";
-    const playing = route === "#offline" || route === "#solo" || code !== "";
+    const playing = route === "#offline" || route === "#solo" || route === "#tournament" || code !== "";
     let left: Match | null = null;
     // Reopening the app away from the offline screen also counts as having left it.
     if ((from === null || from === "#offline") && route !== "#offline") {
