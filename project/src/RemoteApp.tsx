@@ -1,3 +1,4 @@
+import { coverUrl } from "./cover-url";
 import { GameBoard } from "./GameBoard";
 import { FinishScreen } from "./FinishScreen";
 import { AccountControls } from "./AccountControls";
@@ -450,7 +451,7 @@ export default function RemoteApp() {
               <section key={game.id} id={`${game.id}-card`} aria-labelledby={`${game.id}-promo-title`}>
                 <a className="guess-promo-card" href={`#${game.id}`}>
                   <h2 id={`${game.id}-promo-title`}>{game.name}</h2>
-                  <img src={game.image} alt="" width="400" height="400" />
+                  <img src={coverUrl(game.image)} alt="" width="400" height="400" />
                   <span className="guess-promo-button">العب</span>
                 </a>
               </section>
@@ -459,7 +460,7 @@ export default function RemoteApp() {
               <section id="daily-card" aria-labelledby="daily-promo-title">
                 <a className="guess-promo-card daily-promo" href="#daily">
                   <h2 id="daily-promo-title">تحدي اليوم</h2>
-                  <img src="./redesign/lists/daily.svg" alt="" width="400" height="400" />
+                  <img src={coverUrl("./redesign/lists/daily.svg")} alt="" width="400" height="400" />
                   <span className="guess-promo-button">العب</span>
                 </a>
               </section>

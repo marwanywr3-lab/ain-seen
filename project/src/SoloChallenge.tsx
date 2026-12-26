@@ -1,3 +1,4 @@
+import { coverUrl } from "./cover-url";
 import { ReportButton } from "./ReportButton";
 import { ShareResult } from "./ShareResult";
 import { useEffect, useRef, useState } from "react";
@@ -223,7 +224,7 @@ export function SoloChallenge({base}:{base:string}) {
             renderCard={card}
             renderSoon={(category) => (
               <button type="button" key={category.id} className="solo-category-choice upcoming" disabled title="تُفتح هذه الفئة بعد إضافة أسئلتها">
-                <img src={category.image} alt="" loading="lazy" width="96" height="96" />
+                <img src={coverUrl(category.image)} alt="" loading="lazy" width="96" height="96" />
                 <span>{category.name}</span>
                 <b>قريبًا</b>
               </button>

@@ -1,4 +1,5 @@
 // Making and changing categories and lists.
+import { coverUrl } from "./cover-url";
 import { useEffect, useState, type FormEvent } from "react";
 import { AdminCategories, adminItems, adminView, anyCategory, CategoryWindow, noCounts, num, stateNames, type AdminProps } from "./AdminCategories";
 import { ImageField, storeImage } from "./AdminQuestionForm";
@@ -29,7 +30,7 @@ export function CatalogPage(props: AdminProps) {
         <div className="category-choices">
           {lists.map((l) => (
             <button type="button" key={l.id} className="category-choice" data-category={l.id} onClick={() => edit(l.id)}>
-              {l.image ? <img src={l.image} alt="" loading="lazy" width="100" height="100" /> : <i className="no-cover">بدون غلاف</i>}
+              {l.image ? <img src={coverUrl(l.image)} alt="" loading="lazy" width="100" height="100" /> : <i className="no-cover">بدون غلاف</i>}
               <span>{l.name}</span>
               <small className="admin-count">{num(l.members.length)} فئة</small>
               {l.state !== "active" && <em className={`state-mark ${l.state}`}>{stateNames[l.state]}</em>}
@@ -103,7 +104,7 @@ function CatalogForm({ base, data, refresh, start, onClose, onChild }: AdminProp
       <Dialog title={`${draft.id ? "تعديل" : list ? "لستة" : "فئة"} ${draft.id ? start.name : "جديدة"}`} wide onClose={onClose}>
         <form className="question-editor" onSubmit={save}>
           <label className="wide">{list ? "اسم اللستة" : "اسم الفئة"}{need}<input type="text" maxLength={40} value={draft.name} onChange={(e) => set({ name: e.target.value })} /></label>
-          <ImageField label="الغلاف" required value={draft.image} onChange={(image) => set({ image })}><img className="cover-preview" src={draft.image} alt="الغلاف" /></ImageField>
+          <ImageField label="الغلاف" required value={draft.image} onChange={(image) => set({ image })}><img className="cover-preview" src={coverUrl(draft.image)} alt="الغلاف" /></ImageField>
           <label className="wide">{list ? "شرح اللستة (اختياري)" : `شرح الفئة${need}`}<textarea className="short" maxLength={500} value={draft.description} onChange={(e) => set({ description: e.target.value })} /></label>
           <CopyPrompt draft={draft} />
           {!list && (
