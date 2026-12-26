@@ -3,14 +3,15 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { CategoryPicker } from "./CategoryPicker";
 import { DEFAULT_CHOICES, totalQuestions, validChoiceCount } from "./catalog";
 import { clearHandedCategories, handedCategories } from "./picked";
-import { createGame, turnNow, type GameAction, type Question } from "./engine";
+import { createGame, turnNow, type GameAction, type GameState, type Question, type TeamId } from "./engine";
 import { Dialog } from "./Dialog";
 import { defaultOptions, withOptions, type MatchOptions } from "./match-options";
 import { ColorPicker, HelperPicker, MatchSettings } from "./MatchSettings";
 import { QuestionStage } from "./QuestionStage";
 import { ScoreCards } from "./ScoreCards";
 import { askedQuestions, noteAsked } from "./asked";
-import { useAinSeenEngine } from "./useAinSeenEngine";
+import { OFFLINE_MATCH, useAinSeenEngine } from "./useAinSeenEngine";
+import { leader } from "./cup";
 import { FinishScreen } from "./FinishScreen";
 import { useArchiveGame } from "./GameArchive";
 import { useServiceUrl } from "./client";
@@ -18,18 +19,45 @@ import { loadPool } from "./question-pool";
 import { useOneGame } from "./auth-token";
 
 const ar = (n: number) => n.toLocaleString("ar-SA");
-export function OfflineApp() {
+/** A match of a tournament: its teams are settled, it starts from the last match's settings, and its winner goes back to the bracket. */
+export interface CupPlay {
+  title: string;
+  storageKey: string;
+  names: [string, string];
+  options: MatchOptions;
+  categoryIds: string[];
+  onStart: (options: MatchOptions, categoryIds: string[]) => void;
+  onFinish: (winner: TeamId, scores: [number, number]) => void;
+  onBack: () => void;
+}
+function CupFinish({ game, onDone }: { game: GameState; onDone: (winner: TeamId) => void }) {
+  const ahead = leader(game), sides = ["red", "blue"] as const;
+  return (
+    <section className="finish-celebration" aria-label="نتيجة المباراة">
+      <img className="finish-logo" src="./redesign/brand/bulbul-head.png" alt="بلبل" />
+      <h1 className="winner-banner">{ahead ? `المتأهل: ${game.teams[ahead].name}` : "تعادل! مين يتأهل؟"}</h1>
+      <div className="finish-scores">{sides.map((id) => <div className="finish-score" key={id}><b>{game.teams[id].name}</b><strong>{ar(game.teams[id].score)} نقطة</strong></div>)}</div>
+      {!ahead && <p>خروج المغلوب ما فيه تعادل: اتفقوا على سؤال حاسم أو تحدي سريع، واختاروا المتأهل.</p>}
+      <div className="finish-actions">
+        {ahead ? <button className="primary" onClick={() => onDone(ahead)}>اعتمد النتيجة وارجع للجدول</button>
+          : sides.map((id) => <button className="primary" key={id} onClick={() => onDone(id)}>{game.teams[id].name}</button>)}
+      </div>
+    </section>
+  );
+}
+export function OfflineApp({ cup }: { cup?: CupPlay }) {
   const { base, ready: serviceReady } = useServiceUrl();
-  const { state: s, start, reset, dispatch, remaining } = useAinSeenEngine();
-  const [names, setNames] = useState<[string, string]>([
+  const { state: s, start, reset, dispatch, remaining } = useAinSeenEngine(cup?.storageKey ?? OFFLINE_MATCH);
+  const [names, setNames] = useState<[string, string]>(cup?.names ?? [
     "الفريق الأحمر",
     "الفريق الأزرق",
   ]);
-  const [ids, setIds] = useState<string[]>(handedCategories);
+  const [ids, setIds] = useState<string[]>(cup?.categoryIds ?? handedCategories);
   useArchiveGame(s, s?.archiveId, "offline", s?.startedAt, { categoryIds: ids, roomMode: "offline" });
   // A replay from «ألعابي» opens here with the same categories; it is free while they stay unchanged.
   const [replayFrom, setReplayFrom] = useState<{ archiveId: string; categoryIds: string[] } | null>(null);
   useEffect(() => {
+    if (cup) return;
     try {
       const raw = sessionStorage.getItem("bulbul-replay");
       if (!raw) return;
@@ -42,12 +70,12 @@ export function OfflineApp() {
       }
     } catch { /* no replay */ }
   }, []);
-  const [handed] = useState(() => validChoiceCount(handedCategories().length));
+  const [handed] = useState(() => !cup && validChoiceCount(handedCategories().length));
   useEffect(clearHandedCategories, []);
   const [colors, setColors] = useState<[string, string]>(["#bd3540", "#205cb5"]);
-  const [options, setOptions] = useState<MatchOptions>(defaultOptions);
+  const [options, setOptions] = useState<MatchOptions>(cup?.options ?? defaultOptions);
   const change = (next: Partial<MatchOptions>) => setOptions((now) => withOptions(now, next));
-  const [count, setCount] = useState(() => handedCategories().length || DEFAULT_CHOICES);
+  const [count, setCount] = useState(() => (cup?.categoryIds ?? handedCategories()).length || DEFAULT_CHOICES);
   const [undoing, setUndoing] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
@@ -95,6 +123,7 @@ export function OfflineApp() {
       const sameAsReplay = replayFrom !== null && JSON.stringify(replayFrom.categoryIds) === JSON.stringify(ids);
       await useOneGame(base, sameAsReplay ? replayFrom.archiveId : undefined);
       start(game);
+      cup?.onStart(options, ids);
       // The pictures of this match are fetched now, so a weak connection does not hold a question back.
       for (const cell of game.cells) for (const src of [cell.question.image, cell.question.open?.image]) if (src) new Image().src = src;
     } catch (e) {
@@ -110,10 +139,10 @@ export function OfflineApp() {
   return (
     <main style={{ "--team-red": colors[0], "--team-blue": colors[1] } as CSSProperties}>
       <div className="toolbar">
-        <h1>أوفلاين · شاشة واحدة</h1>
-        <a href="#">الرئيسية</a>
+        <h1>{cup ? `البطولة · ${cup.title}` : "أوفلاين · شاشة واحدة"}</h1>
+        {cup ? <button onClick={cup.onBack}>جدول البطولة</button> : <a href="#">الرئيسية</a>}
       </div>
-      <p>
+      {!cup && <><p>
         مقدم وفريقان على الجهاز نفسه، دون غرف أو جوالات. يمكن للمقدم المشاركة مع
         أي فريق؛ الإجابة مخفية لين تضغطون «كشف الإجابة»، والمقدم هو اللي يعطي النقاط.
       </p>
@@ -121,16 +150,16 @@ export function OfflineApp() {
         {cached
           ? "تم تجهيز ملفات اللعب دون إنترنت على هذا الجهاز."
           : "لأول استخدام: افتح اللعبة بالإنترنت وانتظر اكتمال تجهيز الملفات قبل قطع الاتصال."}
-      </p>
+      </p></>}
       {error && <p role="alert">{error}</p>}
       {handed && <p role="status">{s ? "عندك مباراة جارية. أنهها عشان تبدأ بالفئات المختارة." : "فئاتك المختارة جاهزة. جهّز الفريقين واضغط ابدأ تحت الفئات."}</p>}
       {!s ? (
         <>
           <section className="panel">
-            <h2>جهّز القيم</h2>
+            <h2>{cup ? names.join(" ضد ") : "جهّز القيم"}</h2>
             {names.map((name, i) => (
               <div className="team-setup" key={i}>
-              <label>
+              {!cup && <label>
                 اسم الفريق {i + 1}
                 <input
                   maxLength={32}
@@ -143,8 +172,8 @@ export function OfflineApp() {
                     )
                   }
                 />
-              </label>
-              <ColorPicker label={`لون الفريق ${ar(i + 1)}`} value={colors[i]!} onChange={(color) => setColors(i === 0 ? [color, colors[1]] : [colors[0], color])} />
+              </label>}
+              <ColorPicker label={cup ? `لون ${name}` : `لون الفريق ${ar(i + 1)}`} value={colors[i]!} onChange={(color) => setColors(i === 0 ? [color, colors[1]] : [colors[0], color])} />
               </div>
             ))}
             <MatchSettings options={options} ids={ids} count={count} onChange={change} onCount={setCount} />
@@ -164,14 +193,14 @@ export function OfflineApp() {
               disabled={starting || !ready || missing !== 0 || names.some((n) => !n.trim())}
               onClick={() => void begin()}
             >
-              {ids.length ? `ابدأ مباراة أوفلاين · ${ar(totalQuestions(ids, options.questionCount, options.listOptions))} سؤال` : "ابدأ مباراة أوفلاين"}
+              {cup ? "ابدأ المباراة" : "ابدأ مباراة أوفلاين"}{ids.length ? ` · ${ar(totalQuestions(ids, options.questionCount, options.listOptions))} سؤال` : ""}
             </button>
             {missing !== 0 && <small className="start-note">{missing > 0 ? `باقي تختارون ${ar(missing)} من ${ar(count)}` : `شيلوا ${ar(-missing)} عشان تصير ${ar(count)}`}</small>}
           </CategoryPicker>
         </>
       ) : (
         <>
-          <ScoreCards game={s} colors={ownColors} onEdit={["BOARD", "RESOLUTION"].includes(s.phase) ? (team, score) => send({ type: "CORRECT_SCORE", team, score }) : undefined} />
+          {!(cup && s.phase === "FINISHED") && <><ScoreCards game={s} colors={ownColors} onEdit={["BOARD", "RESOLUTION"].includes(s.phase) ? (team, score) => send({ type: "CORRECT_SCORE", team, score }) : undefined} />
           <div className="toolbar">
             <b>الدور: {s.teams[turnNow(s)].name}</b>
             <span>
@@ -180,7 +209,7 @@ export function OfflineApp() {
             <button onClick={() => send({ type: "END_MATCH" })}>
               إنهاء المباراة
             </button>
-          </div>
+          </div></>}
           {s.phase === "BOARD" ? (
             <GameBoard
               cells={s.cells}
@@ -190,6 +219,8 @@ export function OfflineApp() {
               }
               onUndo={setUndoing}
             />
+          ) : s.phase === "FINISHED" && cup ? (
+            <CupFinish game={s} onDone={(winner) => { const scores: [number, number] = [s.teams.red.score, s.teams.blue.score]; reset(); cup.onFinish(winner, scores); }} />
           ) : s.phase === "FINISHED" ? (
             <FinishScreen game={s} mode="مباراة أوفلاين" onReplay={reset} />
           ) : (

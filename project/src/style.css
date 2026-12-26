@@ -1926,3 +1926,49 @@ button.heart-mark { right:auto; left:0; }
 .trial-cell span > i { margin-inline-end:6px; font-style:normal; }
 /* The emailed sign-in code reads left to right, also on this right-to-left page. */
 .cl-otpCodeFieldInputContainer { direction:ltr; }
+/* «العبوا بطولة»: the names, the places and the knockout bracket. */
+.cup-page { width:min(1200px,94%); margin:24px auto 60px; color:#0b2545; }
+.cup-count { display:flex; align-items:center; justify-content:center; gap:16px; margin:16px 0; }
+.cup-count button { width:52px; height:52px; margin:0; padding:0; border-radius:50%; font-size:26px; line-height:1; }
+.cup-count strong { min-width:110px; font-size:26px; text-align:center; }
+.cup-names { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(200px,100%),1fr)); gap:10px; }
+.cup-names input { width:100%; min-width:0; margin:0; }
+.cup-ways { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr)); gap:10px; }
+.cup-page .cup-ways button, .cup-chips button { margin:0; border:2px solid #d9e4f5; background:#f5f9ff; color:#0b2545; box-shadow:none; }
+.cup-ways button { padding:14px 16px; text-align:start; line-height:1.6; }
+.cup-ways b, .cup-ways small { display:block; }
+.cup-ways b { font-size:19px; }
+.cup-ways small { font-weight:400; }
+.cup-page .cup-ways button[aria-pressed=true], .cup-chips button[aria-pressed=true] { border-color:#2f80ed; background:#dcecff; }
+.cup-chips { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
+.cup-call { text-align:center; }
+.cup-call .cup-chips { justify-content:center; }
+.cup-pairs { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr)); gap:12px; margin:16px 0; }
+.cup-pair { display:grid; gap:6px; align-content:start; padding:12px; border:1px solid #d9e4f5; border-radius:16px; background:#fff; text-align:center; }
+.cup-pair > small { color:#4d5b70; }
+.cup-pair i, .cup-next i { font-style:normal; font-weight:400; font-size:.8em; color:#4d5b70; }
+.cup-pair .cup-place, .cup-pass { display:grid; place-items:center; width:100%; min-height:48px; margin:0; padding:8px; border:2px dashed #9db4d3; border-radius:12px; background:#f5f9ff; color:#0b2545; box-shadow:none; font-weight:800; overflow-wrap:anywhere; }
+.cup-pair .cup-place.filled { border:2px solid #2f80ed; background:#dcecff; animation:cup-in .35s ease-out; }
+.cup-pass { border-color:transparent; background:#eef1f5; color:#4d5b70; font-weight:600; }
+@keyframes cup-in { from { opacity:0; transform:scale(.85); } to { opacity:1; transform:none; } }
+.cup-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin:16px 0; }
+.cup-actions button { margin:0; }
+.cup-next { text-align:center; }
+.cup-next h2 { margin:6px 0; font-size:clamp(24px,4vw,38px); overflow-wrap:anywhere; }
+.cup-bracket { position:relative; display:flex; gap:22px; margin:18px 0; padding:4px 2px 14px; overflow-x:auto; }
+.cup-round { display:flex; flex:1 0 min(230px,72vw); flex-direction:column; min-width:0; }
+.cup-round h3 { margin:0 0 10px; text-align:center; }
+.cup-round > div { display:flex; flex:1; flex-direction:column; justify-content:space-around; gap:12px; }
+.cup-match { overflow:hidden; border:1px solid #cfdcec; border-radius:14px; background:#fff; }
+.cup-match.now { border-color:#2f80ed; box-shadow:0 0 0 3px #2f80ed33; }
+.cup-team { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:44px; padding:6px 12px; }
+.cup-team + .cup-team { border-top:1px solid #e3eaf3; }
+.cup-team b { min-width:0; overflow-wrap:anywhere; }
+.cup-team em { flex:none; font-style:normal; font-weight:800; }
+.cup-team.won { background:#d9f2e1; color:#164b2c; }
+.cup-team.lost { color:#5a6678; text-decoration:line-through; }
+.cup-team.lost em { text-decoration:none; }
+.cup-team.pass { color:#5a6678; }
+.cup-match button { width:100%; min-height:40px; margin:0; padding:6px; border-radius:0; font-size:15px; }
+.cup-champion p { font-size:20px; font-weight:800; }
+@media (prefers-reduced-motion:reduce) { .cup-pair .cup-place.filled { animation:none; } }

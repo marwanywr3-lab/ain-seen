@@ -18,6 +18,7 @@ import { CategoryPicker } from "./CategoryPicker";
 import { NewCategories } from "./NewCategories";
 import { CountryPrompt } from "./Country";
 import { ResumeMatch, noteRoom } from "./ResumeMatch";
+import { Tournament } from "./Tournament";
 import { SoloChallenge } from "./SoloChallenge";
 import { DailyChallenge } from "./DailyChallenge";
 import { DailyPrizeNotice } from "./DailyPrizeNotice";
@@ -265,7 +266,7 @@ export default function RemoteApp() {
   useEffect(() => {
     if (route === "#online") document.getElementById("online-setup")?.scrollIntoView();
     else if (route === "#guess-card" || route === "#mime-card") document.getElementById(route.slice(1))?.scrollIntoView({ block: "center" });
-    else if (["#categories", "#trial", "#suggest", "#offline", "#solo", "#daily", "#guess", "#guess-offline", "#mime", "#mime-offline"].includes(route)) window.scrollTo(0, 0);
+    else if (["#categories", "#trial", "#suggest", "#offline", "#tournament", "#solo", "#daily", "#guess", "#guess-offline", "#mime", "#mime-offline"].includes(route)) window.scrollTo(0, 0);
   }, [route]);
   const playWith = (play: PlayMode, ids: string[]) => {
     if (play === "online") setCategoryIds(ids);
@@ -375,6 +376,8 @@ export default function RemoteApp() {
         <DailyChallenge base={base} />
       ) : route === "#offline" ? (
         <OfflineApp />
+      ) : route === "#tournament" ? (
+        <Tournament />
       ) : route === "#guess-offline" ? (
         <ExplainOffline key="guess" kind="guess" names={names} />
       ) : route === "#mime-offline" ? (
