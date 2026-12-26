@@ -1,5 +1,7 @@
 import { defineConfig } from "vite";
+import { coversVersion } from "./scripts/covers-version.mjs";
 export default defineConfig({
+  define: { __COVERS__: JSON.stringify(coversVersion("public")) },
   build: {
     rollupOptions: { input: { game: "index.html", admin: "admin.html" } },
   },
