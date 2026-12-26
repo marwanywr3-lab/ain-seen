@@ -4,7 +4,7 @@ import type { ParticipantView, PublicGame } from "./protocol";
 import { AnswerArea } from "./AnswerInput";
 import { DuelEnd, DuelHands, DuelPlay } from "./DuelRound";
 import { ExplainPlay, ExplainPrepare, ExplainReady, ExplainWord } from "./ExplainRound";
-import { AwardControls, BackButton, HelperNotices, HelperTrays, OpenArt, QuestionNotes } from "./MatchExtras";
+import { AwardControls, BackButton, HelperNotices, HelperTrays, MarkSlots, OpenArt, QuestionNotes } from "./MatchExtras";
 import { ChessStage } from "./ChessBoard";
 import { ReportButton } from "./ReportButton";
 import { ScoreCorrection } from "./ScoreCorrection";
@@ -121,9 +121,7 @@ export function QuestionStage(props: StageProps & { extra?: ReactNode }) {
     );
   const shown = s.phase === "ANSWER" || s.phase === "RESOLUTION";
   const playing = ["MAIN", "REBOUND"].includes(s.phase);
-  // In «أيّا كان» the players settle it themselves, whoever holds the device.
-  const any = q?.open?.kind === "any";
-  const awards = host || (any && Boolean(s.auto && props.me?.seat));
+  const any = q?.open?.kind === "any", table = q?.open?.kind === "table";
   const fixed = Boolean(s.moves?.length) || Object.values(s.picks ?? {}).some((p) => p?.length);
   return (
     <>
@@ -135,12 +133,13 @@ export function QuestionStage(props: StageProps & { extra?: ReactNode }) {
           {q && !explained && <ReportButton question={q} onWriting={(hold) => (props.onHold ? props.onHold(hold) : dispatch({ type: "HOLD_TIMER", hold }))} />}
         </div>
       )}
-      {!explained && q && <OpenArt question={q} revealed={shown} hint={careerHint(props)} board={q.chess && <ChessStage {...props} />} />}
-      {playing && !s.suddenDeath && s.phase === "REBOUND" && s.result && <p role="status" className="turn-over">{s.moves?.length ? "❌" : "⏱️"} {s.result}</p>}
+      {!explained && q && <OpenArt question={q} revealed={shown || s.phase === "MARK"} hint={careerHint(props)} taken={s.slots?.[s.turn]} board={q.chess && <ChessStage {...props} />} />}
+      {playing && !s.suddenDeath && s.phase === "REBOUND" && s.result && <p role="status" className="turn-over">{q?.chess || s.slots?.[s.turn] ? "🔒" : "⏱️"} {s.result}</p>}
       <Timer {...props} />
       <Friend {...props} />
       <HelperNotices game={s} />
       {explained ? playing && <ExplainPlay {...props} /> : <AnswerArea key={`${s.round}-${s.phase}-${q?.id}`} {...props} />}
+      {s.phase === "MARK" && <MarkSlots key={`${s.answerTeam}-${Boolean(s.claim)}`} game={s} disabled={disabled} can={can} host={host} dispatch={dispatch} />}
       {(s.phase === "REVIEW" || (s.suddenDeath && s.phase === "MAIN")) && (
         <div className="review-card" role="status">
           {s.phase === "REVIEW" && <h2>⏱️ {s.result}</h2>}
@@ -150,7 +149,7 @@ export function QuestionStage(props: StageProps & { extra?: ReactNode }) {
         </div>
       )}
       {shown && q?.guess && <DuelEnd game={s} />}
-      {shown && !any && !q?.pair && (
+      {shown && !any && !table && !q?.pair && (
         <p className="shown-answer"><b>{explained ? "الكلمة:" : "الإجابة:"}</b> {q?.answer}</p>
       )}
       {shown && q?.price && (
@@ -160,17 +159,17 @@ export function QuestionStage(props: StageProps & { extra?: ReactNode }) {
         </p>
       )}
       {q && (!explained || shown) && <QuestionNotes question={q} shown={shown} />}
-      {s.phase === "ANSWER" && (awards
+      {s.phase === "ANSWER" && (host
         ? (
           <AwardControls
-            title={any ? "مين ياخذ النقاط؟" : q?.guess ? "مين فاز بالجولة؟" : q?.open?.kind === "table" ? "من فاز بالجدول؟" : undefined}
+            title={q?.guess ? "مين فاز بالجولة؟" : undefined}
             names={{ red: s.teams.red.name, blue: s.teams.blue.name }}
             only={s.coffin ? other(s.turn) : null}
             disabled={disabled}
             onAward={(winner) => dispatch({ type: "AWARD", winner })}
           />
         )
-        : <p>{any && s.auto ? "الفريقين يتفقون مين ياخذ النقاط…" : "المقدم يحدد من ياخذ النقاط…"}</p>)}
+        : <p>المقدم يحدد من ياخذ النقاط…</p>)}
       {s.phase === "RESOLUTION" && (
         <div className="resolution">
           <h2>{s.result}</h2>

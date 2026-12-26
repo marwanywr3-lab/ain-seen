@@ -1,9 +1,9 @@
-import { selection } from "./catalog.ts";
+import { isChoice, selection } from "./catalog.ts";
 import { guessTopics } from "./guess-words.ts";
 import { mimeTopics } from "./special-content.ts";
 import { isMove } from "./chess-moves.ts";
 import { validOptions, type MatchOptions } from "./match-options.ts";
-import { helperCards, isExplained, other, RPS, TYPED_LIMIT, type GameState, type Question, type TeamId, type GameAction } from "./engine.ts";
+import { canSwapCategory, helperCards, isExplained, other, RPS, TYPED_LIMIT, type GameState, type Question, type TeamId, type GameAction } from "./engine.ts";
 export type Role = "host" | "red" | "blue" | "viewer";
 export type Mode = "single" | "phones";
 export type PublicQuestion = Omit<Question, "answer" | "hint"> &
@@ -64,6 +64,10 @@ export type RoomCommand =
   | { type: "SET_HOST_TEAM"; team: TeamId | null }
   | { type: "ASSIGN_CAPTAIN"; team: TeamId; memberId: string }
   | { type: "PAUSE"; paused: boolean }
+  /** Changes a category that was not opened. Without an outside host the other captain has to agree. */
+  | { type: "SWAP_CATEGORY"; from: string; to: string }
+  /** The other captain's answer, or the first one taking the request back. */
+  | { type: "SWAP_REPLY"; accept: boolean }
   | GameAction;
 /** The rules of play for a room: the game scores itself unless someone hosts from outside the two teams. */
 export const scoresItself = (mode: Mode, hostTeam: TeamId | null | undefined, hostless?: boolean): boolean =>
@@ -71,7 +75,7 @@ export const scoresItself = (mode: Mode, hostTeam: TeamId | null | undefined, ho
 /** What either captain may also do when there is no host. */
 const captainRuns = ["SKIP_QUESTION", "RESOLVE_ROUND"];
 /** What an outside host may do in a team's place. */
-const hostHelps = ["DUEL_ASKED", "DUEL_GUESS", "DUEL_OBJECT", "DUEL_APPEAL", "DUEL_SETTLE", "LOCK_ANSWER", "MOVE_PIECE", "FRIEND_START", "FRIEND_NO_ANSWER"];
+const hostHelps = ["DUEL_ASKED", "DUEL_GUESS", "DUEL_OBJECT", "DUEL_APPEAL", "DUEL_SETTLE", "LOCK_ANSWER", "MARK_SLOTS", "MOVE_PIECE", "FRIEND_START", "FRIEND_NO_ANSWER"];
 /** Who sends a command, for the few that belong to one player and not to a seat. */
 export interface Sender {
   id?: string;
@@ -93,11 +97,13 @@ export function allowed(
   // Anyone in the room may write a report; only the host ends the wait for all.
   if (command.type === "HOLD_TIMER") return command.all ? role === "host" : Boolean(id);
   if (role === "viewer") return false;
+  if (command.type === "SWAP_CATEGORY") return outside || scoresItself(mode, hostTeam, hostless);
+  if (command.type === "SWAP_REPLY") return scoresItself(mode, hostTeam, hostless);
   const captain = role === "red" || role === "blue";
   // Both captains and the host may bring the question up.
   if (command.type === "REVEAL_QUESTION" || command.type === "START_PLAY") return role === "host" || (captain && mode === "phones");
-  // Nobody hosts from outside, so the two captains settle who won.
-  if (command.type === "AWARD" && captain && scoresItself(mode, hostTeam, hostless)) return game?.phase === "ANSWER" && game.current?.open?.kind === "any";
+  // The host ticks what was right; without one the two captains agree on it.
+  if (command.type === "MARK_SLOTS" && captain && !scoresItself(mode, hostTeam, hostless)) return false;
   if (hostless && captain && captainRuns.includes(command.type)) return true;
   if (
     [
@@ -143,14 +149,14 @@ export function project(
   const seat = role === "red" || role === "blue" ? role : role === "host" ? hostTeam : null;
   // Before a word round everybody may know its topic; the word itself is held back below.
   if (current && (game.phase !== "PREPARE" || outside || isExplained(current))) {
-    const { answer, explanation, hint: _hint, wordIds, options, price, pair, ...open } = current;
+    const { answer, answerImage, explanation, hint: _hint, wordIds, options, price, pair, ...open } = current;
     // The choices leave the server only when the match is played with them.
     question = {
       ...open,
-      options: game.choices && !current.chess && !current.unit ? options : [],
+      options: game.choices && !current.chess && !current.cross && !current.unit ? options : [],
       // The number of a word tells which one it is, so an explained one goes without until the answer.
       ...(isExplained(current) && !reveal ? { id: 0 } : {}),
-      ...(reveal ? { answer, ...(explanation ? { explanation } : {}), ...(price ? { price } : {}), ...(pair ? { pair } : {}) } : {}),
+      ...(reveal ? { answer, ...(explanation ? { explanation } : {}), ...(answerImage ? { answerImage } : {}), ...(price ? { price } : {}), ...(pair ? { pair } : {}) } : {}),
       ...(pair && seat && ["DUEL", "RPS"].includes(game.phase) ? { rivalWord: pair[other(seat)] } : {}),
       ...(shown && wordIds ? { wordIds } : {}),
       ...(isExplained(current) && id && id === game.explainer && ["MAIN", "REBOUND"].includes(game.phase) ? { myWord: answer } : {}),
@@ -159,6 +165,7 @@ export function project(
   return {
     ...rest,
     // Until the answer shows, a team sees only what it fixed itself.
+    ...(game.moves?.length && !shown ? { moves: game.moves.map(({ team, move }) => ({ team, move })) } : {}),
     picks: shown || (outside && game.phones) ? (picks ?? {}) : seat && picks?.[seat] ? { [seat]: picks[seat] } : {},
     ...(game.phase === "FINISHED" ? { history: history ?? [] } : {}),
     cells: cells.map(({ id, category, points, status, question }) => ({
@@ -227,6 +234,10 @@ export function validCommand(v: unknown): v is RoomCommand {
       return team && typeof a.memberId === "string" && a.memberId.length <= 80;
     case "PAUSE":
       return typeof a.paused === "boolean";
+    case "SWAP_CATEGORY":
+      return typeof a.from === "string" && a.from.length > 0 && a.from.length <= 80 && isChoice(a.to);
+    case "SWAP_REPLY":
+      return typeof a.accept === "boolean";
     case "CORRECT_SCORE":
       return team && Number.isSafeInteger(a.score) && Math.abs(Number(a.score)) <= 1000000;
     case "SELECT_CELL":
@@ -237,6 +248,8 @@ export function validCommand(v: unknown): v is RoomCommand {
     case "FRIEND_NO_ANSWER":
     case "BUZZ_SUDDEN":
       return team;
+    case "MARK_SLOTS":
+      return team && Array.isArray(a.slots) && a.slots.length <= 5 && a.slots.every((i) => Number.isInteger(i) && i >= 0 && i < 5);
     case "MOVE_PIECE":
       return team && isMove(a.move);
     case "HOLD_TIMER":
@@ -250,3 +263,6 @@ export function validCommand(v: unknown): v is RoomCommand {
   }
 }
 export const teamIds: TeamId[] = ["red", "blue"];
+/** What a captain's answer to a waiting request does: only the other captain can accept, either one can end it. */
+export const swapReply = (game: GameState, team: TeamId | null, accept: boolean): "swap" | "drop" | null =>
+  !game.swap || !team ? null : !accept ? "drop" : team !== game.swap.team && canSwapCategory(game, game.swap.from) ? "swap" : null;

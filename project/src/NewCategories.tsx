@@ -12,6 +12,7 @@ const batches = [
   ["c95"],
   ["c96"],
   ["c97", "c98", "c99", "c100"],
+  ["c101", "c102"],
 ];
 const bundled = new Set(batches.flat().filter((id) => id !== "c61" && id !== "c62"));
 /** What the admin opened comes before the batches that shipped with the game. */

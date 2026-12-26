@@ -30,9 +30,10 @@ import {
 import { guessTopics } from "./guess-words.ts";
 import { mimeTopics, specialItems } from "./special-content.ts";
 import { answerMatches } from "./answer-match.ts";
-import { drawAsks } from "./extra-content.ts";
-import { inPrice, type PriceRange } from "./price.ts";
+import { drawAsks, tableColumns } from "./extra-content.ts";
+import { inPrice, priceMargin, priceOf, priceRange, type PriceRange } from "./price.ts";
 import { isMove, moveOf, moveText } from "./chess-moves.ts";
+import type { Cross } from "./crossword.ts";
 export type TeamId = "red" | "blue";
 export type JokerCard =
   | "FREEZE"
@@ -137,8 +138,12 @@ export const mainSeconds = (
         : q?.open?.kind === "any"
           ? (s.anySeconds ?? ANY_SECONDS)
           : (s.turnSeconds ?? 20);
-/** Both teams answer at the same time, so nobody is asked after the other. */
+/** Several things on one letter: every one a team gets right brings a part of the points. */
 export const isShared = (q: { open?: { kind: string } } | null | undefined): boolean => ["table", "any"].includes(q?.open?.kind ?? "");
+/** How many things a letter question asks. */
+export const slotCount = (q: { open?: { kind: string; asks?: string[] } } | null | undefined): number => (q?.open?.kind === "any" ? (q.open.asks?.length ?? 0) : q?.open?.kind === "table" ? tableColumns.length : 0);
+/** The percentage each thing brings, and the one the first right answer adds: five things leave nothing over. */
+export const slotShares = (count: number): { each: number; bonus: number } => ({ each: count === 3 ? 25 : 20, bonus: count === 3 ? 25 : count === 4 ? 20 : 0 });
 /** Whose turn the screen shows: inside a duel it moves with every question. */
 export const turnNow = (s: Pick<GameState, "phase" | "turn"> & { duel?: Duel | null }): TeamId => (s.phase === "DUEL" && s.duel ? s.duel.asker : s.turn);
 /** A secret word stands behind the question: one player acts it, or each team asks about its own. */
@@ -156,6 +161,8 @@ export type Phase =
   | "MAIN"
   /** The other team answers the same question. */
   | "REBOUND"
+  /** A letter question: what the team whose turn ended got right is being ticked. */
+  | "MARK"
   /** Both teams are done; the host has not shown the answer yet. */
   | "REVIEW"
   | "ANSWER"
@@ -177,9 +184,15 @@ export interface Question {
   explanation?: string;
   /** A picture that comes with the question. */
   image?: string;
+  /** A picture that explains the answer: a map with the place on it, or a photograph. Shown with the answer only. */
+  answerImage?: string;
+  /** «كلمات متقاطعة»: the words already filled in around the hidden one, which is the answer. */
+  cross?: Cross;
   /** A price is typed or said, never picked; `price` holds what counts as right. */
   unit?: string;
   price?: PriceRange;
+  /** What a guess may be off by in this round, up or down; the players see it. */
+  margin?: number;
   /** A player's suggestion: the name when it may be shown, otherwise empty. */
   suggester?: string;
   /** In a general category: the secondary category the question comes from. */
@@ -217,6 +230,8 @@ export interface ScoreAuditLog {
   before: number;
   after: number;
   reason: string;
+  /** The category of the question the points belong to; none for a correction made from the board. */
+  category?: string;
 }
 export interface RoundRecord {
   round: number;
@@ -322,8 +337,12 @@ export interface GameState {
   friend?: { stage: "wait" | "call"; remain: number } | null;
   /** One shared screen: the time stopped by hand, and what was left of it. */
   pausedRemain?: number | null;
-  /** «نقلات شطرنج»: the moves fixed on this question. */
-  moves?: { team: TeamId; move: string; correct: boolean }[];
+  /** «نقلات شطرنج»: the moves fixed on this question. Screens learn whether one was right with the answer. */
+  moves?: { team: TeamId; move: string; correct?: boolean }[];
+  /** A letter question: the places of the things each team got right. */
+  slots?: Partial<Record<TeamId, number[]>>;
+  /** Without a host: what a team ticked for itself, waiting for the other team. */
+  claim?: number[] | null;
   /** Who is writing a report or away to suggest a question; the time stands still for them. */
   holders?: string[];
   /** The time is standing still: what was left of it. The deadline then is the end of the wait. */
@@ -338,6 +357,16 @@ export interface GameState {
   mimeSeconds?: number;
   /** Words already shown, oldest first. */
   guessAsked?: number[];
+  /** How many things «إنسان حيوان أيّا كان» asks, for a category that joins later. */
+  anyCount?: number;
+  /** A category one captain wants to change, waiting for the other captain: rooms without an outside host. */
+  swap?: CategorySwap | null;
+}
+/** The ids of a category on the board and of the one that takes its place. */
+export interface CategorySwap {
+  team: TeamId;
+  from: string;
+  to: string;
 }
 export type GameAction =
   | { type: "SELECT_CELL"; cellId: string; team: TeamId }
@@ -367,6 +396,8 @@ export type GameAction =
   | { type: "HOLD_TIMER"; hold: boolean; why?: "suggest"; by?: string; all?: boolean }
   | { type: "MOVE_PIECE"; team: TeamId; move: string }
   | { type: "LOCK_ANSWER"; team: TeamId }
+  /** A letter question: the host's ticks, or a captain's; without a host the other captain's count too. */
+  | { type: "MARK_SLOTS"; team: TeamId; slots: number[] }
   | { type: "SUBMIT_ANSWER"; team: TeamId; index: number }
   | { type: "TYPE_ANSWER"; team: TeamId; text: string }
   | { type: "REVEAL_ANSWER" }
@@ -380,11 +411,11 @@ export type GameAction =
   | { type: "END_MATCH" };
 export const other = (team: TeamId): TeamId =>
   team === "red" ? "blue" : "red";
-/** Whether this question is answered by tapping a choice. Guessing, acting, open questions, prices and chess moves are not. */
+/** Whether this question is answered by tapping a choice. Guessing, acting, open questions, prices, crosswords and chess moves are not. */
 export const answeredByChoice = (
   s: { choices?: boolean },
-  q: { options?: string[]; chess?: unknown; unit?: string } | null | undefined,
-): boolean => Boolean(s.choices && !q?.chess && !q?.unit && q?.options?.length === 4);
+  q: { options?: string[]; chess?: unknown; cross?: unknown; unit?: string } | null | undefined,
+): boolean => Boolean(s.choices && !q?.chess && !q?.cross && !q?.unit && q?.options?.length === 4);
 export function parseQuestions(input: unknown): Question[] {
   if (!Array.isArray(input) || !input.length)
     throw Error("ملف الأسئلة يجب أن يحتوي مصفوفة غير فارغة");
@@ -761,7 +792,7 @@ export function createGame(
   const rules = { auto, phones, reboundSeconds, duelSeconds, duelTurn };
   if (isGuessGame(selected)) return createGuessGame(names, seed, asked, mimeSeconds, rules);
   if (isMimeGame(selected)) return createMimeGame(names, seed, asked, mimeSeconds, rules);
-  if (auto && needsHost(selected)) throw Error("الحروف وإنسان حيوان جماد تحتاج مقدم يحكم بين الفريقين");
+  if (auto && needsHost(selected)) throw Error("فئات الحروف تحتاج مقدم يحكم بين الفريقين");
   const options = cleanListOptions(settings.listOptions, selected, questionCount);
   // Every category gets the same number of questions at 200, 400 and 600, so no level is ever empty.
   const perOf = (id: string) => perTier(options[id]?.count ?? questionCount);
@@ -785,7 +816,7 @@ export function createGame(
   // The deciding question comes from another category when it can: a small one may need every question it has.
   const playing = new Set(categories.flatMap(poolIds));
   // A chess move needs the board and more than one try, and a price is judged by a range, so neither decides a match.
-  const plain = questions.filter((q) => !q.chess && !q.unit);
+  const plain = questions.filter((q) => !q.chess && !q.cross && !q.unit);
   const deciders = riddles.length ? riddles : plain.length ? plain : questions;
   const outside = deciders.filter((q) => !playing.has(q.categoryId));
   const sudden = pick(freshest(outside.length ? outside : deciders, ages));
@@ -891,6 +922,7 @@ export function createGame(
     anySeconds,
     duelSeconds,
     duelTurn,
+    anyCount,
     phase: "BOARD",
     teams: {
       red: { ...newTeam("red", names[0]), inventory: [...helpers] },
@@ -912,8 +944,38 @@ export function createGame(
     answerTeam: null,
   };
 }
+/** The category a cell belongs to: its id is that of the category, the points and the place. */
+export const cellCategory = (cell: { id: string }): string => cell.id.replace(/:\d+:\d+$/, "");
+/** The categories on the board, in order. */
+export const boardCategories = (cells: readonly { id: string }[]): string[] => [...new Set(cells.map(cellCategory))];
+/** A category can be changed between questions, as long as none of its questions carries a ✓. */
+export const canSwapCategory = (s: { phase: Phase; guessGame?: boolean; cells: readonly { id: string; status: string }[] }, id: string): boolean => {
+  const cells = s.cells.filter((c) => cellCategory(c) === id);
+  return s.phase === "BOARD" && !s.guessGame && cells.length > 0 && cells.every((c) => c.status === "available");
+};
+/** Puts another category in the place of one that was not opened. Throws, in the players' words, when it cannot. */
+export function swapCategory(state: GameState, questions: Question[], from: string, to: string, seed: number, asked: readonly number[] = []): GameState {
+  if (!canSwapCategory(state, from)) throw Error("هذي الفئة انفتح منها سؤال، فما تنستبدل");
+  const id = currentId(to);
+  if (!choiceFor(id)) throw Error("الفئة غير موجودة");
+  if (boardCategories(state.cells).includes(id)) throw Error("هذي الفئة موجودة في المباراة");
+  const s = structuredClone(state);
+  const old = s.cells.filter((c) => cellCategory(c) === from);
+  // Nothing the match has asked, or still holds, is asked again by the new category.
+  const held = [...s.cells.flatMap((c) => [c.question, c.fallback, ...(c.spares ?? [])]), s.sudden, ...(s.history ?? []).map((h) => h.question)];
+  const ids = new Set(held.map((q) => q.id)), texts = new Set(held.map((q) => q.question));
+  const fresh = createGame(questions.filter((q) => !ids.has(q.id) && !texts.has(q.question)), [s.teams.red.name, s.teams.blue.name], seed, {
+    categoryIds: [id], auto: s.auto, phones: s.phones, choices: s.choices, anyCount: s.anyCount,
+    questionCount: validQuestionCount(old.length) ? old.length : s.questionCount,
+    asked: [...asked, ...held.flatMap((q) => q.wordIds ?? [])],
+  }).cells;
+  s.cells.splice(s.cells.indexOf(old[0]!), 0, ...fresh);
+  s.cells = s.cells.filter((c) => !old.includes(c));
+  s.swap = null;
+  return s;
+}
 /** Whether an answer a team fixed is right. */
-const isRight = (q: Question, pick: string) => (q.price ? inPrice(q.price, pick) : q.options.length ? pick === q.answer : answerMatches(q, pick));
+const isRight = (q: Question, pick: string) => (q.price ? inPrice(q.price, pick) : q.options.length && !q.cross ? pick === q.answer : answerMatches(q.cross ? { answer: q.answer } : q, pick));
 /** The longest typed answer: a verse of two lines fits. */
 export const TYPED_LIMIT = 200;
 export function transition(
@@ -980,7 +1042,7 @@ export function transition(
     s.pausedRemain = null;
     s.timerId++;
   };
-  const score = (team: TeamId, delta: number, reason: string, round = s.round) => {
+  const score = (team: TeamId, delta: number, reason: string, round = s.round, category = s.current?.category) => {
     const before = s.teams[team].score;
     s.teams[team].score += delta;
     s.audit.push({
@@ -990,6 +1052,7 @@ export function transition(
       before,
       after: s.teams[team].score,
       reason,
+      ...(category ? { category } : {}),
     });
   };
   const resolve = (text: string) => {
@@ -1099,11 +1162,45 @@ export function transition(
     stop(s.reveals < (s.current!.guess ? 2 : 1) ? "PREPARE" : "READY");
   };
   const right = (team: TeamId) => (s.picks?.[team] ?? []).some((pick) => isRight(s.current!, pick));
+  /** A letter question stops here until what the team got right is ticked. */
+  const mark = (text: string) => {
+    s.claim = null;
+    stop("MARK");
+    s.result = text;
+  };
+  /** The points of a letter question: a part for each thing, and one bonus for whoever was right first. */
+  const share = () => {
+    const mine = s.slots?.[s.turn]?.length ?? 0, rival = other(s.turn), theirs = s.slots?.[rival]?.length ?? 0;
+    const { each, bonus } = slotShares(slotCount(s.current));
+    const part = (percent: number, times = 1) => Math.round((s.current!.points * percent * times) / 100);
+    const give = (team: TeamId, count: number, first: boolean, times: number): number => {
+      if (count) score(team, part(each * count, times), `خانات صحيحة: ${count.toLocaleString("ar-SA")}`);
+      if (count && first && bonus) score(team, part(bonus, times), "بونص أول إجابة");
+      return count ? part(each * count + (first ? bonus : 0), times) : 0;
+    };
+    const own = give(s.turn, mine, true, s.double ? 2 : 1);
+    if (mine && s.stealPoints) lose(rival, s.double ? own / 2 : own, "نشلها النشال");
+    if (!mine && s.double && s.doublePenalty !== false) lose(s.turn, 2 * s.current!.points, "عقوبة عين التحدي");
+    const rest = give(rival, theirs, !mine, 1);
+    const line = (team: TeamId, points: number) => `${s.teams[team].name} +${points.toLocaleString("ar-SA")}`;
+    resolve([own && line(s.turn, own), rest && line(rival, rest)].filter(Boolean).join(" · ") || "بدون نقاط");
+  };
   /** The other team is done too: the game gives the points itself, or waits for the host to show the answer. */
   const afterRebound = (text: string) => {
-    // Every move was judged when it was fixed, so nobody has to show the answer.
+    // Both teams have moved, so the board shows whose move was right.
     if (s.current!.chess) {
-      award(null);
+      const hit = (team: TeamId) => Boolean(s.moves?.some((m) => m.team === team && m.correct));
+      const winner = !s.coffin && hit(s.turn) ? s.turn : hit(other(s.turn)) ? other(s.turn) : null;
+      // With a host, the host is the one who gives the points.
+      if (s.auto || !winner) award(winner);
+      else {
+        stop("ANSWER");
+        s.result = `نقلة ${s.teams[winner].name} صحيحة`;
+      }
+      return;
+    }
+    if (isShared(s.current)) {
+      mark(text);
       return;
     }
     if (!s.auto) {
@@ -1116,16 +1213,9 @@ export function transition(
   };
   /** The owners are done: the same question goes to the other team, whatever they answered. */
   const toRebound = (text: string) => {
-    // The players agree among themselves who won, with or without a host, so there is no answer to show first.
-    if (s.current!.open?.kind === "any") {
-      stop("ANSWER");
-      s.result = text;
-      return;
-    }
-    // Both teams fill the table in at the same time, so there is nobody left to ask.
-    if (s.current!.open?.kind === "table") {
-      stop("REVIEW");
-      s.result = text;
+    // The other team gets only what is left, so the owners' answers are ticked first.
+    if (isShared(s.current)) {
+      mark(text);
       return;
     }
     s.answerTeam = other(s.turn);
@@ -1156,6 +1246,8 @@ export function transition(
     s.picks = {};
     s.tries = [];
     s.moves = [];
+    s.slots = {};
+    s.claim = null;
     s.held = 0;
     // A report ends with its question; somebody who is away stays away.
     s.holders = (s.holders ?? []).filter((id) => id.endsWith(":suggest"));
@@ -1168,10 +1260,19 @@ export function transition(
     s.coffin = false;
     s.hush = null;
   };
+  /** A price gets the margin of this round. */
+  const priced = (q: Question): Question => {
+    const price = q.price ? priceOf(q.answer) : null;
+    if (price === null) return q;
+    s.seed = random(s.seed);
+    const margin = priceMargin(price, s.seed / 2 ** 32);
+    return { ...q, margin, price: priceRange(price, margin) };
+  };
   const open = (cell: Cell) => {
+    s.swap = null;
     cell.status = "active";
     s.activeId = cell.id;
-    cell.question = paired(s, cell.question);
+    cell.question = priced(paired(s, cell.question));
     s.current = cell.question;
     s.round++;
     clean();
@@ -1306,27 +1407,44 @@ export function transition(
       else s.result = "مو هي، كمّلوا التخمين";
       break;
     case "LOCK_ANSWER":
-      if (s.suddenDeath || !answering(action.team) || s.current?.chess) return state;
+      if (s.suddenDeath || !answering(action.team)) return state;
       // Guessing ends with the right word or with the time; only the other team may give up.
       if (isExplained(s.current) && s.phase === "MAIN") return state;
-      done(action.team, `ثبّت ${s.teams[action.team].name} إجابته`);
+      if (s.current?.chess && !s.moves?.some((m) => m.team === action.team)) note(action.team, null, null);
+      done(action.team, s.current?.chess && !s.moves?.some((m) => m.team === action.team) ? `${s.teams[action.team].name} بدون إجابة` : `ثبّت ${s.teams[action.team].name} إجابته`);
       break;
+    case "MARK_SLOTS": {
+      const team = s.answerTeam!, taken = team === s.turn ? [] : (s.slots?.[s.turn] ?? []);
+      if (s.phase !== "MARK") return state;
+      const ticked = [...new Set(action.slots)].filter((i) => i >= 0 && i < slotCount(s.current) && !taken.includes(i)).sort((a, b) => a - b);
+      if (s.auto && !s.claim) {
+        if (action.team !== team) return state;
+        // Nothing to agree on when the team ticks nothing.
+        if (ticked.length) {
+          s.claim = ticked;
+          break;
+        }
+      } else if (s.auto && action.team !== other(team)) return state;
+      const agreed = s.auto ? ticked.filter((i) => s.claim?.includes(i)) : ticked;
+      s.claim = null;
+      (s.slots ??= {})[team] = agreed;
+      if (team === s.turn && agreed.length < slotCount(s.current)) {
+        s.answerTeam = other(team);
+        timed("REBOUND", (s.reboundSeconds ?? REBOUND_SECONDS.initial) * 1000);
+        s.result = `باقي ${(slotCount(s.current) - agreed.length).toLocaleString("ar-SA")} من ${slotCount(s.current).toLocaleString("ar-SA")}`;
+      } else share();
+      break;
+    }
     case "MOVE_PIECE": {
       const q = s.current;
       if (!q?.chess || s.suddenDeath || s.friend?.stage === "wait" || !answering(action.team) || !isMove(action.move)) return state;
-      // A move that was already wrong is not tried twice.
+      // Each move is made once, whoever made it.
       if (s.moves?.some((m) => m.move === action.move)) return state;
-      const correct = action.move === moveOf(q.answer), { name } = s.teams[action.team];
+      const correct = action.move === moveOf(q.answer);
       (s.moves ??= []).push({ team: action.team, move: action.move, correct });
       note(action.team, moveText(q.chess.fen, action.move), correct);
-      if (correct) {
-        // With a host, the host is the one who gives the points.
-        if (s.auto) award(action.team);
-        else {
-          stop("ANSWER");
-          s.result = `نقلة ${name} صحيحة`;
-        }
-      } else if (!(s.phase === "MAIN" && s.twoAnswers && s.moves.length < TRIES_SAME)) done(action.team, `نقلة ${name} خطأ`);
+      // Nobody is told whether it is right before the other team has had its turn.
+      if (!(s.phase === "MAIN" && s.twoAnswers && s.moves.length < TRIES_SAME)) done(action.team, `ثبّت ${s.teams[action.team].name} نقلته`);
       break;
     }
     case "HOLD_TIMER": {
@@ -1372,15 +1490,19 @@ export function transition(
       const at = (s.history ?? []).map((h) => h.cellId).lastIndexOf(action.cellId);
       if (s.phase !== "BOARD" || s.guessGame || !cell || at < 0) return state;
       const record = s.history![at]!;
-      // Everything this question gave or took goes back, then its helpers and its double.
-      for (const team of ["red", "blue"] as const) {
-        const change = s.audit.filter((a) => a.round === record.round && a.team === team).reduce((sum, a) => sum + a.delta, 0);
-        const back = s.allowNegative ? change : Math.min(change, s.teams[team].score);
-        if (back) score(team, -back, "إلغاء إجابة سؤال", 0);
+      // Everything this question gave or took goes back, each with its own line, then its helpers and its double.
+      // What was taken returns first, so a team is not held at zero for points it is about to get back.
+      const entries = s.audit.filter((a) => a.round === record.round && a.delta).sort((a, b) => a.delta - b.delta);
+      for (const { team, delta, reason } of entries) {
+        const back = s.allowNegative || delta < 0 ? delta : Math.min(delta, Math.max(0, s.teams[team].score));
+        if (back) score(team, -back, `إلغاء: ${reason}`, 0, record.question.category);
       }
       for (const { team, card } of record.helpers)
         if (!s.teams[team].inventory.includes(card)) s.teams[team].inventory.push(card);
       if (record.double) s.teams[record.team].doubleUsed = false;
+      // The team that chose the question chooses again, however long ago it was.
+      s.turn = record.team;
+      s.swap = null;
       s.history!.splice(at, 1);
       const swapped = record.question.id === cell.fallback.id;
       replace(cell, swapped ? [cell.question.id, cell.fallback.id] : [cell.question.id]);
@@ -1451,6 +1573,7 @@ export function transition(
         s.hidden = [first, pool[s.seed % pool.length]!];
       } else {
         const cell = s.cells.find((c) => c.id === s.activeId)!;
+        cell.fallback = priced(cell.fallback);
         s.current = cell.fallback;
         s.hidden = [];
       }
@@ -1541,7 +1664,7 @@ export function transition(
         toRebound(`انتهى وقت ${s.teams[s.turn].name}`);
       } else if (s.phase === "REBOUND") {
         const team = s.answerTeam!;
-        if (!s.picks?.[team]?.length) note(team, null, null);
+        if (!s.picks?.[team]?.length && !s.moves?.some((m) => m.team === team)) note(team, null, null);
         afterRebound(`انتهى وقت ${s.teams[team].name}`);
       } else if (s.phase === "SUDDEN_ANSWER") {
         note(s.answerTeam!, null, null);
@@ -1554,7 +1677,7 @@ export function transition(
     case "CORRECT_SCORE":
       if (!["RESOLUTION", "BOARD"].includes(s.phase) || !Number.isSafeInteger(action.score) || Math.abs(action.score) > 1000000) return state;
       // A correction made from the board belongs to no question, so undoing one leaves it alone.
-      score(action.team, (s.allowNegative ? action.score : Math.max(0, action.score)) - s.teams[action.team].score, "تصحيح المقدم", s.phase === "BOARD" ? 0 : s.round);
+      score(action.team, (s.allowNegative ? action.score : Math.max(0, action.score)) - s.teams[action.team].score, "تعديل يدوي", s.phase === "BOARD" ? 0 : s.round);
       break;
     case "RESOLVE_ROUND":
       if (s.phase !== "RESOLUTION") return state;

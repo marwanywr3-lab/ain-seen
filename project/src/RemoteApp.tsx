@@ -30,6 +30,9 @@ import { Dialog } from "./Dialog";
 import { ExplainSeconds, HelperPicker, MatchSettings, ReboundSeconds } from "./MatchSettings";
 import { QuestionStage } from "./QuestionStage";
 import { ScoreCards } from "./ScoreCards";
+import { ScoreLog } from "./ScoreLog";
+import { SwapDialog } from "./SwapCategory";
+import { saveTeams, useTeams } from "./teams";
 import {
   createContext,
   useContext,
@@ -40,7 +43,7 @@ import {
 } from "react";
 import { api, holdTimer, useServiceUrl, useRoom } from "./client";
 import type { Mode, ParticipantView, RoomCommand, RoomView } from "./protocol";
-import { cardHelp, cardNames, helperCards, choiceCards, isExplained, turnNow, type TeamId } from "./engine";
+import { boardCategories, cardHelp, cardNames, helperCards, choiceCards, isExplained, turnNow, type TeamId } from "./engine";
 import type { MatchOptions } from "./match-options";
 import { Admin } from "./admin";
 import { create as createQR } from "qrcode";
@@ -246,10 +249,8 @@ export default function RemoteApp() {
     return () => clearTimeout(timer);
   }, [account.enabled, account.authLoaded]);
   const [intro, setIntro] = useState(false);
-  const [names, setNames] = useState<[string, string]>([
-    "الفريق الأحمر",
-    "الفريق الأزرق",
-  ]);
+  const { names } = useTeams();
+  const setNames = (next: [string, string]) => saveTeams({ names: next });
   const [categoryIds, setCategoryIds] = useState<string[]>([]);
   const [mode, setMode] = useState<Mode | "duo">("duo");
   const [join, setJoin] = useState(() => readJoinCode(location.hash));
@@ -593,6 +594,7 @@ function Room({
   };
   const [hideHost, setHideHost] = useState(false);
   const [warning, setWarning] = useState(false);
+  const [swapping, setSwapping] = useState<string | null>(null);
   const s = r?.game;
   useArchiveGame(s ?? null, r ? `room_${r.code}_${r.createdAt ?? 0}` : undefined, "online", r?.createdAt, r ? { categoryIds: r.categoryIds, roomMode: r.hostless ? "duo" : r.mode } : undefined);
   useEffect(() => {
@@ -645,6 +647,9 @@ function Room({
   const blocked = auto && !guessRoom && needsHost(chosen);
   const explains = r.mode === "phones" && (mimeRoom || hasMime(chosen));
   const seat = captain ? (r.role as TeamId) : host ? r.hostTeam : null;
+  // Without an outside host either captain may ask for a swap; with one, only the host makes it.
+  const mayswap = auto ? seat !== null : visibleHost;
+  const playing = s ? boardCategories(s.cells) : [];
   const people: ParticipantView[] = r.hostTeam
     ? [{ id: "host", name: r.hostless ? "صاحب الغرفة" : "المقدم", role: r.hostTeam, connected: true }, ...r.participants]
     : r.participants;
@@ -757,7 +762,7 @@ function Room({
                 </button>
                 {(missing !== 0 || blocked) && (
                   <small className="start-note">
-                    {blocked ? "شيلوا الحروف وإنسان حيوان جماد: يحتاجون مقدم يحكم." : missing > 0 ? `باقي تختارون ${missing.toLocaleString("ar-SA")} من ${count.toLocaleString("ar-SA")} فئة` : `شيلوا ${(-missing).toLocaleString("ar-SA")} فئة`}
+                    {blocked ? "شيلوا فئات الحروف: تحتاج مقدم يحكم." : missing > 0 ? `باقي تختارون ${missing.toLocaleString("ar-SA")} من ${count.toLocaleString("ar-SA")} فئة` : `شيلوا ${(-missing).toLocaleString("ar-SA")} فئة`}
                   </small>
                 )}
               </div>
@@ -788,6 +793,7 @@ function Room({
                 : `${s.cells.filter((c) => c.status === "exhausted").length.toLocaleString("ar-SA")} / ${s.cells.length.toLocaleString("ar-SA")}`}
             </span>
             <b>الدور على {s.teams[turnNow(s)].name}</b>
+            <ScoreLog game={s} />
             {visibleHost && (
               <>
                 <button disabled={!connected || !["BOARD", "RESOLUTION"].includes(s.phase)} onClick={() => command({ type: "PAUSE", paused: !r.paused })}>
@@ -805,9 +811,27 @@ function Room({
                 : <h2>{r.hostless ? "صاحب الغرفة" : "المقدم"} يختار {s.mimeGame ? "نوع الكلمة" : "موضوع الجولة"}…</h2>}
             </section>
           ) : s.phase === "BOARD" ? (
-            <GameBoard cells={s.cells} enabled={can(s.turn) && connected && !r.paused} onSelect={(cellId) => command({ type: "SELECT_CELL", team: s.turn, cellId })} />
+            <>
+              {s.swap && (
+                <section className="panel swap-request" role="status">
+                  <p>{seat === s.swap.team ? "طلبتم" : `${s.teams[s.swap.team].name} يطلبون`} استبدال «{choiceFor(s.swap.from)?.name}» بفئة «{choiceFor(s.swap.to)?.name}».{seat === s.swap.team && " ننتظر موافقة الفريق الثاني."}</p>
+                  {seat && (
+                    <div className="consent-actions">
+                      {seat !== s.swap.team && <button className="primary" disabled={!connected || r.paused} onClick={() => command({ type: "SWAP_REPLY", accept: true })}>موافقين</button>}
+                      <button disabled={!connected || r.paused} onClick={() => command({ type: "SWAP_REPLY", accept: false })}>{seat === s.swap.team ? "إلغاء الطلب" : "لا، خلوها"}</button>
+                    </div>
+                  )}
+                </section>
+              )}
+              <GameBoard
+                cells={s.cells} enabled={can(s.turn) && connected && !r.paused}
+                onSelect={(cellId) => command({ type: "SELECT_CELL", team: s.turn, cellId })}
+                onSwap={mayswap && connected && !r.paused && !s.swap ? setSwapping : undefined}
+              />
+              {swapping && !s.swap && <SwapDialog from={swapping} playing={playing} locked={auto ? HOST_ONLY : []} asks={auto} onSwap={(to) => { command({ type: "SWAP_CATEGORY", from: swapping, to }); setSwapping(null); }} onClose={() => setSwapping(null)} />}
+            </>
           ) : s.phase === "FINISHED" ? (
-            <FinishScreen game={s} mode={s.mimeGame ? "بدون صوت" : s.guessGame ? "تحدي التخمين" : "مباراة أونلاين"} onReplay={() => { location.hash = ""; }} />
+            <FinishScreen game={s} mode={s.mimeGame ? "بدون صوت" : s.guessGame ? "تحدي التخمين" : "مباراة أونلاين"} onReplay={() => { if (host) saveTeams({ names: r.names }); location.hash = mimeRoom ? "mime" : guessRoom ? "guess" : "online"; }} />
           ) : (
             <section className="question panel">
               {s.phase !== "PREPARE" && s.current && !s.guessGame && (
@@ -823,22 +847,10 @@ function Room({
             </section>
           )}
           {visibleHost && (
-            <>
-              <details className="audit">
-                <summary>المشاركون</summary>
-                <LobbyMembers room={r} host={connected} send={command} />
-              </details>
-              <details className="audit">
-                <summary>سجل النقاط</summary>
-                {s.audit.map((a, i) => (
-                  <p key={i}>
-                    {a.round ? `الجولة ${a.round}` : "من اللوحة"} · {s.teams[a.team].name} · {a.reason} ·{" "}
-                    {a.delta > 0 ? "+" : ""}
-                    {a.delta} ← {a.after}
-                  </p>
-                ))}
-              </details>
-            </>
+            <details className="audit">
+              <summary>المشاركون</summary>
+              <LobbyMembers room={r} host={connected} send={command} />
+            </details>
           )}
         </>
       )}
