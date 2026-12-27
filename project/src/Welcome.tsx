@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { SignInButton, SignUpButton } from "@clerk/react";
 import { Banners } from "./Banners";
 import { categories, choiceImage, guessChallenge, mimeChallenge } from "./catalog";
+import { GiftNotice } from "./GiftNotice";
 import { BuyNote, PackageCards } from "./Packages";
 import { playStore } from "./play-billing";
 import "./welcome.css";
@@ -16,7 +17,7 @@ const WAYS: [string, string, string][] = [
   ["تحدي فردي", "أسئلة على ذوقك لوحدك، و١٠ ثواني لكل سؤال.", "solo"],
 ];
 const STEPS: [string, string, string][] = [
-  playStore ? ["سجّل واشترِ باقة", "أنشئ حسابك، واشترِ باقة، وتنضاف الألعاب لحسابك.", ""] : ["سجّل وفعّل الكود", "أنشئ حسابك، واشترِ باقة، واكتب الكود أو صوّر الـ QR.", ""],
+  ["أنشئ حسابك", playStore ? "أول لعبة علينا. وبعدها اشترِ باقة وتنضاف الألعاب لحسابك." : "أول لعبة علينا. وبعدها اشترِ باقة، واكتب الكود أو صوّر الـ QR.", ""],
   ["اختاروا فئاتكم", "من فئة وحدة إلى ١٦ فئة على ذوقكم.", "pick"],
   ["اختاروا سؤالًا", "على اللوحة أسئلة بـ٢٠٠ و٤٠٠ و٦٠٠ نقطة.", "board"],
   ["جاوبوا قبل الوقت", "بصوت عالي، أو من أربعة خيارات إذا فعّلتوها.", "question"],
@@ -42,7 +43,9 @@ export function Welcome({ base }: { base: string }) {
     </div>
     <h1 className="visually-hidden">بلبل، لعبة أسئلة تجمع الأهل والأصدقاء</h1>
     <Banners base={base} place="welcome" />
+    <GiftNotice base={base} signedIn={false} />
     <div className="w-start"><Account /></div>
+    <p className="w-free">أول لعبة علينا: كل حساب ياخذ لعبة كاملة مجانية.</p>
     <form className="w-join" onSubmit={join}>
       <label htmlFor="w-code">عندك رمز غرفة؟ ادخل بدون حساب</label>
       <div>

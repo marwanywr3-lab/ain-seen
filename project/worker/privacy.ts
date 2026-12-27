@@ -189,7 +189,7 @@ export async function cleanupExpired(db: D1Database, now = Date.now()): Promise<
   await db.batch([
     db.prepare("DELETE FROM game_rooms WHERE expires_at < ?").bind(now),
     db.prepare("DELETE FROM question_admin_sessions WHERE expires_at < ?").bind(now),
-    // Leaderboards of «تحدي اليوم» are kept for a month.
+    // What is left of «تحدي اليوم», which was removed on 2026-12-27, goes after its month.
     db.prepare("DELETE FROM daily_runs WHERE started_at < ?").bind(now - 30 * 86_400_000),
     db.prepare("DELETE FROM daily_prizes WHERE created_at < ?").bind(now - 30 * 86_400_000),
   ]);

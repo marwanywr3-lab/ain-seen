@@ -21,7 +21,8 @@ function makeDb() {
   CREATE TABLE review_edits(report_id INTEGER,question_id INTEGER);
   CREATE TABLE content_reports(id INTEGER PRIMARY KEY,question_id INTEGER,question TEXT,details TEXT,status TEXT,created_at INTEGER,islamic INTEGER,reporter_name TEXT,reporter_email TEXT,user_id TEXT);
   CREATE TABLE access_codes(code_hash TEXT PRIMARY KEY,package TEXT NOT NULL,games INTEGER,created_at INTEGER NOT NULL,redeemed_by TEXT,redeemed_at INTEGER);
-  CREATE TABLE user_entitlements(user_id TEXT NOT NULL,code_hash TEXT NOT NULL,package TEXT NOT NULL,games INTEGER,granted_at INTEGER NOT NULL,PRIMARY KEY(user_id,code_hash));
+  CREATE TABLE user_entitlements(user_id TEXT NOT NULL,code_hash TEXT NOT NULL,package TEXT NOT NULL,games INTEGER,granted_at INTEGER NOT NULL,used INTEGER NOT NULL DEFAULT 0,expires_at INTEGER,PRIMARY KEY(user_id,code_hash));
+  CREATE TABLE gifts(id INTEGER PRIMARY KEY,occasion TEXT,games INTEGER,starts_at INTEGER,ends_at INTEGER,created_at INTEGER);
   CREATE TABLE user_library(user_id TEXT,kind TEXT,item_id TEXT,payload TEXT,updated_at INTEGER,PRIMARY KEY(user_id,kind,item_id));
   CREATE TABLE account_consents(user_id TEXT NOT NULL,policy_version TEXT NOT NULL,accepted_at INTEGER NOT NULL,PRIMARY KEY(user_id,policy_version));
   CREATE TABLE questions(id INTEGER PRIMARY KEY,status TEXT,created_at INTEGER,payload TEXT,submitter_name TEXT,submitter_email TEXT);`);
