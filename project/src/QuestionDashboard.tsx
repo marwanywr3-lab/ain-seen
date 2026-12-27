@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { AdminCategories, dateText, num, type AdminProps, type Overview } from "./AdminCategories";
 import { CreatePage } from "./AdminCreate";
 import { ExportCategories } from "./AdminExport";
+import { GiftsAdmin } from "./AdminGifts";
 import { PackagesAdmin } from "./AdminPackages";
-import { PrizesAdmin } from "./AdminPrizes";
 import { MyReport, ReviewReports } from "./AdminReviews";
 import { NoEntry } from "./AdminRoles";
 import { SettingsPage } from "./AdminSettings";
@@ -12,7 +12,7 @@ import { api } from "./client";
 import { roleNames, type Me, type Role } from "./roles";
 import "./admin.css";
 
-type Page = "review" | "mine" | "reviews" | "reports" | "create" | "packages" | "prizes" | "settings";
+type Page = "review" | "mine" | "reviews" | "reports" | "create" | "packages" | "gifts" | "settings";
 const pages: { id: Page; icon: string; name: string; about: string; roles: Role[] }[] = [
   { id: "review", icon: "🔎", name: "المراجعة", about: "أسئلة كل فئة وتعديلها", roles: ["admin", "auditor", "reviewer"] },
   { id: "mine", icon: "📝", name: "تقريري", about: "تعديلاتك المقترحة، وإرسالها للإدارة", roles: ["reviewer"] },
@@ -20,7 +20,7 @@ const pages: { id: Page; icon: string; name: string; about: string; roles: Role[
   { id: "reports", icon: "🚩", name: "البلاغات", about: "ما بلّغ عنه اللاعبون", roles: ["admin"] },
   { id: "create", icon: "✍️", name: "الإنشاء والاقتراحات", about: "أسئلة جديدة واقتراحات اللاعبين", roles: ["admin", "auditor"] },
   { id: "packages", icon: "🎟️", name: "الباقات والاستردادات", about: "باقات التطبيق، والمبالغ المستردة من Google", roles: ["admin"] },
-  { id: "prizes", icon: "🏆", name: "جوائز التحدي", about: "الفائزين في تحدي اليوم، وسحب الجوائز وإيقافها", roles: ["admin"] },
+  { id: "gifts", icon: "🎁", name: "ألعاب المناسبات", about: "جدولة ألعاب مجانية لكل اللاعبين", roles: ["admin"] },
   { id: "settings", icon: "⚙️", name: "الإعدادات", about: "الصلاحيات والتنبيهات والبنرات والتصدير", roles: ["admin"] },
 ];
 
@@ -85,7 +85,7 @@ export function QuestionDashboard({ base }: { base: string }) {
       {props && page === "reports" && <ReportsPage {...props} />}
       {props && page === "create" && <CreatePage {...props} />}
       {page === "packages" && <PackagesAdmin base={base} />}
-      {page === "prizes" && <PrizesAdmin base={base} />}
+      {page === "gifts" && <GiftsAdmin base={base} />}
       {page === "settings" && <SettingsPage base={base} />}
     </main>
   );

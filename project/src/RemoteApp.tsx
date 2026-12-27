@@ -21,8 +21,7 @@ import { CountryPrompt } from "./Country";
 import { ResumeMatch, noteRoom } from "./ResumeMatch";
 import { Tournament } from "./Tournament";
 import { SoloChallenge } from "./SoloChallenge";
-import { DailyChallenge } from "./DailyChallenge";
-import { DailyPrizeNotice } from "./DailyPrizeNotice";
+import { GiftNotice } from "./GiftNotice";
 import { QuestionDashboard } from "./QuestionDashboard";
 import { QuestionSuggestion } from "./QuestionSuggestion";
 import { TrialPage } from "./TrialPage";
@@ -268,7 +267,7 @@ export default function RemoteApp() {
   useEffect(() => {
     if (route === "#online") document.getElementById("online-setup")?.scrollIntoView();
     else if (route === "#guess-card" || route === "#mime-card") document.getElementById(route.slice(1))?.scrollIntoView({ block: "center" });
-    else if (["#categories", "#trial", "#suggest", "#offline", "#tournament", "#solo", "#daily", "#guess", "#guess-offline", "#mime", "#mime-offline"].includes(route)) window.scrollTo(0, 0);
+    else if (["#categories", "#trial", "#suggest", "#offline", "#tournament", "#solo", "#guess", "#guess-offline", "#mime", "#mime-offline"].includes(route)) window.scrollTo(0, 0);
   }, [route]);
   const playWith = (play: PlayMode, ids: string[]) => {
     if (play === "online") setCategoryIds(ids);
@@ -374,8 +373,6 @@ export default function RemoteApp() {
         <QuestionSuggestion base={base} back={away ? `#room=${away.code}` : undefined} />
       ) : route === "#solo" ? (
         <SoloChallenge base={base} />
-      ) : route === "#daily" ? (
-        <DailyChallenge base={base} />
       ) : route === "#offline" ? (
         <OfflineApp />
       ) : route === "#tournament" ? (
@@ -439,7 +436,7 @@ export default function RemoteApp() {
         <Room base={base} code={code} sessionKey={key} />
       ) : (
         <main className="setup redesign-home">
-          <DailyPrizeNotice base={base} />
+          <GiftNotice base={base} signedIn />
           <NewCategories />
           <h1 className="visually-hidden">بلبل</h1>
           <div className="home-hero">
@@ -456,15 +453,6 @@ export default function RemoteApp() {
                 </a>
               </section>
             ))}
-            {route !== "#online" && (
-              <section id="daily-card" aria-labelledby="daily-promo-title">
-                <a className="guess-promo-card daily-promo" href="#daily">
-                  <h2 id="daily-promo-title">تحدي اليوم</h2>
-                  <img src={coverUrl("./redesign/lists/daily.svg")} alt="" width="400" height="400" />
-                  <span className="guess-promo-button">العب</span>
-                </a>
-              </section>
-            )}
             {route !== "#online" && (
               <section id="class-card" aria-labelledby="class-promo-title">
                 <a className="guess-promo-card class-promo" href="https://bulbul-class.marwanbarbood.com">
