@@ -1,10 +1,13 @@
+import { leader } from "./cup";
 import type { GameState } from "./engine";
 import { ShareResult } from "./ShareResult";
 
 export function FinishScreen({ game, mode, onReplay }: { game: Pick<GameState, "teams" | "winner" | "guessGame">; mode: string; onReplay: () => void }) {
   const teams = (["red", "blue"] as const).map((id) => game.teams[id]);
   const unit = game.guessGame ? "جولة" : "نقطة", score = (n: number) => `${n.toLocaleString("ar-SA")} ${unit}`;
-  const title = game.winner ? `الفائز: ${game.teams[game.winner].name}` : "انتهت المباراة بالتعادل";
+  // By the scores too, for matches that were stopped before the game itself named the team ahead.
+  const ahead = leader(game);
+  const title = ahead ? `الفائز: ${game.teams[ahead].name}` : "انتهت المباراة بالتعادل";
   return <section className="finish-celebration" aria-label="نتيجة المباراة">
     <img className="finish-logo" src="./redesign/brand/bulbul-head.png" alt="بلبل" />
     <h1 className="winner-banner">{title}</h1>

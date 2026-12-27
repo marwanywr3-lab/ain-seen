@@ -790,7 +790,7 @@ function Room({
                 <button disabled={!connected || !["BOARD", "RESOLUTION"].includes(s.phase)} onClick={() => command({ type: "PAUSE", paused: !r.paused })}>
                   {r.paused ? "استئناف" : "إيقاف بين الجولات"}
                 </button>
-                <button onClick={() => { if (confirm(s.guessGame ? "إنهاء اللعبة وإعلان النتيجة؟" : "إنهاء المباراة دون إعلان فائز؟")) command({ type: "END_MATCH" }); }}>إنهاء</button>
+                <button onClick={() => { if (confirm(s.guessGame ? "إنهاء اللعبة وإعلان النتيجة؟" : "إنهاء المباراة وإعلان النتيجة؟")) command({ type: "END_MATCH" }); }}>إنهاء</button>
               </>
             )}
           </div>
