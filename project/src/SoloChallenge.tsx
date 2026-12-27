@@ -1,3 +1,4 @@
+import { GameBackdrop } from "./GameBackdrop";
 import { coverUrl } from "./cover-url";
 import { ReportButton } from "./ReportButton";
 import { ShareResult } from "./ShareResult";
@@ -205,7 +206,7 @@ export function SoloChallenge({base}:{base:string}) {
 
   return (
     <main className="solo-page">
-      <a className="solo-back" href="#">العودة للقائمة الرئيسية</a>
+      <div className="toolbar"><a className="solo-back" href="#">العودة للقائمة الرئيسية</a><GameBackdrop /></div>
       {stage === "loading" && <section className="solo-card" role="status">جارٍ تجهيز بنك الأسئلة…</section>}
       {stage === "selecting" && (
         <section className="solo-card">

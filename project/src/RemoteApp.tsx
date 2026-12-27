@@ -1,6 +1,7 @@
 import { coverUrl } from "./cover-url";
 import { GameBoard } from "./GameBoard";
 import { FinishScreen } from "./FinishScreen";
+import { GameBackdrop } from "./GameBackdrop";
 import { AccountControls } from "./AccountControls";
 import { useAccountLibrary } from "./account";
 import { Welcome } from "./Welcome";
@@ -658,6 +659,7 @@ function Room({
                 ? r.you ? "مشارك" : "مشاهدة فقط"
                 : `قائد ${r.names[r.role === "red" ? 0 : 1]}`}
         </b>
+        <GameBackdrop />
         {host && !r.hostless && (
           <button onClick={() => setHideHost(!hideHost)}>{hideHost ? "لوحة المشرف (Admin)" : "إخفاء أدوات المشرف"}</button>
         )}

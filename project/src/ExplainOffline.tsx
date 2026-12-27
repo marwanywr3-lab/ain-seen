@@ -5,6 +5,7 @@ import { useServiceUrl } from "./client";
 import { loadSpecials } from "./question-pool";
 import { createGuessGame, createMimeGame, turnNow } from "./engine";
 import { FinishScreen } from "./FinishScreen";
+import { GameBackdrop } from "./GameBackdrop";
 import { useArchiveGame } from "./GameArchive";
 import { TopicPick } from "./GuessGame";
 import { defaultOptions } from "./match-options";
@@ -48,6 +49,7 @@ export function ExplainOffline({ kind, names }: { kind: keyof typeof games; name
     <main>
       <div className="toolbar">
         <h1>{page.title} · أوفلاين</h1>
+        <GameBackdrop />
         <a href={`#${kind}`}>رجوع</a>
       </div>
       {error && <p className="error" role="alert">{error}</p>}
