@@ -16,6 +16,7 @@ import { askedQuestions, noteAsked } from "./asked";
 import { OFFLINE_MATCH, useAinSeenEngine } from "./useAinSeenEngine";
 import { leader } from "./cup";
 import { FinishScreen } from "./FinishScreen";
+import { GameBackdrop } from "./GameBackdrop";
 import { useArchiveGame } from "./GameArchive";
 import { useServiceUrl } from "./client";
 import { loadPool } from "./question-pool";
@@ -158,6 +159,7 @@ export function OfflineApp({ cup }: { cup?: CupPlay }) {
     <main style={{ "--team-red": colors[0], "--team-blue": colors[1] } as CSSProperties}>
       <div className="toolbar">
         <h1>{cup ? `البطولة · ${cup.title}` : "أوفلاين · شاشة واحدة"}</h1>
+        <GameBackdrop />
         {cup ? <button onClick={cup.onBack}>جدول البطولة</button> : <a href="#">الرئيسية</a>}
       </div>
       {!cup && <><p>
