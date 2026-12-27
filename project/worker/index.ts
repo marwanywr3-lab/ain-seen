@@ -12,8 +12,7 @@ import { accessRoutes, accountOf, takeGame, NO_CODE, NO_GAMES, SIGN_IN } from ".
 import { playRoutes } from "./play-billing";
 import { dailyRefunds, packageRoutes } from "./play-refunds";
 import { reviewRoutes } from "./reviews";
-import { dailyRoutes } from "./daily";
-import { prizeRoutes, settleDays } from "./daily-prizes";
+import { giftRoutes, giveFreeGames } from "./gifts";
 import { roleRoutes, staffOf, type Staff } from "./roles";
 
 import {
@@ -193,8 +192,7 @@ export default {
           (await roleRoutes(req, env, who)) ??
           (await reviewRoutes(req, env.DB, who)) ??
           (await questionRoutes(req, env, who)) ??
-          (await dailyRoutes(req, env)) ??
-          (await prizeRoutes(req, env, who)) ??
+          (await giftRoutes(req, env, who)) ??
           (await accessRoutes(req, env)) ??
           (await playRoutes(req, env)) ??
           (await packageRoutes(req, env, who)) ??
@@ -227,9 +225,10 @@ export default {
         const pooled = new Set(questions.map((q) => q.id));
         // The categories are chosen inside the room; a replay and the separate games bring theirs along.
         const categoryIds = Array.isArray(b.categoryIds) && b.categoryIds.length ? selection(b.categoryIds) : [];
-        // No play without an activated code: creating a room uses one game of the host's account.
+        // No play without games in the account: creating a room uses one game of the host's account.
         const account = await accountOf(req);
         if (!account) return json({ error: SIGN_IN }, 403);
+        await giveFreeGames(env.DB, account);
         const taken = await takeGame(env.DB, account, typeof b.replayOf === "string" ? b.replayOf.slice(0, 200) : undefined);
         if (taken !== "ok") return json({ error: taken === "none" ? NO_CODE : NO_GAMES }, 403);
         if (categoryIds.length) createGame(questions, b.names as [string, string], 1, { categoryIds });
@@ -338,8 +337,8 @@ export default {
   },
   // Cron Triggers in wrangler.jsonc. After midnight in Saudi Arabia the prizes of the day are given;
   // in the morning expired rooms go, and Google is asked for refunds.
-  async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext) {
-    ctx.waitUntil(Promise.allSettled([settleDays(env.DB), ...(event.cron === "35 21 * * *" ? [] : [cleanupExpired(env.DB), dailyRefunds(env)])]));
+  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(Promise.allSettled([cleanupExpired(env.DB), dailyRefunds(env)]));
   },
 } satisfies ExportedHandler<Env>;
 export class GameRoom extends DurableObject<Env> {
