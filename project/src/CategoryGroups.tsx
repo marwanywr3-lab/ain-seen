@@ -114,7 +114,7 @@ export function CategorySections({ source: all = live, only, selected, gridClass
     if (spools) {
       const open = searching || opened.includes(id);
       return (
-        <Spool key={id} name={name} note={note} className={className} open={open} animate={!searching} disabled={searching} onToggle={() => setOpened(open ? opened.filter((x) => x !== id) : [...opened, id])}>
+        <Spool key={id} name={name} note={note} className={className} film={id === "screen"} open={open} animate={!searching} disabled={searching} onToggle={() => setOpened(open ? opened.filter((x) => x !== id) : [...opened, id])}>
           {children}
         </Spool>
       );

@@ -5,6 +5,8 @@ import { useCountry } from "./Country";
 import { countries } from "./category-kinds";
 import { useAccountLibrary } from "./account";
 import { CategorySections } from "./CategoryGroups";
+import { Hook } from "./Hook";
+import { MotionSwitch } from "./MotionSwitch";
 import { Ladder } from "./Spools";
 import { ListDialog } from "./ListDialog";
 import { DrawFilter } from "./DrawFilter";
@@ -143,6 +145,7 @@ export function CategoryPicker({
           </select>
         </label>
       )}
+      <MotionSwitch />
       <div className="picker-layout">
         <div className="picker-main">
           <CategorySections
@@ -267,6 +270,7 @@ export function CategoryPicker({
           <span>{c.name}</span>
           <b>قريبًا</b>
         </button>
+        <Hook />
       </div>
     );
   }
@@ -287,6 +291,7 @@ export function CategoryPicker({
         <img src={image} alt="" loading="lazy" width="100" height="100" />
         <span>{(checked || shut) && <i aria-hidden="true">{checked ? "✓" : "🔒"}</i>}{name}{shut && <small>تحتاج مقدم</small>}</span>
       </button>
+      <Hook />
       <TrialMark id={id} name={name} />
       <HeartMark id={id} name={name} hearts={hearts} />
       </div>

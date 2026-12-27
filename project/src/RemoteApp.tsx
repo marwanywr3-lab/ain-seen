@@ -51,11 +51,10 @@ import { create as createQR } from "qrcode";
 import { roomJoinUrl, readJoinCode } from "./room-links";
 import { askedQuestions, noteAsked } from "./asked";
 import { useCatalog } from "./question-pool";
+import { useStill } from "./motion";
+import { MotionSwitch } from "./MotionSwitch";
 const wordmark = "./redesign/brand/bulbul-head.png";
 const ReducedMotion = createContext(false);
-function initialReducedMotion() {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
 function Animation({
   kind,
   name,
@@ -228,14 +227,8 @@ function LobbyMembers({
 // The introduction written in index.html, read before React takes its place: it stays up while the account loads.
 const pageIntro = typeof document === "undefined" ? "" : (document.querySelector("#root > .intro")?.outerHTML ?? "");
 export default function RemoteApp() {
-  const [reducedMotion, setReducedMotion] = useState(initialReducedMotion);
+  const reducedMotion = useStill();
   useEffect(() => {
-    document.documentElement.dataset.reducedMotion = String(reducedMotion);
-    try {
-      localStorage.setItem("ain-reduced-motion", String(reducedMotion));
-    } catch {
-      /* Optional storage. */
-    }
     if (reducedMotion) setIntro(false);
   }, [reducedMotion]);
   const { base, ready: serviceReady } = useServiceUrl();
@@ -555,7 +548,7 @@ export default function RemoteApp() {
           <section className="about-game panel" id="about"><h2>عن لعبة بلبل 🎮</h2><p><b>بلبل</b> لعبة مسابقات وتحديات جماعية، تجمع بين المتعة والحماس والمنافسة في أجواء مليئة بالتحدي والضحك!</p><p>اختبر معلوماتك، وتحدَّ أصدقاءك وعائلتك في مجموعة متنوعة من الفئات والأسئلة، واجمع النقاط لتثبت أن فريقك هو الأفضل!</p><p>صُممت بلبل لتكون تجربة ترفيهية سهلة وممتعة، تناسب الجلسات العائلية وجمعات الأصدقاء.</p><h3>👨‍💻 عن المطور</h3><p>تم تطوير وتصميم لعبة <b>بلبل</b> بواسطة <b>مروان باربود (Marwan Barbood)</b>.</p><p>الهدف من اللعبة هو تقديم تجربة عربية ممتعة تجمع الأصدقاء والعائلة بروح المنافسة والتحدي.</p><h3>🚀 جاهز للتحدي؟</h3><p>اجمع فريقك، واختر فئاتك المفضلة، وابدأ المنافسة الآن!</p><p><b>جرّب بلبل اليوم، واكتشف من هو صاحب المعلومات الأقوى بينكم! 🏆</b></p><p><b>تطوير وتصميم: مروان باربود</b><br /><i>صُنعت بشغف، لتُلعب بمتعة. ❤️</i></p></section>
         </main>
       )}
-      <footer>بلبل · القرار للقائد، والمتعة للجميع. · <a href="./privacy.html">سياسة الخصوصية</a> · <a href="./terms.html">شروط الاستخدام</a> · <a href="./picture-credits.html">مصادر الصور</a></footer>
+      <footer>بلبل · القرار للقائد، والمتعة للجميع. · <a href="./privacy.html">سياسة الخصوصية</a> · <a href="./terms.html">شروط الاستخدام</a> · <a href="./picture-credits.html">مصادر الصور</a><MotionSwitch /></footer>
       <ResumeMatch route={route} />
       <CountryPrompt />
       {intro && !reducedMotion && (

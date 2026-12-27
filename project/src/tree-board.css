@@ -28,4 +28,4 @@
   .board.tree-board.wide { grid-template-columns:minmax(0,1fr); }
   .tree h3 { font-size:14px; }
 }
-@media (prefers-reduced-motion:reduce) { .branches line { animation:none; } .tree-board .node { transition:none; } }
+

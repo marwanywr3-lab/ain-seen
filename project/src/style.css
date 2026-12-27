@@ -507,17 +507,6 @@ footer {
     padding: 16px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    transition: none !important;
-  }
-  .animation {
-    display: none;
-  }
-}
 a {
   color: inherit;
   text-underline-offset: 5px;
@@ -658,24 +647,6 @@ textarea {
   .member-row {
     flex-direction: column;
     align-items: stretch;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .animation {
-    display: grid !important;
-  }
-  .animation img {
-    animation: none !important;
-    transform: none !important;
-    opacity: 1 !important;
-  }
-  .animation.turn.ready img {
-    display: none;
-  }
-  .turn-title {
-    animation: none !important;
-    opacity: 1 !important;
-    transform: none !important;
   }
 }
 .room-qr {
@@ -1333,12 +1304,10 @@ img { -webkit-user-drag:none; user-select:none; -webkit-touch-callout:none; }
 @keyframes winner-slide { from { transform:translateX(120%); opacity:0; } to { transform:translateX(0); opacity:1; } }
 @keyframes finish-logo-appear { from { opacity:0; } to { opacity:1; } }
 @keyframes confetti-burst { 0% { transform:translate(0,0) rotate(0); opacity:1; } 65% { opacity:1; } 100% { transform:translate(var(--dx),var(--dy)) rotate(540deg); opacity:0; } }
-@media (prefers-reduced-motion:reduce) { .finish-celebration *, .finish-celebration *::before, .finish-celebration *::after { animation:none !important; } }
 .animation.intro.ready { animation:intro-screen 2s ease-in-out both !important; }
 .animation.intro.ready img { width:min(38vw,230px); animation:intro-symbol 2s cubic-bezier(.22,1,.36,1) both !important; }
 @keyframes intro-screen { 0%,72% { opacity:1; } 100% { opacity:0; } }
 @keyframes intro-symbol { 0% { opacity:0; transform:translateY(15px) scale(.88); } 35%,70% { opacity:1; transform:translateY(0) scale(1); } 100% { opacity:0; transform:scale(1.05); } }
-@media (prefers-reduced-motion:reduce) { .animation.intro.ready, .animation.intro.ready img { animation:none !important; } }
 
 .solo-picker-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:18px 0 12px; color:#0b2545; }
 .solo-picker-heading strong { padding:7px 13px; border-radius:12px; background:#dcecff; color:#1056ab; }
@@ -1393,11 +1362,9 @@ img { -webkit-user-drag:none; user-select:none; -webkit-touch-callout:none; }
 .new-categories.many li span { min-height:30px; padding:2px; font-size:10px; }
 .new-categories-go { display:block; padding:10px 18px; border-radius:14px; background:#2f80ed; color:#fff; font-size:18px; font-weight:800; text-decoration:none; }
 @keyframes new-categories-in { from { opacity:0; transform:translateY(24px); } to { opacity:1; transform:none; } }
-@media (prefers-reduced-motion:reduce) { .new-categories { animation:none; } }
 .resume-match { position:fixed; z-index:70; inset-inline:0; bottom:calc(18px + env(safe-area-inset-bottom,0px)); display:flex; align-items:center; justify-content:center; gap:12px; width:max-content; max-width:calc(100% - 24px); margin-inline:auto; padding:10px 14px 10px 22px; border:3px solid #fff; border-radius:999px; background:#2f80ed; color:#fff; font-size:18px; font-weight:800; white-space:nowrap; box-shadow:0 12px 34px #0b254566; animation:new-categories-in .25s ease-out both; }
 .resume-match b { display:grid; place-items:center; width:34px; height:34px; border-radius:50%; background:#0b2545; color:#fff; font-size:17px; }
 body:has(.new-categories) .resume-match { top:12px; bottom:auto; }
-@media (prefers-reduced-motion:reduce) { .resume-match { animation:none; } }
 .view-switch { display:flex; width:max-content; max-width:100%; margin:16px auto 0; padding:4px; gap:4px; border-radius:999px; background:#e4e8ef; }
 .view-switch button { min-height:38px; margin:0; padding:5px 18px; border:0; border-radius:999px; background:transparent; color:#0b2545; box-shadow:none; font-size:15px; font-weight:800; white-space:nowrap; }
 .view-switch button[aria-pressed="true"] { background:#2f80ed; color:#fff; }
@@ -1473,7 +1440,6 @@ body:has(.new-categories) .resume-match { top:12px; bottom:auto; }
 .guess-promo-card h2 { position:absolute; z-index:1; inset-inline:12px; top:34px; margin:0; color:#fff; font-size:38px; font-weight:900; line-height:1.4; text-align:center; text-shadow:0 2px 8px #0b254566; }
 .guess-promo-card img { position:absolute; bottom:0; left:50%; width:auto; max-width:none; height:86%; transform:translateX(-50%); }
 .guess-promo-button { position:absolute; z-index:1; inset-inline:18px; bottom:34px; display:grid; place-items:center; min-height:70px; border-radius:999px; background:linear-gradient(135deg,#2f8dff,#0c74f3); box-shadow:0 7px 16px #0b254555; color:#fff; font-size:28px; font-weight:900; }
-@media (prefers-reduced-motion:reduce) { .guess-promo-card { transition:none; } }
 /* The online setup takes the third row, so the helpers move below it there. */
 .redesign-home:has(> #online-setup) > .helpers-info.panel { grid-row:4; }
 .redesign-home:has(> #online-setup) > .how-to-play { grid-row:5; }
@@ -1831,7 +1797,6 @@ button.heart-mark { right:auto; left:0; }
 .cup-team.pass { color:#5a6678; }
 .cup-match button { width:100%; min-height:40px; margin:0; padding:6px; border-radius:0; font-size:15px; }
 .cup-champion p { font-size:20px; font-weight:800; }
-@media (prefers-reduced-motion:reduce) { .cup-pair .cup-place.filled { animation:none; } }
 /* Changing a category that was not opened */
 .swap-request { text-align:center; border:2px solid #2f80ed; } .swap-request p { margin:0 0 10px; font-weight:700; } .swap-request .consent-actions { justify-content:center; }
 .swap-picker .category-choice small { display:block; }
@@ -1908,3 +1873,6 @@ button.heart-mark { right:auto; left:0; }
 .islamic-form { display:grid; gap:12px; }
 .islamic-form .islamic-send { background:#7a4a1e; color:#fff; }
 .islamic-form .islamic-send:disabled { opacity:.55; }
+.motion-switch { display:flex; align-items:center; gap:8px; width:max-content; min-height:44px; margin:0; font-size:14px; font-weight:800; cursor:pointer; }
+.motion-switch input { flex:none; width:20px; height:20px; margin:0; padding:0; accent-color:#0b2545; }
+footer .motion-switch { margin:0 auto; }
