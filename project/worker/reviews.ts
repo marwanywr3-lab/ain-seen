@@ -11,16 +11,16 @@ const json = (value: unknown, status = 200) => Response.json(value, { status });
 /** A report stays small enough to go through in one sitting, and to publish in one go. */
 export const MAX_EDITS = 200;
 type EditRow = { question_id: number; category_id: string; before: string; draft: string; status: string };
-type Stored = { id: number; payload: string; status: string; category_id: string };
+type Stored = { id: number; payload: string; status: string; category_id: string; flagged: number };
 
-/** In the game, or a draft of ours that waits for its picture. Players' suggestions are not for reviewers. */
+/** In the game, or a draft of ours that waits for its picture or for the answer to a report. Players' suggestions are not for reviewers. */
 const usable = (row: Stored | undefined): Question | null => {
   if (!row) return null;
   const q = JSON.parse(row.payload) as Question;
-  return ["legacy", "approved"].includes(row.status) || (row.status === "pending" && awaitsImage(q)) ? { ...q, categoryId: currentId(row.category_id) } : null;
+  return ["legacy", "approved"].includes(row.status) || (row.status === "pending" && (awaitsImage(q) || Boolean(row.flagged))) ? { ...q, categoryId: currentId(row.category_id) } : null;
 };
 async function questionsOf(db: D1Database, ids: number[]): Promise<Map<number, Question | null>> {
-  const rows = await db.prepare("SELECT id,payload,status,category_id FROM questions WHERE id IN (SELECT value FROM json_each(?))").bind(JSON.stringify(ids)).all<Stored>();
+  const rows = await db.prepare("SELECT id,payload,status,category_id,flagged FROM questions WHERE id IN (SELECT value FROM json_each(?))").bind(JSON.stringify(ids)).all<Stored>();
   const found = new Map(rows.results.map((r) => [r.id, r]));
   return new Map(ids.map((id) => [id, usable(found.get(id))]));
 }
@@ -114,7 +114,7 @@ async function publish(db: D1Database, who: Staff, id: number, now: number, answ
       if (!category) throw Error("الفئة غير معروفة");
       const q = buildQuestion(draft, category, row.question_id, before);
       writes.push(
-        db.prepare("UPDATE questions SET category_id=?,category=?,points=?,payload=?,status=?,updated_at=? WHERE id=?").bind(q.categoryId, q.category, q.points, JSON.stringify(q), statusOf(q), now, q.id),
+        db.prepare("UPDATE questions SET category_id=?,category=?,points=?,payload=?,status=?,flagged=0,verified=0,updated_at=? WHERE id=?").bind(q.categoryId, q.category, q.points, JSON.stringify(q), statusOf(q), now, q.id),
         mark("published"),
       );
       // Players' reports are the admin's to answer.
