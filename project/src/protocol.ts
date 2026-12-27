@@ -2,12 +2,15 @@ import { isChoice, selection } from "./catalog.ts";
 import { guessTopics } from "./guess-words.ts";
 import { mimeTopics } from "./special-content.ts";
 import { isMove } from "./chess-moves.ts";
+import { validPin } from "./map-pin.ts";
 import { validOptions, type MatchOptions } from "./match-options.ts";
-import { canSwapCategory, helperCards, isExplained, other, RPS, TYPED_LIMIT, type GameState, type Question, type TeamId, type GameAction } from "./engine.ts";
+import { canSwapCategory, hasHint, helperCards, isExplained, other, RPS, TYPED_LIMIT, type GameState, type Question, type TeamId, type GameAction } from "./engine.ts";
 export type Role = "host" | "red" | "blue" | "viewer";
 export type Mode = "single" | "phones";
 export type PublicQuestion = Omit<Question, "answer" | "hint"> &
   Partial<Pick<Question, "answer" | "hint">> & {
+    /** A hint can be asked for; its text comes only once it was taken. */
+    hasHint?: boolean;
     /** «تحدي التخمين» and «بدون صوت»: the word, sent only to the player who explains or acts it. */
     myWord?: string;
     /** «تحدي التخمين»: the word of the other team, sent to a team's captain. */
@@ -75,7 +78,7 @@ export const scoresItself = (mode: Mode, hostTeam: TeamId | null | undefined, ho
 /** What either captain may also do when there is no host. */
 const captainRuns = ["SKIP_QUESTION", "RESOLVE_ROUND"];
 /** What an outside host may do in a team's place. */
-const hostHelps = ["DUEL_ASKED", "DUEL_GUESS", "DUEL_OBJECT", "DUEL_APPEAL", "DUEL_SETTLE", "LOCK_ANSWER", "MARK_SLOTS", "MOVE_PIECE", "FRIEND_START", "FRIEND_NO_ANSWER"];
+const hostHelps = ["DUEL_ASKED", "DUEL_GUESS", "DUEL_OBJECT", "DUEL_APPEAL", "DUEL_SETTLE", "LOCK_ANSWER", "MARK_SLOTS", "MOVE_PIECE", "PLACE_PIN", "USE_HINT", "FRIEND_START", "FRIEND_NO_ANSWER"];
 /** Who sends a command, for the few that belong to one player and not to a seat. */
 export interface Sender {
   id?: string;
@@ -149,11 +152,14 @@ export function project(
   const seat = role === "red" || role === "blue" ? role : role === "host" ? hostTeam : null;
   // Before a word round everybody may know its topic; the word itself is held back below.
   if (current && (game.phase !== "PREPARE" || outside || isExplained(current))) {
-    const { answer, answerImage, explanation, hint: _hint, wordIds, options, price, pair, ...open } = current;
+    const { answer, answerImage, explanation, hint, wordIds, options, price, pair, pin, result, ...open } = current;
     // The choices leave the server only when the match is played with them.
     question = {
       ...open,
-      options: game.choices && !current.chess && !current.cross && !current.unit ? options : [],
+      options: game.choices && !current.chess && !current.cross && !current.unit && !pin && !result ? options : [],
+      ...(pin ? { pin: reveal ? pin : {} } : {}),
+      ...(result ? { result: reveal ? result : { home: result.home, away: result.away } } : {}),
+      ...(game.hintLimit && hasHint(current) ? (game.hinted ? { hint } : { hasHint: true }) : {}),
       // The number of a word tells which one it is, so an explained one goes without until the answer.
       ...(isExplained(current) && !reveal ? { id: 0 } : {}),
       ...(reveal ? { answer, ...(explanation ? { explanation } : {}), ...(answerImage ? { answerImage } : {}), ...(price ? { price } : {}), ...(pair ? { pair } : {}) } : {}),
@@ -197,7 +203,7 @@ export function validCommand(v: unknown): v is RoomCommand {
     case "KICK":
       return typeof a.memberId === "string" && a.memberId.length > 0 && a.memberId.length <= 80;
     case "AWARD":
-      return a.winner === "red" || a.winner === "blue" || a.winner === null;
+      return (a.winner === "red" || a.winner === "blue" || a.winner === null) && [undefined, true, false].includes(a.exact as undefined);
     case "REVEAL_ANSWER":
     case "SKIP_QUESTION":
     case "REVEAL_QUESTION":
@@ -244,12 +250,15 @@ export function validCommand(v: unknown): v is RoomCommand {
       return team && typeof a.cellId === "string" && a.cellId.length < 200;
     case "TRIGGER_DOUBLE_DOWN":
     case "LOCK_ANSWER":
+    case "USE_HINT":
     case "FRIEND_START":
     case "FRIEND_NO_ANSWER":
     case "BUZZ_SUDDEN":
       return team;
     case "MARK_SLOTS":
       return team && Array.isArray(a.slots) && a.slots.length <= 5 && a.slots.every((i) => Number.isInteger(i) && i >= 0 && i < 5);
+    case "PLACE_PIN":
+      return team && validPin(a as { x: unknown; y: unknown });
     case "MOVE_PIECE":
       return team && isMove(a.move);
     case "HOLD_TIMER":

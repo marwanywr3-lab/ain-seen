@@ -2,11 +2,11 @@ import type { ReactNode } from "react";
 import { catalogView, challenges, choiceImage, mergedItems, mimeGeneral, openCategories, type CatalogItem, type CatalogState, type CatalogView } from "./catalog";
 import { CategorySections } from "./CategoryGroups";
 import { Dialog } from "./Dialog";
-import type { ReportReason } from "./report-reasons";
+import type { ISLAMIC_REASON, ReportReason } from "./report-reasons";
 import type { Role } from "./roles";
 
-export interface CategoryCounts { points: Record<number, number>; total: number; unreviewed: number; suggestions: number; reports: number; drafts?: number }
-export interface Report { id: number; question_id: number; category?: string; question?: string; answer?: string; reason: ReportReason; details?: string; created_at: number }
+export interface CategoryCounts { points: Record<number, number>; total: number; unreviewed: number; suggestions: number; reports: number; islamic?: number; drafts?: number }
+export interface Report { id: number; question_id: number; category?: string; question?: string; answer?: string; reason: ReportReason | typeof ISLAMIC_REASON; details?: string; created_at: number; islamic?: number; reporter_name?: string; reporter_email?: string }
 export interface Idea { id: number; name: string; email: string; description: string; example: string; created_at: number }
 export interface Overview {
   items: CatalogItem[];
@@ -21,7 +21,7 @@ export interface Overview {
 }
 /** What every page of the panel gets: the server, the last overview, and a way to read it again. */
 export interface AdminProps { base: string; data: Overview; refresh: () => Promise<void>; role: Role }
-export interface AnyCategory { id: string; name: string; parent?: string; image?: string; state?: CatalogState }
+export interface AnyCategory { id: string; name: string; parent?: string; image?: string; state?: CatalogState; group?: string }
 
 export const stateNames: Record<CatalogState, string> = { active: "فعالة", soon: "قريبًا", draft: "مسودة" };
 export const num = (n: number) => n.toLocaleString("ar-SA");

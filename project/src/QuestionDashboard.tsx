@@ -118,11 +118,12 @@ function ReportsPage(props: AdminProps) {
   const [error, setError] = useState("");
   if (category) return <CategoryWork {...props} categoryId={category} mode="reports" onBack={() => setCategory("")} />;
   const reported = (id: string) => data.counts[id]?.reports ?? 0;
+  const islamic = (id: string) => data.counts[id]?.islamic ?? 0;
   return (
     <>
       {error && <p className="error" role="alert">{error}</p>}
       {Object.keys(data.counts).some(reported)
-        ? <AdminCategories data={data} only={(id) => reported(id) > 0} note={(id) => <i className="red-text">{num(reported(id))} سؤال عليه بلاغ</i>} onPick={(c) => setCategory(c.id)} />
+        ? <AdminCategories data={data} only={(id) => reported(id) > 0} note={(id) => <>{reported(id) > islamic(id) && <i className="red-text">{num(reported(id) - islamic(id))} سؤال عليه بلاغ</i>}{islamic(id) > 0 && <i className="islamic-text">🕌 {num(islamic(id))} بلاغ إسلامي</i>}</>} onPick={(c) => setCategory(c.id)} />
         : <p className="panel" role="status">ما فيه أسئلة عليها بلاغات.</p>}
       {data.orphans.length > 0 && (
         <section>

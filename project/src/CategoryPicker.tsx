@@ -1,5 +1,5 @@
 import { Fragment, useState, type ReactNode } from "react";
-import { categories, challengeList, choiceFor, choiceImage, currentIds, DEFAULT_CHOICES, isChoice, isList, lists, upcomingChoices, validChoiceCount, type ListOptions } from "./catalog";
+import { categories, challengeList, choiceFor, choiceImage, currentIds, DEFAULT_CHOICES, isChoice, isList, lists, mimeGeneral, upcomingChoices, validChoiceCount, type ListOptions } from "./catalog";
 import { coverUrl } from "./cover-url";
 import { useCountry } from "./Country";
 import { countries } from "./category-kinds";
@@ -150,7 +150,7 @@ export function CategoryPicker({
             favorites={{ choices: hearts.choices, card: (c) => card(c.id, c.name.replace(/ \([A-Za-z0-9 ]+\)$/, ""), choiceImage(c), "") }}
             first={mine.signedIn && mine.country ? { name: `فئات ${mine.country.name}`, icon: "📍", ids: mine.country.categories } : undefined}
             before={(shows, section) => {
-              // One list holds every challenge. «بدون صوت (عام)» carries its specialised categories, shown once it is opened.
+              // One list holds every challenge. «بدون صوت (عام)» and «زووم إن» carry their specialised categories, shown once opened.
               const entries = challengeList
                 .map((e) => ({
                   ...e,
@@ -176,10 +176,10 @@ export function CategoryPicker({
                             <Fragment key={choice.id}>
                               {e.parentShown ? (
                                 <div className="challenge-cell">
-                                  {card(choice.id, choice.name, choiceImage(choice), "list-choice", kids.length ? "كلمات من الحياة اليومية، ومعها كلمات كل تصنيفات بدون صوت" : undefined)}
+                                  {card(choice.id, choice.name, choiceImage(choice), "list-choice", choice.id === mimeGeneral.id ? "كلمات من الحياة اليومية، ومعها كلمات كل تصنيفات بدون صوت" : undefined)}
                                   {kids.length > 0 && (
                                     <button type="button" className="challenge-expand" aria-expanded={isOpen} onClick={toggle}>
-                                      {isOpen ? "▴ إخفاء" : "▾ تصنيفات"} بدون صوت ({kids.length.toLocaleString("ar-SA")})
+                                      {isOpen ? "▴ إخفاء" : "▾ تصنيفات"} {choice.id === mimeGeneral.id ? "بدون صوت" : choice.name} ({kids.length.toLocaleString("ar-SA")})
                                     </button>
                                   )}
                                 </div>

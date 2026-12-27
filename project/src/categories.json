@@ -871,5 +871,293 @@
     "icon": "redesign/categories/c102.webp",
     "presentation": "text",
     "accent": "#cbe3f7"
+  },
+  {
+    "id": "c103",
+    "name": "حدد الدولة",
+    "description": "حدد الدولة",
+    "iconId": "category-v3-103",
+    "icon": "redesign/categories/c103.webp",
+    "presentation": "text",
+    "accent": "#cbe3f7"
+  },
+  {
+    "id": "c104",
+    "name": "ما هي العاصمة",
+    "description": "ما هي العاصمة",
+    "iconId": "category-v3-104",
+    "icon": "redesign/categories/c104.webp",
+    "presentation": "text",
+    "accent": "#d9e8fb"
+  },
+  {
+    "id": "c105",
+    "name": "عالم الحيوان",
+    "description": "عالم الحيوان",
+    "iconId": "category-v3-105",
+    "icon": "redesign/categories/c105.webp",
+    "presentation": "text",
+    "accent": "#d9f0d2"
+  },
+  {
+    "id": "c106",
+    "name": "شعارات التطبيقات",
+    "description": "شعارات التطبيقات",
+    "iconId": "category-v3-106",
+    "icon": "redesign/categories/c106.webp",
+    "presentation": "text",
+    "accent": "#e6dcf7"
+  },
+  {
+    "id": "c107",
+    "name": "الدوري السعودي",
+    "description": "الدوري السعودي",
+    "iconId": "category-v3-107",
+    "icon": "redesign/categories/c107.webp",
+    "presentation": "text",
+    "accent": "#fbe3b6"
+  },
+  {
+    "id": "c108",
+    "name": "الأهلي",
+    "description": "الأهلي",
+    "iconId": "category-v3-108",
+    "icon": "redesign/categories/c108.webp",
+    "presentation": "text",
+    "accent": "#cbeef7"
+  },
+  {
+    "id": "c109",
+    "name": "المنتخب السعودي",
+    "description": "المنتخب السعودي",
+    "iconId": "category-v3-109",
+    "icon": "redesign/categories/c109.webp",
+    "presentation": "text",
+    "accent": "#f7d6d6"
+  },
+  {
+    "id": "c110",
+    "name": "الدوري الإنجليزي",
+    "description": "الدوري الإنجليزي",
+    "iconId": "category-v3-110",
+    "icon": "redesign/categories/c110.webp",
+    "presentation": "text",
+    "accent": "#cbe3f7"
+  },
+  {
+    "id": "c111",
+    "name": "الدوري الإسباني",
+    "description": "الدوري الإسباني",
+    "iconId": "category-v3-111",
+    "icon": "redesign/categories/c111.webp",
+    "presentation": "text",
+    "accent": "#d9e8fb"
+  },
+  {
+    "id": "c112",
+    "name": "الدوري الإيطالي",
+    "description": "الدوري الإيطالي",
+    "iconId": "category-v3-112",
+    "icon": "redesign/categories/c112.webp",
+    "presentation": "text",
+    "accent": "#d9f0d2"
+  },
+  {
+    "id": "c113",
+    "name": "الكلاسيكو",
+    "description": "الكلاسيكو",
+    "iconId": "category-v3-113",
+    "icon": "redesign/categories/c113.webp",
+    "presentation": "text",
+    "accent": "#e6dcf7"
+  },
+  {
+    "id": "c114",
+    "name": "ريال مدريد",
+    "description": "ريال مدريد",
+    "iconId": "category-v3-114",
+    "icon": "redesign/categories/c114.webp",
+    "presentation": "text",
+    "accent": "#fbe3b6"
+  },
+  {
+    "id": "c115",
+    "name": "تشكيلات ريال مدريد",
+    "description": "تشكيلات ريال مدريد",
+    "iconId": "category-v3-115",
+    "icon": "redesign/categories/c115.webp",
+    "presentation": "text",
+    "accent": "#cbeef7"
+  },
+  {
+    "id": "c116",
+    "name": "ريال مدريد: من صاحب الرقم",
+    "description": "ريال مدريد: من صاحب الرقم",
+    "iconId": "category-v3-116",
+    "icon": "redesign/categories/c116.webp",
+    "presentation": "text",
+    "accent": "#f7d6d6"
+  },
+  {
+    "id": "c117",
+    "name": "ريال مدريد: مباريات وبطولات",
+    "description": "ريال مدريد: مباريات وبطولات",
+    "iconId": "category-v3-117",
+    "icon": "redesign/categories/c117.webp",
+    "presentation": "text",
+    "accent": "#cbe3f7"
+  },
+  {
+    "id": "c118",
+    "name": "برشلونة",
+    "description": "برشلونة",
+    "iconId": "category-v3-118",
+    "icon": "redesign/categories/c118.webp",
+    "presentation": "text",
+    "accent": "#d9e8fb"
+  },
+  {
+    "id": "c119",
+    "name": "تشكيلات برشلونة",
+    "description": "تشكيلات برشلونة",
+    "iconId": "category-v3-119",
+    "icon": "redesign/categories/c119.webp",
+    "presentation": "text",
+    "accent": "#d9f0d2"
+  },
+  {
+    "id": "c120",
+    "name": "برشلونة: من صاحب الرقم",
+    "description": "برشلونة: من صاحب الرقم",
+    "iconId": "category-v3-120",
+    "icon": "redesign/categories/c120.webp",
+    "presentation": "text",
+    "accent": "#e6dcf7"
+  },
+  {
+    "id": "c121",
+    "name": "برشلونة: مباريات وبطولات",
+    "description": "برشلونة: مباريات وبطولات",
+    "iconId": "category-v3-121",
+    "icon": "redesign/categories/c121.webp",
+    "presentation": "text",
+    "accent": "#fbe3b6"
+  },
+  {
+    "id": "c122",
+    "name": "دوري أبطال أوروبا",
+    "description": "دوري أبطال أوروبا",
+    "iconId": "category-v3-122",
+    "icon": "redesign/categories/c122.webp",
+    "presentation": "text",
+    "accent": "#cbeef7"
+  },
+  {
+    "id": "c123",
+    "name": "ميسي",
+    "description": "ميسي",
+    "iconId": "category-v3-123",
+    "icon": "redesign/categories/c123.webp",
+    "presentation": "text",
+    "accent": "#f7d6d6"
+  },
+  {
+    "id": "c124",
+    "name": "كريستيانو",
+    "description": "كريستيانو",
+    "iconId": "category-v3-124",
+    "icon": "redesign/categories/c124.webp",
+    "presentation": "text",
+    "accent": "#cbe3f7"
+  },
+  {
+    "id": "c125",
+    "name": "شعارات كروية",
+    "description": "شعارات كروية",
+    "iconId": "category-v3-125",
+    "icon": "redesign/categories/c125.webp",
+    "presentation": "text",
+    "accent": "#d9e8fb"
+  },
+  {
+    "id": "c126",
+    "name": "تاريخ كأس العالم",
+    "description": "تاريخ كأس العالم",
+    "iconId": "category-v3-126",
+    "icon": "redesign/categories/c126.webp",
+    "presentation": "text",
+    "accent": "#d9f0d2"
+  },
+  {
+    "id": "c127",
+    "name": "تشكيلات",
+    "description": "تشكيلات",
+    "iconId": "category-v3-127",
+    "icon": "redesign/categories/c127.webp",
+    "presentation": "text",
+    "accent": "#e6dcf7"
+  },
+  {
+    "id": "c128",
+    "name": "تشكيلات سعودية",
+    "description": "تشكيلات سعودية",
+    "iconId": "category-v3-128",
+    "icon": "redesign/categories/c128.webp",
+    "presentation": "text",
+    "accent": "#fbe3b6"
+  },
+  {
+    "id": "c129",
+    "name": "تشكيلات أوروبية",
+    "description": "تشكيلات أوروبية",
+    "iconId": "category-v3-129",
+    "icon": "redesign/categories/c129.webp",
+    "presentation": "text",
+    "accent": "#cbeef7"
+  },
+  {
+    "id": "c130",
+    "name": "الفقه والعبادات",
+    "description": "أحكام الطهارة والصلاة والزكاة والصيام والحج المتفق عليها",
+    "iconId": "category-v3-130",
+    "icon": "redesign/categories/c130.webp",
+    "presentation": "text",
+    "accent": "#d3ecd9"
+  },
+  {
+    "id": "c131",
+    "name": "السيرة النبوية",
+    "description": "سيرة النبي ﷺ من مولده إلى وفاته",
+    "iconId": "category-v3-131",
+    "icon": "redesign/categories/c131.webp",
+    "presentation": "text",
+    "accent": "#f7eccb"
+  },
+  {
+    "id": "c132",
+    "name": "معاني القرآن",
+    "description": "معنى كلمة من القرآن في آيتها",
+    "iconId": "category-v3-132",
+    "icon": "redesign/categories/c132.webp",
+    "presentation": "text",
+    "accent": "#cfe6f5"
+  },
+  {
+    "id": "c133",
+    "name": "ما السورة؟",
+    "description": "اعرف السورة من آية أو قصة أو سبب تسمية",
+    "iconId": "category-v3-133",
+    "icon": "redesign/categories/c133.webp",
+    "presentation": "text",
+    "accent": "#e3dcf5"
+  },
+  {
+    "id": "c134",
+    "name": "أكمل الحديث",
+    "description": "حديث صحيح تنقصه كلمة",
+    "iconId": "category-v3-134",
+    "icon": "redesign/categories/c134.webp",
+    "presentation": "text",
+    "accent": "#f8dcc6"
   }
 ]

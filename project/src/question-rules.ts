@@ -2,6 +2,7 @@
 import { crossable, crossOptions, layCross } from "./crossword.ts";
 import { allMoves, isMove, moveOf, movesFrom, moveText } from "./chess-moves.ts";
 import { mimeGeneral, POINTS, type Category, type MimeChallenge } from "./catalog.ts";
+import { isIslamic } from "./category-layout.ts";
 import type { Question } from "./engine.ts";
 import { guessTopics } from "./guess-words.ts";
 import { PRICE_UNIT, priceOf, priceRange } from "./price.ts";
@@ -50,7 +51,7 @@ export const ruleFields: Record<Rule, { note: string; fields: Field[] }> = {
   guess: { note: "كلمة يسأل عنها فريق لين يعرفها، بدون «ال» في أولها.", fields: ["topic", "answer", "explanation"] },
   mime: { note: "كلمة أو موقف يمثّله لاعب بدون صوت.", fields: ["answer", "explanation"] },
 };
-const own: Record<string, Rule> = { c67: "career", c95: "chess", c101: "cross", plot: "plot", dots: "dots", zoom: "zoom", cars: "cars", "letters-ar": "letters-ar", "letters-en": "letters-en", table: "table", any: "any", guess: "guess" };
+const own: Record<string, Rule> = { c67: "career", c95: "chess", c101: "cross", plot: "plot", dots: "dots", zoom: "zoom", "zoom-animals": "zoom", cars: "cars", "letters-ar": "letters-ar", "letters-en": "letters-en", table: "table", any: "any", guess: "guess" };
 /** The rule of a category; one nested under «بدون صوت (عام)» holds words like it. */
 export const ruleOf = (category: { id: string; parent?: string }): Rule =>
   own[category.id] ?? (category.id === mimeGeneral.id || category.parent === mimeGeneral.id ? "mime" : "choices");
@@ -105,12 +106,12 @@ export function cleanDraft(input: unknown): QuestionDraft {
   };
 }
 /** Questions of a picture category that all read alike; the stored text gets a number so they stay apart. */
-export const pictureQuestions = { flag: "ما الدولة صاحبة هذا العلم؟", state: "ما اسم هذه الولاية الأمريكية؟", logo: "ما الشركة صاحبة هذا الشعار؟", brand: "ما العلامة التجارية صاحبة هذا الشعار؟", app: "ما التطبيق صاحب هذا الشعار؟", body: "ما الجهة صاحبة هذا الشعار؟", club: "ما النادي صاحب هذا الشعار؟", product: "ما الشركة أو العلامة المنتجة لهذا المنتج؟", market: "ما اسم سلسلة المتاجر هذه؟", perfume: "ايش اسم هذا العطر؟", restaurant: "ايش اسم هذا المطعم؟", shape: "ما الدولة اللي هذا شكل حدودها؟" };
+export const pictureQuestions = { flag: "ما الدولة صاحبة هذا العلم؟", state: "ما اسم هذه الولاية الأمريكية؟", logo: "ما الشركة صاحبة هذا الشعار؟", brand: "ما العلامة التجارية صاحبة هذا الشعار؟", app: "ما التطبيق صاحب هذا الشعار؟", body: "ما الجهة صاحبة هذا الشعار؟", club: "ما النادي صاحب هذا الشعار؟", product: "ما الشركة أو العلامة المنتجة لهذا المنتج؟", market: "ما اسم سلسلة المتاجر هذه؟", perfume: "ايش اسم هذا العطر؟", restaurant: "ايش اسم هذا المطعم؟", shape: "ما الدولة اللي هذا شكل حدودها؟", animal: "ما اسم هذا الحيوان؟", shadow: "ما الحيوان صاحب هذا الظل؟", crest: "ما النادي صاحب هذا الشعار المخفي؟", rank: "ما الفريق الناقص في هذا الترتيب؟", lineup: "من صاحب هذه التشكيلة؟", missing: "من اللاعب الناقص في هذه التشكيلة؟" };
 const sharedText = new Set<string>(Object.values(pictureQuestions));
 /** The guessing categories: everything in the first, and in the supermarket what is answered with a price. */
 const priced = (categoryId: string, answer: string): boolean => categoryId === "c97" || (categoryId === "c20" && /^[\d.]+ ريال$/.test(answer));
 /** What keeps a draft from being a playable question; empty when nothing does. `pending` lets a picture through that is not uploaded yet. */
-export function problems(draft: QuestionDraft, category: { id: string; parent?: string } | undefined, pending = false): string[] {
+export function problems(draft: QuestionDraft, category: { id: string; parent?: string; group?: string } | undefined, pending = false): string[] {
   if (!category) return ["الفئة غير معروفة"];
   const { fields } = ruleFields[ruleOf(category)];
   const list: string[] = [];
@@ -144,6 +145,7 @@ export function problems(draft: QuestionDraft, category: { id: string; parent?: 
       if (!guessTopics.some((t) => t.name === draft.topic)) list.push(`الموضوع لازم يكون من: ${guessTopics.map((t) => t.name).join("، ")}`);
     } else if (!optionalFields.includes(field) && !draft[field as "question" | "answer" | "letter" | "ask"]) list.push(`ينقصه: ${name}`);
   }
+  if (fields.includes("explanation") && !draft.explanation && isIslamic(category)) list.push("السؤال الإسلامي لازم له شرح فيه المصدر");
   if (draft.answer && priced(category.id, draft.answer)) {
     if (!/^\d+(\.\d+)? ريال$/.test(draft.answer)) list.push("إجابة تخمين السعر تُكتب مثل: 12.5 ريال");
     else {
@@ -166,6 +168,9 @@ export function buildQuestion(draft: QuestionDraft, category: Category | MimeCha
     ...(uses("explanation") && draft.explanation ? { explanation: draft.explanation } : {}),
     ...(uses("image") && draft.image ? { image: draft.image } : {}),
     ...(draft.needsImage && takesImage(category) ? { needsImage: true } : {}),
+    // The marked borders belong to the map, and the goals of a match to its answer.
+    ...(before?.pin && before.image === draft.image && before.answer === draft.answer ? { pin: before.pin } : {}),
+    ...(before?.result && before.answer === draft.answer ? { result: before.result } : {}),
     // The picture beside the answer belongs to that answer, so it stays only while the answer does.
     ...(before?.answerImage && before.answer === draft.answer ? { answerImage: before.answerImage } : {}),
   };

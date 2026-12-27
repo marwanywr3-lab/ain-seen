@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { ChessBoard } from "./ChessBoard";
 import { moveOf } from "./chess-moves";
 import { CrossGrid } from "./CrossGrid";
+import { PinMap } from "./MapStage";
 import { tableColumns } from "./extra-content";
 
 type HelperGame = Pick<GameState, "phase" | "turn" | "double" | "deadline" | "suddenDeath" | "teams" | "choices" | "hidden" | "twoAnswers" | "picks" | "friend" | "hold" | "moves"> & {
@@ -85,13 +86,13 @@ function Zoomable({ children }: { children: ReactNode }) {
 }
 
 /** What comes with the question: a career table, a chess position, a letter or a picture. `board` is a chess board to play on. */
-export function OpenArt(props: { question: Pick<Question, "open" | "career" | "chess" | "cross" | "image" | "answerImage" | "section"> & { answer?: string }; revealed: boolean; hint?: string; board?: ReactNode; taken?: readonly number[] }) {
+export function OpenArt(props: { question: Pick<Question, "open" | "career" | "chess" | "cross" | "image" | "answerImage" | "section" | "pin"> & { answer?: string }; revealed: boolean; hint?: string; board?: ReactNode; taken?: readonly number[] }) {
   const { image, answerImage, section } = props.question;
   return (
     <>
       {section && <p className="section-mark">📂 {section}</p>}
-      {image && <Zoomable key={image}><div className="question-image"><img src={image} alt="صورة السؤال" /></div></Zoomable>}
-      {props.board || <OwnArt {...props} />}
+      {image && !props.question.pin && <Zoomable key={image}><div className="question-image"><img src={image} alt="صورة السؤال" /></div></Zoomable>}
+      {props.board || (image && props.question.pin ? <PinMap image={image} pins={[]} area={props.revealed ? props.question.pin.area : undefined} /> : <OwnArt {...props} />)}
       {props.revealed && answerImage && <Zoomable key={answerImage}><div className="question-image answer-image"><img src={answerImage} alt="صورة توضّح الإجابة" /></div></Zoomable>}
     </>
   );
@@ -227,19 +228,24 @@ export function MarkSlots({ game: s, disabled = false, can, host, dispatch }: {
 }
 
 /** The answer is on screen: say which team got it, or give no points. */
-export function AwardControls({ names, only, disabled = false, title = "من جاوب صح؟", onAward }: {
+export function AwardControls({ names, only, bonus, disabled = false, title = "من جاوب صح؟", onAward }: {
   title?: string;
   names: Record<TeamId, string>;
   /** After «التابوت» only this team can take the points. */
   only?: TeamId | null;
+  /** «نتيجة مباراة»: what the right goals add. */
+  bonus?: number;
   disabled?: boolean;
-  onAward: (winner: TeamId | null) => void;
+  onAward: (winner: TeamId | null, exact?: boolean) => void;
 }) {
   return (
     <div className="award-controls" role="group" aria-label={title}>
       <h3>{title}</h3>
       {(["red", "blue"] as const).filter((team) => !only || team === only).map((team) => (
         <button key={team} className={`award ${team}`} disabled={disabled} onClick={() => onAward(team)}>{names[team]}</button>
+      ))}
+      {bonus && (["red", "blue"] as const).filter((team) => !only || team === only).map((team) => (
+        <button key={`${team}-exact`} className={`award ${team} exact`} disabled={disabled} onClick={() => onAward(team, true)}>{names[team]} وعدد الأهداف صح (+{bonus.toLocaleString("ar-SA")})</button>
       ))}
       <button className="award none" disabled={disabled} onClick={() => onAward(null)}>بدون نقاط</button>
     </div>

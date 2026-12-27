@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { hasAny, hasGuess, hasMime, hasTable, MAX_CHOICES, MIN_CHOICES, QUESTION_COUNTS } from "./catalog";
-import { ANY_COUNTS, ANY_RANGE, cardHelp, cardNames, FRIEND_SECONDS, helpersFor, MIME_SECONDS, MIN_HELPERS, REBOUND_SECONDS, TABLE_RANGE } from "./engine";
+import { ANY_COUNTS, ANY_RANGE, cardHelp, cardNames, FRIEND_SECONDS, helpersFor, HINT_RANGE, HINTS_UNLIMITED, MIME_SECONDS, MIN_HELPERS, REBOUND_SECONDS, TABLE_RANGE } from "./engine";
 import { DuelSettings } from "./DuelRound";
 import { TURN_RANGE, type MatchOptions } from "./match-options";
 
@@ -99,6 +99,10 @@ export function MatchSettings({ options, ids, count, auto = false, disabled = fa
       <Check label="مضاعفة النقاط (دبل)" note="كل فريق يقدر يضاعف سؤال واحد" checked={options.allowDouble} disabled={disabled} onChange={(allowDouble) => onChange({ allowDouble })} />
       {options.allowDouble && (
         <Check nested label="تنقص النقاط إذا ما جاوب صاحب الدبل" checked={options.doublePenalty} disabled={disabled} onChange={(doublePenalty) => onChange({ doublePenalty })} />
+      )}
+      <Check label="التلميحات" note="أصحاب السؤال يقدرون يطلبون تلميح مقابل نصف نقاط الإجابة" checked={options.hints} disabled={disabled} onChange={(hints) => onChange({ hints })} />
+      {options.hints && (
+        <Slider label="عدد التلميحات لكل فريق" {...HINT_RANGE} value={options.hintLimit} text={(n) => (n >= HINTS_UNLIMITED ? "لا نهائي" : `${ar(n)} مرات`)} note="خلال المباراة كاملة" disabled={disabled} onChange={(hintLimit) => onChange({ hintLimit })} />
       )}
     </div>
   );

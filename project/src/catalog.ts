@@ -64,16 +64,19 @@ export interface MimeChallenge {
 }
 /** A category whose cells have no options: the host judges what is said. */
 export interface OpenCategory {
-  id: "plot" | "dots" | "zoom" | "cars" | "letters-ar" | "letters-en" | "table" | "any";
+  id: "plot" | "dots" | "zoom" | "cars" | "letters-ar" | "letters-en" | "table" | "any" | "zoom-animals";
   name: string;
   image: string;
   open: true;
+  /** The challenge it is nested under. */
+  parent?: "zoom";
 }
 export type Choice = Category | CategoryList | GuessChallenge | MimeChallenge | OpenCategory;
 export const openCategories: readonly OpenCategory[] = [
   { id: "plot", name: "قصة فلم", image: "./redesign/lists/plot.png", open: true },
   { id: "dots", name: "بدون نقاط", image: "./redesign/lists/dots.png", open: true },
   { id: "zoom", name: "زووم إن", image: "./redesign/lists/zoom.png", open: true },
+  { id: "zoom-animals", name: "زووم إن: حيوانات", image: "./redesign/lists/zoom-animals.png", open: true, parent: "zoom" },
   { id: "cars", name: "سيارات", image: "./redesign/lists/cars.png", open: true },
   { id: "letters-ar", name: "حروف عربي", image: "./redesign/lists/letters-ar.png", open: true },
   { id: "letters-en", name: "حروف إنجليزي", image: "./redesign/lists/letters-en.png", open: true },
@@ -107,13 +110,16 @@ export const groupedOpenIds: readonly OpenCategory["id"][] = ["cars", "plot"];
 export interface ChallengeEntry {
   choice: GuessChallenge | MimeChallenge | OpenCategory;
   /** Shown only after the entry is expanded. */
-  children?: readonly MimeChallenge[];
+  children?: readonly (MimeChallenge | OpenCategory)[];
 }
 /** The one list of challenges players see, in order. «بدون صوت (عام)» carries its specialised categories. */
 export const challengeList: readonly ChallengeEntry[] = [
   { choice: guessChallenge },
   { choice: mimeGeneral, children: mimeCategories },
-  ...openCategories.filter((c) => !groupedOpenIds.includes(c.id)).map((choice) => ({ choice })),
+  ...openCategories.filter((c) => !c.parent && !groupedOpenIds.includes(c.id)).map((choice) => {
+    const children = openCategories.filter((c) => c.parent === choice.id);
+    return children.length ? { choice, children } : { choice };
+  }),
 ];
 /** Questions per category: always a multiple of three, so 200, 400 and 600 each get the same number. */
 export const QUESTION_COUNTS = [3, 6, 9, 12] as const;
@@ -129,7 +135,7 @@ export const upcomingChoices: Upcoming[] = [];
 const builtInLists: readonly CategoryList[] = [
   {
     id: "list-football", name: "لستة كورة", image: "./redesign/lists/list-football.png",
-    members: ["c57", "c58", "c59", "c67", "c68", "c44"],
+    members: ["c107", "c57", "c58", "c59", "c108", "c109", "c110", "c111", "c112", "c113", "c114", "c118", "c122", "c123", "c124", "c125", "c126", "c127", "c67", "c68", "c44"],
   },
   {
     id: "list-movies", name: "لستة أفلام", image: "./redesign/lists/list-movies.png",
@@ -137,7 +143,7 @@ const builtInLists: readonly CategoryList[] = [
   },
   {
     id: "list-islamic", name: "لستة اسلاميات", image: "./redesign/lists/list-islamic.png",
-    members: ["c03", "c07", "c15", "c16", "c30"],
+    members: ["c03", "c07", "c15", "c16", "c30", "c130", "c131", "c132", "c133", "c134"],
   },
   {
     id: "list-gulf", name: "لستة الخليج", image: "./redesign/lists/list-gulf.png",
@@ -149,7 +155,7 @@ const builtInLists: readonly CategoryList[] = [
   },
   {
     id: "list-geography", name: "لستة الجغرافيا", image: "./redesign/lists/list-geography.png",
-    members: ["c01", "c13", "c17", "c33", "c34", "c18", "c28", "c77", "c78", "c79", "c80", "c81", "c85", "c102"],
+    members: ["c01", "c13", "c17", "c33", "c34", "c18", "c28", "c77", "c78", "c79", "c80", "c81", "c85", "c102", "c103", "c104"],
   },
   // Its members are challenges, not bank categories: each cell is one of them.
   {

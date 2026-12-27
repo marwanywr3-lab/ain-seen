@@ -34,6 +34,8 @@ import { drawAsks, tableColumns } from "./extra-content.ts";
 import { inPrice, priceMargin, priceOf, priceRange, type PriceRange } from "./price.ts";
 import { isMove, moveOf, moveText } from "./chess-moves.ts";
 import type { Cross } from "./crossword.ts";
+import { inArea, pinText, validPin, type Ring } from "./map-pin.ts";
+import { exactResult, readResult, RESULT_BONUS, resultText, rightOutcome, type MatchResult } from "./match-result.ts";
 export type TeamId = "red" | "blue";
 export type JokerCard =
   | "FREEZE"
@@ -90,6 +92,10 @@ export const FRIEND_SECONDS = { min: 15, max: 120, step: 5, initial: 30 } as con
 export const REBOUND_SECONDS = { min: 10, max: 60, step: 5, initial: 20 } as const;
 /** The longest the time of one question waits for somebody who is writing a report or suggesting a question. */
 export const HOLD_LIMIT = 10 * 60_000;
+/** «التلميحات»: how often each team may take one in a match; the last step of the slider has no limit. */
+export const HINT_RANGE = { min: 3, max: 11 } as const;
+export const HINTS_UNLIMITED = HINT_RANGE.max;
+export const DEFAULT_HINTS = 3;
 /** «عصفورين بحجر»: this many answers instead of one. */
 export const TRIES_SAME = 2;
 /** The answering time offered first. */
@@ -182,6 +188,8 @@ export interface Question {
   hint: string;
   /** Why the answer is right, shown with it. */
   explanation?: string;
+  /** «مؤكد»: the admin checked an Islamic question by hand. Kept beside the question, never inside it. */
+  verified?: boolean;
   /** A picture that comes with the question. */
   image?: string;
   /** A picture that explains the answer: a map with the place on it, or a photograph. Shown with the answer only. */
@@ -215,6 +223,10 @@ export interface Question {
   career?: { rows: { season: string; from: string; to: string; loan?: boolean }[]; hint?: string };
   /** «نقلات شطرنج»: the position on the board (FEN); the side to move is part of it. */
   chess?: { fen: string; last?: string };
+  /** «حدد الدولة»: the picture is a map, and the answer a pin inside this country. The area leaves the server with the answer only. */
+  pin?: { area?: Ring[] };
+  /** «نتيجة مباراة»: the winner is the answer and the goals bring a bonus. The score leaves the server with the answer only. */
+  result?: MatchResult;
 }
 export interface Team {
   id: TeamId;
@@ -243,6 +255,8 @@ export interface RoundRecord {
   attempts: { team: TeamId; option: string | null; correct: boolean | null; phase: string }[];
   helpers: { team: TeamId; card: JokerCard }[];
   scores: Record<TeamId, number>;
+  /** Hints the question's owners took on it. */
+  hints?: number;
 }
 export interface Cell {
   id: string;
@@ -312,6 +326,13 @@ export interface GameState {
   /** «دبل» can be used; unless the penalty is off, missing it costs the points. */
   allowDouble?: boolean;
   doublePenalty?: boolean;
+  /** Hints each team may take in the match; none at all when it is missing. */
+  hintLimit?: number;
+  hintsUsed?: Record<TeamId, number>;
+  /** The owners took the hint of the question on screen: right now brings them half. */
+  hinted?: boolean;
+  /** Hints taken in this round, for giving them back when it is cancelled. */
+  roundHints?: number;
   /** Choices struck out on the current question. */
   hidden?: number[];
   /** «عصفورين بحجر»: the owners of the question give two answers. */
@@ -389,19 +410,22 @@ export type GameAction =
   | { type: "RPS_PICK"; team: TeamId; pick: RpsPick }
   | { type: "JUDGE"; correct: boolean }
   | { type: "USE_JOKER"; team: TeamId; card: JokerCard }
+  | { type: "USE_HINT"; team: TeamId }
   | { type: "FRIEND_START"; team: TeamId }
   | { type: "FRIEND_NO_ANSWER"; team: TeamId }
   | { type: "PAUSE_TIMER"; paused: boolean }
   /** `by` is filled in by the server; `all` ends the wait whoever asked for it. */
   | { type: "HOLD_TIMER"; hold: boolean; why?: "suggest"; by?: string; all?: boolean }
   | { type: "MOVE_PIECE"; team: TeamId; move: string }
+  | { type: "PLACE_PIN"; team: TeamId; x: number; y: number }
   | { type: "LOCK_ANSWER"; team: TeamId }
   /** A letter question: the host's ticks, or a captain's; without a host the other captain's count too. */
   | { type: "MARK_SLOTS"; team: TeamId; slots: number[] }
   | { type: "SUBMIT_ANSWER"; team: TeamId; index: number }
   | { type: "TYPE_ANSWER"; team: TeamId; text: string }
   | { type: "REVEAL_ANSWER" }
-  | { type: "AWARD"; winner: TeamId | null }
+  /** `exact`: the winner also had the goals of a match right. */
+  | { type: "AWARD"; winner: TeamId | null; exact?: boolean }
   | { type: "SKIP_QUESTION" }
   | { type: "UNDO_CELL"; cellId: string }
   | { type: "BUZZ_SUDDEN"; team: TeamId }
@@ -411,11 +435,19 @@ export type GameAction =
   | { type: "END_MATCH" };
 export const other = (team: TeamId): TeamId =>
   team === "red" ? "blue" : "red";
+/** How many hints a team still has. */
+export const hintsLeft = (s: Pick<GameState, "hintLimit" | "hintsUsed">, team: TeamId): number =>
+  !s.hintLimit ? 0 : s.hintLimit >= HINTS_UNLIMITED ? Infinity : Math.max(0, s.hintLimit - (s.hintsUsed?.[team] ?? 0));
+/** Letter questions, explained words and players' careers have no hint to ask for. */
+export const hasHint = (q: { hint?: string; hasHint?: boolean; open?: { kind: string }; guess?: string; mime?: string } | null | undefined): boolean =>
+  Boolean(q && (q.hasHint || q.hint?.trim()) && !isShared(q) && !isExplained(q));
+/** What a right answer brings the question's owners. */
+export const ownerPoints = (s: { double: boolean; hinted?: boolean; guessGame?: boolean }, points: number): number => (points * (s.double ? 2 : 1)) / (s.hinted ? 2 : 1);
 /** Whether this question is answered by tapping a choice. Guessing, acting, open questions, prices, crosswords and chess moves are not. */
 export const answeredByChoice = (
   s: { choices?: boolean },
-  q: { options?: string[]; chess?: unknown; cross?: unknown; unit?: string } | null | undefined,
-): boolean => Boolean(s.choices && !q?.chess && !q?.cross && !q?.unit && q?.options?.length === 4);
+  q: { options?: string[]; chess?: unknown; cross?: unknown; unit?: string; pin?: unknown; result?: unknown } | null | undefined,
+): boolean => Boolean(s.choices && !q?.chess && !q?.pin && !q?.result && !q?.cross && !q?.unit && q?.options?.length === 4);
 export function parseQuestions(input: unknown): Question[] {
   if (!Array.isArray(input) || !input.length)
     throw Error("ملف الأسئلة يجب أن يحتوي مصفوفة غير فارغة");
@@ -762,6 +794,9 @@ export interface MatchSettings {
   choices: boolean;
   allowDouble: boolean;
   doublePenalty: boolean;
+  /** Teams may ask for a hint, for half of the points; `hintLimit` is for each team over the whole match. */
+  hints: boolean;
+  hintLimit: number;
   auto: boolean;
   phones: boolean;
   /** Questions this device has been shown, oldest first. */
@@ -777,7 +812,7 @@ export function createGame(
     categoryIds = defaultCategories, turnSeconds = DEFAULT_TURN_SECONDS, reboundSeconds = REBOUND_SECONDS.initial,
     friendSeconds = FRIEND_SECONDS.initial, mimeSeconds = DEFAULT_MIME_SECONDS, tableSeconds = TABLE_SECONDS, anySeconds = ANY_SECONDS, anyCount = DEFAULT_ANY_COUNT,
     duelSeconds = DUEL_SECONDS.initial, duelTurn = DUEL_TURN.initial, questionCount = DEFAULT_QUESTION_COUNT, allowNegative = false, allowDouble = true, doublePenalty = true,
-    auto = false, phones = false, asked = [],
+    hints = true, hintLimit = DEFAULT_HINTS, auto = false, phones = false, asked = [],
   } = settings;
   // The game can only check a bank question itself when the teams tap one of its choices.
   const choices = auto || (settings.choices ?? false);
@@ -787,6 +822,7 @@ export function createGame(
   if (!inRange(reboundSeconds, REBOUND_SECONDS)) throw Error("مدة الارتداد من ١٠ إلى ٦٠ ثانية");
   if (!inRange(friendSeconds, FRIEND_SECONDS)) throw Error("وقت الفزعة من ١٥ إلى ١٢٠ ثانية");
   if (!inRange(duelSeconds, DUEL_SECONDS) || !inRange(duelTurn, DUEL_TURN)) throw Error("وقت تحدي التخمين غير صالح");
+  if (!inRange(hintLimit, HINT_RANGE)) throw Error("عدد التلميحات من ٣ إلى ١٠ أو بلا حد");
   if (!validQuestionCount(questionCount)) throw Error("عدد الأسئلة لكل فئة: ٣ أو ٦ أو ٩ أو ١٢");
   const selected = selection(categoryIds);
   const rules = { auto, phones, reboundSeconds, duelSeconds, duelTurn };
@@ -816,7 +852,7 @@ export function createGame(
   // The deciding question comes from another category when it can: a small one may need every question it has.
   const playing = new Set(categories.flatMap(poolIds));
   // A chess move needs the board and more than one try, and a price is judged by a range, so neither decides a match.
-  const plain = questions.filter((q) => !q.chess && !q.cross && !q.unit);
+  const plain = questions.filter((q) => !q.chess && !q.cross && !q.unit && !q.pin && !q.result);
   const deciders = riddles.length ? riddles : plain.length ? plain : questions;
   const outside = deciders.filter((q) => !playing.has(q.categoryId));
   const sudden = pick(freshest(outside.length ? outside : deciders, ages));
@@ -909,6 +945,7 @@ export function createGame(
     phones,
     allowDouble,
     doublePenalty,
+    ...(hints ? { hintLimit, hintsUsed: { red: 0, blue: 0 } } : {}),
     questionCount,
     hidden: [],
     history: [],
@@ -975,7 +1012,7 @@ export function swapCategory(state: GameState, questions: Question[], from: stri
   return s;
 }
 /** Whether an answer a team fixed is right. */
-const isRight = (q: Question, pick: string) => (q.price ? inPrice(q.price, pick) : q.options.length && !q.cross ? pick === q.answer : answerMatches(q.cross ? { answer: q.answer } : q, pick));
+const isRight = (q: Question, pick: string) => (q.result ? rightOutcome(q.result, pick) : q.price ? inPrice(q.price, pick) : q.options.length && !q.cross ? pick === q.answer : answerMatches(q.cross ? { answer: q.answer } : q, pick));
 /** The longest typed answer: a verse of two lines fits. */
 export const TYPED_LIMIT = 200;
 export function transition(
@@ -1067,8 +1104,9 @@ export function transition(
   const note = (team: TeamId, option: string | null, correct: boolean | null) =>
     (s.currentAttempts ??= []).push({ team, option, correct, phase: s.phase });
   /** The question goes to a team, or to nobody. */
-  const award = (winner: TeamId | null) => {
+  const award = (winner: TeamId | null, exact = false) => {
     const points = s.guessGame ? 1 : s.current!.points;
+    if (winner && exact && s.current!.result) score(winner, RESULT_BONUS, "بونص النتيجة الصحيحة");
     if (s.coffin) {
       const holder = other(s.turn);
       if (winner) score(holder, points, "إجابة التابوت");
@@ -1077,8 +1115,8 @@ export function transition(
       return;
     }
     if (winner === s.turn) {
-      score(winner, points * (s.double ? 2 : 1), "إجابة صحيحة");
-      if (s.stealPoints) lose(other(winner), points, "نشلها النشال");
+      score(winner, ownerPoints(s, points), s.hinted ? "إجابة صحيحة بعد التلميح" : "إجابة صحيحة");
+      if (s.stealPoints) lose(other(winner), points / (s.hinted ? 2 : 1), "نشلها النشال");
     } else {
       if (s.double && s.doublePenalty !== false) lose(s.turn, 2 * points, "عقوبة عين التحدي");
       if (winner) score(winner, points, "إجابة صحيحة");
@@ -1188,14 +1226,14 @@ export function transition(
   /** The other team is done too: the game gives the points itself, or waits for the host to show the answer. */
   const afterRebound = (text: string) => {
     // Both teams have moved, so the board shows whose move was right.
-    if (s.current!.chess) {
+    if (s.current!.chess || s.current!.pin) {
       const hit = (team: TeamId) => Boolean(s.moves?.some((m) => m.team === team && m.correct));
       const winner = !s.coffin && hit(s.turn) ? s.turn : hit(other(s.turn)) ? other(s.turn) : null;
       // With a host, the host is the one who gives the points.
       if (s.auto || !winner) award(winner);
       else {
         stop("ANSWER");
-        s.result = `نقلة ${s.teams[winner].name} صحيحة`;
+        s.result = `${s.current!.pin ? "علامة" : "نقلة"} ${s.teams[winner].name} صحيحة`;
       }
       return;
     }
@@ -1209,7 +1247,8 @@ export function transition(
       return;
     }
     const rival = other(s.turn);
-    award(!s.coffin && right(s.turn) ? s.turn : right(rival) ? rival : null);
+    const winner = !s.coffin && right(s.turn) ? s.turn : right(rival) ? rival : null, { result } = s.current!;
+    award(winner, Boolean(winner && result && s.picks?.[winner]?.some((pick) => exactResult(result, pick))));
   };
   /** The owners are done: the same question goes to the other team, whatever they answered. */
   const toRebound = (text: string) => {
@@ -1228,12 +1267,12 @@ export function transition(
   const fix = (team: TeamId, pick: string) => {
     const mine = ((s.picks ??= {})[team] ??= []);
     mine.push(pick);
-    note(team, pick, isRight(s.current!, pick));
+    note(team, s.current!.result ? resultText(s.current!.result, pick) : pick, isRight(s.current!, pick));
     if (mine.length >= (team === s.turn && s.twoAnswers ? 2 : 1)) done(team, `ثبّت ${s.teams[team].name} إجابته`);
   };
   const archiveRound = () => {
     if (!s.current) return;
-    (s.history ??= []).push({ round:s.round, cellId:s.activeId, question:structuredClone(s.current), team:s.turn, double:s.double, result:s.result, attempts:s.currentAttempts ?? [], helpers:s.currentHelpers ?? [], scores:{red:s.teams.red.score,blue:s.teams.blue.score} });
+    (s.history ??= []).push({ round:s.round, cellId:s.activeId, question:structuredClone(s.current), team:s.turn, double:s.double, result:s.result, attempts:s.currentAttempts ?? [], helpers:s.currentHelpers ?? [], scores:{red:s.teams.red.score,blue:s.teams.blue.score}, ...(s.roundHints ? { hints: s.roundHints } : {}) });
     s.currentAttempts=[]; s.currentHelpers=[];
   };
   /** Everything that belongs to one question only. */
@@ -1241,6 +1280,8 @@ export function transition(
     s.currentAttempts = [];
     s.currentHelpers = [];
     s.double = false;
+    s.hinted = false;
+    s.roundHints = 0;
     s.result = "";
     s.hidden = [];
     s.picks = {};
@@ -1410,8 +1451,8 @@ export function transition(
       if (s.suddenDeath || !answering(action.team)) return state;
       // Guessing ends with the right word or with the time; only the other team may give up.
       if (isExplained(s.current) && s.phase === "MAIN") return state;
-      if (s.current?.chess && !s.moves?.some((m) => m.team === action.team)) note(action.team, null, null);
-      done(action.team, s.current?.chess && !s.moves?.some((m) => m.team === action.team) ? `${s.teams[action.team].name} بدون إجابة` : `ثبّت ${s.teams[action.team].name} إجابته`);
+      if ((s.current?.chess || s.current?.pin) && !s.moves?.some((m) => m.team === action.team)) note(action.team, null, null);
+      done(action.team, (s.current?.chess || s.current?.pin) && !s.moves?.some((m) => m.team === action.team) ? `${s.teams[action.team].name} بدون إجابة` : `ثبّت ${s.teams[action.team].name} إجابته`);
       break;
     case "MARK_SLOTS": {
       const team = s.answerTeam!, taken = team === s.turn ? [] : (s.slots?.[s.turn] ?? []);
@@ -1447,6 +1488,15 @@ export function transition(
       if (!(s.phase === "MAIN" && s.twoAnswers && s.moves.length < TRIES_SAME)) done(action.team, `ثبّت ${s.teams[action.team].name} نقلته`);
       break;
     }
+    case "PLACE_PIN": {
+      const area = s.current?.pin?.area, pin = { x: action.x, y: action.y };
+      if (!area || s.suddenDeath || s.friend?.stage === "wait" || !answering(action.team) || !validPin(pin)) return state;
+      const correct = inArea(area, pin);
+      (s.moves ??= []).push({ team: action.team, move: pinText(pin), correct });
+      note(action.team, correct ? "علامة داخل الدولة" : "علامة خارج الدولة", correct);
+      if (!(s.phase === "MAIN" && s.twoAnswers && s.moves.length < TRIES_SAME)) done(action.team, `ثبّت ${s.teams[action.team].name} علامته`);
+      break;
+    }
     case "HOLD_TIMER": {
       const by = `${action.by ?? "screen"}${action.why ? `:${action.why}` : ""}`;
       const holders = s.holders ?? [];
@@ -1470,7 +1520,7 @@ export function transition(
         stop("FINISHED");
         s.result = action.winner ? "حُسم الفاصل" : "انتهت بالتعادل";
         archiveRound();
-      } else award(action.winner);
+      } else award(action.winner, action.exact === true);
       break;
     case "SKIP_QUESTION": {
       // Once an answer has been fixed the question can no longer be skipped.
@@ -1500,6 +1550,7 @@ export function transition(
       for (const { team, card } of record.helpers)
         if (!s.teams[team].inventory.includes(card)) s.teams[team].inventory.push(card);
       if (record.double) s.teams[record.team].doubleUsed = false;
+      if (record.hints && s.hintsUsed) s.hintsUsed[record.team] = Math.max(0, s.hintsUsed[record.team] - record.hints);
       // The team that chose the question chooses again, however long ago it was.
       s.turn = record.team;
       s.swap = null;
@@ -1576,6 +1627,8 @@ export function transition(
         cell.fallback = priced(cell.fallback);
         s.current = cell.fallback;
         s.hidden = [];
+        // Another question: its own hint is not taken yet.
+        s.hinted = false;
       }
       s.teams[action.team].inventory = s.teams[action.team].inventory.filter(
         (c) => c !== action.card,
@@ -1583,6 +1636,16 @@ export function transition(
       (s.currentHelpers ??= []).push({ team:action.team, card:action.card });
       break;
     }
+    case "USE_HINT":
+      // Before an answer is fixed, and once for each question.
+      if (
+        s.phase !== "MAIN" || s.suddenDeath || action.team !== s.turn || s.hinted || !hasHint(s.current) || hintsLeft(s, action.team) <= 0 ||
+        s.picks?.[s.turn]?.length || s.moves?.length
+      ) return state;
+      s.hinted = true;
+      s.roundHints = (s.roundHints ?? 0) + 1;
+      (s.hintsUsed ??= { red: 0, blue: 0 })[action.team]++;
+      break;
     case "FRIEND_START":
       if (s.phase !== "MAIN" || s.friend?.stage !== "wait" || action.team !== s.turn) return state;
       s.friend = { stage: "call", remain: s.friend.remain };
@@ -1623,7 +1686,8 @@ export function transition(
     }
     case "TYPE_ANSWER": {
       const text = action.text.trim().slice(0, TYPED_LIMIT);
-      if (!s.auto || !text || s.suddenDeath || s.friend?.stage === "wait" || !answering(action.team) || s.current!.chess || isShared(s.current) || answeredByChoice(s, s.current)) return state;
+      if (!s.auto || !text || s.suddenDeath || s.friend?.stage === "wait" || !answering(action.team) || s.current!.chess || s.current!.pin || isShared(s.current) || answeredByChoice(s, s.current)) return state;
+      if (s.current!.result && !readResult(text)) return state;
       if (!isExplained(s.current)) {
         fix(action.team, text);
         break;

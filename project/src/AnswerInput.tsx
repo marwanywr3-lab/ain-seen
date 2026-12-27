@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { answeredByChoice, isShared, TYPED_LIMIT, type TeamId } from "./engine";
 import { priceOf } from "./price";
+import { RESULT_BONUS, resultText } from "./match-result";
+import { ResultAnswer } from "./ResultAnswer";
 import type { StageProps } from "./QuestionStage";
 
 /** One line to type an answer in. */
@@ -32,16 +34,16 @@ export function AnswerArea({ game, disabled, confirm, me, can, host, dispatch }:
   const mine = answering && can(team);
   const kept = (playing && me?.seat && game.picks?.[me.seat]) || [];
   const shared = isShared(game.current);
-  const unit = game.current?.unit;
+  const unit = game.current?.unit, result = game.current?.result;
   // A chess move is made and fixed on the board itself.
-  if (game.current?.chess && !game.suddenDeath) return null;
+  if ((game.current?.chess || game.current?.pin) && !game.suddenDeath) return null;
   const left = playing && team === game.turn && game.twoAnswers ? 2 - (game.picks?.[team]?.length ?? 0) : 0;
   return (
     <>
       {answering && !shared && (
         <p className="answer-turn">
           {game.phase === "REBOUND" && !game.coffin ? "الارتداد" : "الدور"} على <b>{game.teams[team].name}</b>:{" "}
-          {tapping ? (left === 2 ? "اختاروا إجابتين." : left === 1 ? "باقي لكم إجابة ثانية." : "اختاروا إجابتكم.") : game.auto ? (unit ? "اكتبوا السعر." : "اكتبوا إجابتكم.") : left ? "لكم إجابتين بصوت عالي." : "جاوبوا بصوت عالي."}
+          {tapping ? (left === 2 ? "اختاروا إجابتين." : left === 1 ? "باقي لكم إجابة ثانية." : "اختاروا إجابتكم.") : game.auto ? (result ? "حددوا النتيجة." : unit ? "اكتبوا السعر." : "اكتبوا إجابتكم.") : left ? "لكم إجابتين بصوت عالي." : "جاوبوا بصوت عالي."}
         </p>
       )}
       {playing && shared && (
@@ -55,6 +57,7 @@ export function AnswerArea({ game, disabled, confirm, me, can, host, dispatch }:
           {game.current?.margin && <b className="price-margin">المدى المسموح: <span dir="ltr">±{game.current.margin.toLocaleString("ar-SA")}</span> {unit}</b>}
         </p>
       )}
+      {playing && result && !game.auto && <p className="answer-turn">الفائز ياخذ نقاط السؤال، ومن يجيب عدد الأهداف معه له +{RESULT_BONUS.toLocaleString("ar-SA")}.</p>}
       {tapping && (
         <div className="options">
           {game.current!.options.map((option, index) => {
@@ -87,8 +90,8 @@ export function AnswerArea({ game, disabled, confirm, me, can, host, dispatch }:
       )}
       {!tapping && !shared && game.auto && mine && playing && (
         <>
-          {kept.length > 0 && <p>إجابتكم الأولى: <b>{kept.join("، ")}</b></p>}
-          <TypeAnswer key={`${game.phase}-${kept.length}`} label={unit ? `السعر بالـ${unit}` : "إجابة فريقكم"} numeric={Boolean(unit)} button="تثبيت الإجابة" disabled={disabled || waiting} onSubmit={(text) => dispatch({ type: "TYPE_ANSWER", team, text })} />
+          {kept.length > 0 && <p>إجابتكم الأولى: <b>{kept.map((pick) => (result ? resultText(result, pick) : pick)).join("، ")}</b></p>}
+          {result ? <ResultAnswer key={`${game.phase}-${kept.length}`} result={result} disabled={disabled || waiting} onFix={(text) => dispatch({ type: "TYPE_ANSWER", team, text })} /> : <TypeAnswer key={`${game.phase}-${kept.length}`} label={unit ? `السعر بالـ${unit}` : "إجابة فريقكم"} numeric={Boolean(unit)} button="تثبيت الإجابة" disabled={disabled || waiting} onSubmit={(text) => dispatch({ type: "TYPE_ANSWER", team, text })} />}
         </>
       )}
       {!tapping && (!game.auto || shared) && playing && (mine || host) && !waiting && (
