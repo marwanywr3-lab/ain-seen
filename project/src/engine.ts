@@ -258,6 +258,19 @@ export interface RoundRecord {
   /** Hints the question's owners took on it. */
   hints?: number;
 }
+/** Who gained the most from a question: a team, both alike, or nobody. */
+export type Taker = TeamId | "both" | null;
+/** The taker of every answered question, by its cell. */
+export function cellTakers(s: Pick<GameState, "audit"> & { history?: readonly Pick<RoundRecord, "cellId" | "round">[] }): Map<string, Taker> {
+  const takers = new Map<string, Taker>();
+  for (const { cellId, round } of s.history ?? []) {
+    if (!cellId) continue;
+    const gained = (team: TeamId) => s.audit.reduce((sum, a) => (a.round === round && a.team === team ? sum + a.delta : sum), 0);
+    const red = gained("red"), blue = gained("blue");
+    takers.set(cellId, Math.max(red, blue) <= 0 ? null : red === blue ? "both" : red > blue ? "red" : "blue");
+  }
+  return takers;
+}
 export interface Cell {
   id: string;
   category: string;

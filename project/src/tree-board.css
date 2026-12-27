@@ -1,0 +1,31 @@
+/* The board: a circle for each category and a branch to each of its questions. */
+.board.tree-board { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px 10px; }
+.tree { display:flex; flex-direction:column; align-items:center; min-width:0; }
+.tree h3 { margin:2px 0 0; font-size:17px; font-weight:900; line-height:1.3; text-align:center; }
+.crown { position:relative; width:min(100%,330px); aspect-ratio:1; container-type:size; }
+.crown .branches { position:absolute; inset:0; width:100%; height:100%; }
+.branches line { stroke:#8aa6c8; stroke-width:1.8; stroke-dasharray:1; animation:branch .6s ease-out both; }
+@keyframes branch { from { stroke-dashoffset:1; } }
+.tree-board .core { position:absolute; inset:31%; display:block; width:38%; height:38%; min-height:0; margin:0; padding:0; border:4px solid #0b2545; border-radius:50%; overflow:hidden; background:var(--ground); box-shadow:none; }
+.tree-board .core img { display:block; width:100%; height:100%; margin:0; padding:0; object-fit:cover; transform:scale(1.14); }
+.tree-board button.core:hover:enabled { background:var(--ground); box-shadow:0 0 0 4px #f2b134; transform:none; }
+.tree-board .node { position:absolute; display:flex; flex-direction:column; align-items:center; justify-content:center; width:24%; height:24%; min-height:0; margin:0; padding:0; border:3px solid #0b2545; border-radius:50%; background:#fff; color:#0b2545; box-shadow:none; font-size:clamp(13px,7.5cqw,24px); font-weight:900; line-height:1; transform:translate(-50%,-50%); transition:transform .15s; }
+.tree-board .node:hover:enabled { background:#fff; box-shadow:none; transform:translate(-50%,-50%) scale(1.12); }
+.tree-board .node:disabled { opacity:.55; }
+.tree-board .node.done, .tree-board .node.done:hover:enabled { border-color:#fff; color:#fff; box-shadow:0 0 0 2px #0b2545; font-size:clamp(9px,5cqw,15px); }
+.tree-board .node.done:disabled { opacity:1; }
+.tree-board .node.done svg { width:52%; height:44%; }
+.tree-board.wide { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.tree-board.wide .crown { width:min(100%,440px); }
+.tree.orbits-2 .core, .tree.orbits-3 .core { inset:35%; width:30%; height:30%; }
+.tree.orbits-2 .node { width:15%; height:15%; font-size:clamp(12px,4.6cqw,20px); }
+.tree.orbits-3 .node { width:12%; height:12%; font-size:clamp(10px,3.8cqw,16px); }
+.tree.orbits-2 .branches line, .tree.orbits-3 .branches line { stroke-width:1.1; }
+.tree.orbits-2 .node.done, .tree.orbits-3 .node.done { font-size:clamp(9px,3cqw,13px); }
+.question-burst { position:fixed; inset:0; z-index:90; background:#14437d; }
+@media (max-width:800px) {
+  .board.tree-board { grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 6px; }
+  .board.tree-board.wide { grid-template-columns:minmax(0,1fr); }
+  .tree h3 { font-size:14px; }
+}
+@media (prefers-reduced-motion:reduce) { .branches line { animation:none; } .tree-board .node { transition:none; } }
