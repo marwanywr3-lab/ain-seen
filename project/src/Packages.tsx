@@ -15,7 +15,7 @@ export const packages = [
   { games: 10, price: 5 },
 ];
 
-export const BUY_EMAIL = "barboodmarwan@gmail.com";
+export const BUY_EMAIL = "info.bulbul@marwanbarbood.com";
 
 const Included = () => <ul>
   <li>كل الفئات</li>

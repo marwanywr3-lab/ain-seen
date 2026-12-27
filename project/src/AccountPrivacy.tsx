@@ -88,7 +88,7 @@ function MyDataInner() {
         try { for (const key of Object.keys(localStorage)) if (key.includes(userId) || key === "ain-account-last-owner") localStorage.removeItem(key); } catch { /* optional storage */ }
       }
       setConfirming(false);
-      setMessage(data.clerkDeleted ? "حُذف حسابك وبياناتك نهائيًا." : "حُذفت بياناتك لدينا. لإكمال حذف الحساب من خدمة الدخول راسلنا على barboodmarwan@gmail.com.");
+      setMessage(data.clerkDeleted ? "حُذف حسابك وبياناتك نهائيًا." : "حُذفت بياناتك لدينا. لإكمال حذف الحساب من خدمة الدخول راسلنا على info.bulbul@marwanbarbood.com.");
       try { await signOut(); } catch { /* the account may already be gone */ }
     } catch { setMessage("تعذّر حذف الحساب الآن. حاول لاحقًا."); }
     finally { setBusy(false); }
