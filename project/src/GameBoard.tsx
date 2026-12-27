@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { cellCategory, cellTakers, type GameState, type Taker, type TeamId } from "./engine";
 import { categoryFor, choiceImage, choiceNamed } from "./catalog";
+import { still } from "./motion";
 import "./tree-board.css";
 type BoardCell = {
   id: string;
@@ -31,7 +32,7 @@ function orbitsOf(rows: BoardCell[]) {
 
 /** The circle that was pressed fills the screen, and the question is under it. */
 function burst(from: HTMLElement, then: () => void) {
-  if (typeof from.animate !== "function" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return then();
+  if (typeof from.animate !== "function" || still()) return then();
   const r = from.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
   const reach = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 4;
   const cover = document.createElement("div");

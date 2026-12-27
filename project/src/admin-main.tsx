@@ -7,6 +7,7 @@ import { useServiceUrl } from "./client";
 import "@fontsource/cairo/arabic-400.css";
 import "@fontsource/cairo/arabic-600.css";
 import "@fontsource/cairo/arabic-800.css";
+import "./motion";
 import "./style.css";
 const wordmark = "./redesign/brand/bulbul-head.png";
 // The same accounts as the game. A publishable key is intentionally public.
