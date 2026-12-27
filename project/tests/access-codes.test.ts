@@ -19,6 +19,7 @@ function makeDb() {
   CREATE TABLE admin_requests(user_id TEXT PRIMARY KEY,name TEXT,created_at INTEGER);
   CREATE TABLE review_reports(id INTEGER PRIMARY KEY,user_id TEXT,name TEXT,status TEXT);
   CREATE TABLE review_edits(report_id INTEGER,question_id INTEGER);
+  CREATE TABLE content_reports(id INTEGER PRIMARY KEY,question_id INTEGER,question TEXT,details TEXT,status TEXT,created_at INTEGER,islamic INTEGER,reporter_name TEXT,reporter_email TEXT,user_id TEXT);
   CREATE TABLE access_codes(code_hash TEXT PRIMARY KEY,package TEXT NOT NULL,games INTEGER,created_at INTEGER NOT NULL,redeemed_by TEXT,redeemed_at INTEGER);
   CREATE TABLE user_entitlements(user_id TEXT NOT NULL,code_hash TEXT NOT NULL,package TEXT NOT NULL,games INTEGER,granted_at INTEGER NOT NULL,PRIMARY KEY(user_id,code_hash));
   CREATE TABLE user_library(user_id TEXT,kind TEXT,item_id TEXT,payload TEXT,updated_at INTEGER,PRIMARY KEY(user_id,kind,item_id));

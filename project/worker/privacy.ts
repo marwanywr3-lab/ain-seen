@@ -53,6 +53,8 @@ export async function eraseUser(db: D1Database, userId: string, emails: string[]
     db.prepare("DELETE FROM review_reports WHERE user_id=? AND status='draft'").bind(userId),
     // Suggestions already sent are about questions, and stay without the person.
     db.prepare("UPDATE review_reports SET user_id='erased',name='' WHERE user_id=?").bind(userId),
+    // A report on an Islamic question is about the question, and stays without the person.
+    db.prepare("UPDATE content_reports SET reporter_name='',reporter_email='',user_id=NULL WHERE user_id=?").bind(userId),
     ...emails.map((email) => db.prepare("UPDATE questions SET submitter_name=NULL,submitter_email=NULL,show_name=0 WHERE lower(submitter_email)=?").bind(email.toLowerCase())),
     ...emails.map((email) => db.prepare("DELETE FROM category_suggestions WHERE lower(email)=?").bind(email.toLowerCase())),
   ];
@@ -136,6 +138,7 @@ export async function privacyRoutes(req: Request, env: PrivacyEnv, verify: Verif
     const reviews = await env.DB.prepare("SELECT r.id,r.status,r.created_at,r.sent_at,e.question_id,e.draft FROM review_reports r JOIN review_edits e ON e.report_id=r.id WHERE r.user_id=?").bind(userId).all<{ draft: string }>();
     const daily = await env.DB.prepare("SELECT day,name,started_at,finished_at,total_ms,answers FROM daily_runs WHERE user_id=? ORDER BY day").bind(userId).all<{ answers: string }>();
     const prizes = await env.DB.prepare("SELECT day,place,games,created_at,revoked FROM daily_prizes WHERE user_id=? ORDER BY day").bind(userId).all();
+    const islamicReports = await env.DB.prepare("SELECT question_id,question,details,reporter_name,reporter_email,status,created_at FROM content_reports WHERE user_id=? ORDER BY created_at").bind(userId).all();
     const suggestions = emails.length
       ? await env.DB.prepare(`SELECT id,status,created_at,submitter_name,submitter_email,payload FROM questions WHERE lower(submitter_email) IN (${emails.map(() => "?").join(",")})`).bind(...emails).all<{ payload: string }>()
       : { results: [] };
@@ -165,6 +168,7 @@ export async function privacyRoutes(req: Request, env: PrivacyEnv, verify: Verif
       adminRole: role,
       dailyChallenges: daily.results.map((r) => ({ ...r, answers: JSON.parse(r.answers) })),
       dailyPrizes: prizes.results,
+      islamicReports: islamicReports.results,
       reviewSuggestions: reviews.results.map((r) => ({ ...r, draft: JSON.parse(r.draft) })),
       suggestions: suggestions.results.map((r) => ({ ...r, payload: JSON.parse(r.payload) })),
     });

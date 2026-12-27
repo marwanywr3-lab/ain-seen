@@ -120,3 +120,14 @@
 .edit-list img { display:block; max-width:100%; max-height:180px; border-radius:8px; }
 .edit-list.mine-edit { padding:12px 14px; border:1px dashed #8a6100; border-radius:12px; background:#fff9e8; }
 .people-list .work-buttons { flex-wrap:wrap; } .people-list .work-buttons button { white-space:nowrap; }
+
+/* A report on an Islamic question is brown everywhere in the panel. */
+.work-legend .islamic { background:#7a4a1e; }
+.work-list li.islamic { border-inline-start-color:#7a4a1e; background:#fbf3ea; } .work-list li.islamic p { color:#5e3714; }
+.question-dashboard .work-card.islamic { border-top-color:#7a4a1e; }
+.report-note.islamic { padding:8px 12px; border:1px solid #d9bd9c; border-radius:12px; background:#fbf3ea; color:#5e3714; }
+.islamic-text { display:block; color:#7a4a1e; font-style:normal; font-weight:800; }
+.islamic-note { padding:10px 14px; border-radius:12px; background:#fbf3ea; color:#5e3714; font-weight:700; }
+.verified-mark { padding:4px 10px; border-radius:999px; background:#d9f2e1; color:#164b2c; font-weight:800; font-size:14px; }
+.verify-box { display:flex; align-items:flex-start; gap:10px; margin:12px 0; padding:12px 14px; border:1px solid #b9dcc5; border-radius:12px; background:#f1faf4; color:#164b2c; cursor:pointer; }
+.question-dashboard .verify-box input { width:22px; height:22px; margin:2px 0 0; flex:0 0 auto; }

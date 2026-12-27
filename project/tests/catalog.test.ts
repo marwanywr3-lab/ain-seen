@@ -13,8 +13,8 @@ const questions = parseQuestions(
   data.categories.flatMap((c: { questions: { categoryId: string }[] }) => c.questions)
     .map((q: { categoryId: string }) => ({ ...q, categoryId: currentId(q.categoryId), category: choiceFor(q.categoryId)!.name })),
 );
-test("source texts, answers and points preserved; 95 categories", () => {
-  assert.equal(categories.length, 97);
+test("source texts, answers and points preserved; 129 categories", () => {
+  assert.equal(categories.length, 129);
   assert.equal(questions.length, source.length);
   for (const q of questions) {
     assert.equal(q.question, source[q.sourceIndex!].question);
@@ -70,7 +70,7 @@ test("a list match shows only the list name and draws from its member categories
       assert.equal(q.category, list.name);
       assert.equal(q.categoryId, list.id);
       const source = bank.find((x) => x.id === q.id)!;
-      assert.ok(list.members.includes(source.categoryId));
+      assert.ok(poolIds(list).includes(source.categoryId));
     }
 });
 
@@ -180,7 +180,7 @@ test("«لستة الجغرافيا» draws from the geography categories", () =
 
 test("a list can leave categories out and ask more questions than the rest", () => {
   const list = lists.find((l) => l.id === "list-football")!;
-  const only = list.members.slice(0, 2);
+  const only = ["c57", "c58"];
   const ids = [list.id, categories[0]!.id];
   const listOptions = { [list.id]: { members: only, count: 9 } };
   const game = createGame(bank, ["أ", "ب"], 3, { categoryIds: ids, questionCount: 3, listOptions });

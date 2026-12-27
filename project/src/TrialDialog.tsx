@@ -51,7 +51,7 @@ export function TrialDialog({ base, choice, done, onClose }: { base: string; cho
     return () => { live = false; };
   }, [base, id]);
   const explained = isExplained(question);
-  const tapping = question !== null && !question.open && !question.chess && !question.cross && !explained && question.options.length === 4;
+  const tapping = question !== null && !question.open && !question.chess && !question.pin && !question.cross && !explained && question.options.length === 4;
   return (
     <Dialog title={`تجربة ${choice.name}`} wide onClose={onClose}>
       {error && <p className="error" role="alert">{error}</p>}

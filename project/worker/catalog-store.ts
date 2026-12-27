@@ -46,14 +46,16 @@ export const setOrigin = (value: string): void => {
   if (value !== "https://room") origin = value;
 };
 const outward = (image: string): string => (image.startsWith("/images/") ? origin + image : image);
-export interface QuestionRow { payload: string; source: string; submitter_name: string | null; show_name: number }
+export interface QuestionRow { payload: string; source: string; submitter_name: string | null; show_name: number; verified?: number }
 /** A stored question ready to play. The name of a suggester who refused never leaves here. */
 export function playable(row: QuestionRow): Question {
-  const { suggester: _old, ...q } = JSON.parse(row.payload) as Question;
+  // Only the column says that a question is verified, so nothing written in a file can.
+  const { suggester: _old, verified: _written, ...q } = JSON.parse(row.payload) as Question;
   return {
     ...q,
     ...(q.image ? { image: outward(q.image) } : {}),
     ...(q.open?.image ? { open: { ...q.open, image: outward(q.open.image) } } : {}),
+    ...(row.verified ? { verified: true } : {}),
     ...(row.source === "player" ? { suggester: row.show_name ? (row.submitter_name ?? "") : "" } : {}),
   };
 }

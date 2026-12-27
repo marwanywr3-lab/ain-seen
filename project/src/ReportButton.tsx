@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { categories } from "./catalog";
+import { isIslamic } from "./category-layout";
 import { api, useServiceUrl } from "./client";
 import { Dialog } from "./Dialog";
+import { IslamicReport } from "./IslamicReport";
 import { REPORT_DETAILS, reportReasons, type ReportReason } from "./report-reasons";
 
-type Reported = { id: number; category: string; question: string; answer?: string; open?: { image?: string } };
+type Reported = { id: number; categoryId: string; verified?: boolean; category: string; question: string; answer?: string; open?: { image?: string } };
 
 /** «إبلاغ» beside a question. The report carries the question and what was written, nothing about who sent it. `onWriting` says when the form opens and closes, so the time can wait. */
 export function ReportButton({ question, onWriting }: { question: Reported; onWriting?: (writing: boolean) => void }) {
@@ -55,6 +58,7 @@ export function ReportButton({ question, onWriting }: { question: Reported; onWr
   return (
     <div className="question-report-box">
       <button type="button" className="question-report" disabled={done} onClick={() => setOpen(true)}>⚑ {done ? "وصلنا بلاغك، شكرًا" : "إبلاغ"}</button>
+      {!question.verified && isIslamic(categories.find((c) => c.id === question.categoryId) ?? { id: question.categoryId }) && <IslamicReport key={question.id} questionId={question.id} onWriting={onWriting} />}
       {open && (
         <Dialog title="بلاغ عن السؤال" onClose={() => setOpen(false)}>
           <form onSubmit={send}>

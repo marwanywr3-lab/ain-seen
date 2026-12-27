@@ -1,6 +1,6 @@
 import { cleanListOptions, DEFAULT_QUESTION_COUNT, lists, validQuestionCount } from "./catalog.ts";
 import {
-  ANY_COUNTS, ANY_RANGE, ANY_SECONDS, DEFAULT_ANY_COUNT, DEFAULT_MIME_SECONDS, DEFAULT_TURN_SECONDS, defaultHelpers, DUEL_SECONDS, DUEL_TURN, fitHelpers, FRIEND_SECONDS, helpersFor, inRange, MIME_SECONDS,
+  ANY_COUNTS, ANY_RANGE, ANY_SECONDS, DEFAULT_ANY_COUNT, DEFAULT_MIME_SECONDS, DEFAULT_TURN_SECONDS, defaultHelpers, DUEL_SECONDS, DUEL_TURN, fitHelpers, DEFAULT_HINTS, FRIEND_SECONDS, helpersFor, HINT_RANGE, inRange, MIME_SECONDS,
   REBOUND_SECONDS, TABLE_RANGE, TABLE_SECONDS, validHelpers, type MatchSettings,
 } from "./engine.ts";
 
@@ -22,6 +22,8 @@ export const defaultOptions: MatchOptions = {
   choices: false,
   allowDouble: true,
   doublePenalty: true,
+  hints: true,
+  hintLimit: DEFAULT_HINTS,
   listOptions: {},
 };
 export const TURN_RANGE = { min: 20, max: 120 } as const;
@@ -41,6 +43,8 @@ const checks: { [K in keyof MatchOptions]: (v: unknown) => boolean } = {
   choices: (v) => typeof v === "boolean",
   allowDouble: (v) => typeof v === "boolean",
   doublePenalty: (v) => typeof v === "boolean",
+  hints: (v) => typeof v === "boolean",
+  hintLimit: (v) => inRange(v, HINT_RANGE),
   listOptions: (v) => typeof v === "object" && v !== null && !Array.isArray(v) && JSON.stringify(v).length < 5000,
 };
 /** Whether every named option is known and within its limits. */

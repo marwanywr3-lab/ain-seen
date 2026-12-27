@@ -8,6 +8,7 @@ import { guessTopics } from "./guess-words.ts";
 import { arabicLetters, englishLetters } from "./letter-items.ts";
 import { mimeTypes } from "./mime-words.ts";
 import { plotStories } from "./plot-stories.ts";
+import { zoomAnimals } from "./zoom-animals.ts";
 import { zoomItems } from "./zoom-items.ts";
 
 export const levelNames = ["سهل", "متوسط", "صعب"] as const;
@@ -51,6 +52,11 @@ function openItems(id: (typeof openCategories)[number]["id"]): { base: number; l
     return {
       base: 920000,
       levels: zoomItems.map((level) => level.map(([file, answer, x, y]) => ({ question: itemTexts.zoom, answer, open: { kind: "zoom", image: `./redesign/zoom/${file}.jpg`, focus: [x, y] } }))),
+    };
+  if (id === "zoom-animals")
+    return {
+      base: 925000,
+      levels: zoomAnimals.map((level) => level.map(([file, answer, x, y]) => ({ question: "وش هذا الحيوان؟", answer, open: { kind: "zoom", image: `./redesign/photos/${file}.webp`, focus: [x, y] } }))),
     };
   if (id === "cars")
     return {

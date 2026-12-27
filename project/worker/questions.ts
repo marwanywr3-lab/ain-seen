@@ -1,9 +1,11 @@
 import type { Question } from "../src/engine.ts";
 import { builtInItems, categories, challenges, choiceFor, currentId, poolIds } from "../src/catalog.ts";
 import { isSpecial } from "../src/special-content.ts";
-import { adminContent } from "./admin-content.ts";
+import { accountOf } from "./access-codes.ts";
+import { adminContent, everyCategory } from "./admin-content.ts";
+import { isIslamic } from "../src/category-layout.ts";
 import { keepSpecials, loadCatalog, loadSpecials, playable, publicItems, type QuestionRow } from "./catalog-store.ts";
-import { REPORT_DETAILS, reasonName } from "../src/report-reasons.ts";
+import { ISLAMIC_REASON, REPORT_DETAILS, reasonName } from "../src/report-reasons.ts";
 import { refuse, type Staff } from "./roles.ts";
 
 interface QuestionEnv {
@@ -21,7 +23,7 @@ const json = (value: unknown, status = 200) => Response.json(value, { status });
 export async function activeQuestions(db: D1Database) {
   const stored = (await loadCatalog(db))!;
   // A question stays in play until the owner rejects it, reviewed or not, reported or not.
-  const rows = await db.prepare("SELECT payload,category_id,source,submitter_name,show_name FROM questions WHERE status IN ('legacy','approved') ORDER BY id").all<QuestionRow & { category_id: string }>();
+  const rows = await db.prepare("SELECT payload,category_id,source,submitter_name,show_name,verified FROM questions WHERE status IN ('legacy','approved') ORDER BY id").all<QuestionRow & { category_id: string }>();
   const open = new Map([...categories, ...challenges].map((c) => [c.id, c]));
   const questions: Question[] = [], special: Question[] = [];
   for (const row of rows.results) {
@@ -38,7 +40,7 @@ async function writtenQuestions(db: D1Database): Promise<Question[]> {
 }
 const builtInNames = new Map(builtInItems().filter((i) => i.kind === "category" && i.state === "active").map((i) => [i.id, i.name]));
 /** Categories that came after the last app that knows only the bundled ones. */
-const laterIds = new Set(["c96", "c97", "c98", "c99", "c100", "c101", "c102"]);
+const laterIds = new Set(["c96", "c97", "c98", "c99", "c100", "c101", "c102", "c103", "c104", "c105", "c106", "c107", "c108", "c109", "c110", "c111", "c112", "c113", "c114", "c115", "c116", "c117", "c118", "c119", "c120", "c121", "c122", "c123", "c124", "c125", "c126", "c127", "c128", "c129", "c130", "c131", "c132", "c133", "c134"]);
 /** Apps from before the admin's own categories know only the bundled ones, by their bundled names, and show no pictures. */
 export const forBundledApps = (questions: Question[]): Question[] =>
   questions.flatMap((q) => (builtInNames.has(q.categoryId) && !laterIds.has(q.categoryId) && !q.image ? [{ ...q, category: builtInNames.get(q.categoryId)! }] : []));
@@ -129,7 +131,7 @@ async function precheck(question: Question, env: QuestionEnv) {
     return { status: "error", notes: "تعذر الاتصال بخدمة الفحص الآلي." };
   }
 }
-export async function questionRoutes(req: Request, env: QuestionEnv, staff: () => Promise<Staff | null>): Promise<Response | null> {
+export async function questionRoutes(req: Request, env: QuestionEnv, staff: () => Promise<Staff | null>, verify?: (token: string) => Promise<string>): Promise<Response | null> {
   const url = new URL(req.url);
   if (url.pathname === "/questions" && req.method === "GET") {
     const active = await activeQuestions(env.DB);
@@ -187,11 +189,36 @@ export async function questionRoutes(req: Request, env: QuestionEnv, staff: () =
     const input = await readBody(req);
     const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
     const questionId = Number(input.questionId), category = text(input.category, 80), question = text(input.question, 600), answer = text(input.answer, 300), reason = String(input.reason), details = text(input.details, REPORT_DETAILS);
-    if (!Number.isSafeInteger(questionId) || !category || !question || !reasonName(reason)) throw Error("بيانات البلاغ غير صالحة");
+    if (!Number.isSafeInteger(questionId) || !category || !question || reason === ISLAMIC_REASON || !reasonName(reason)) throw Error("بيانات البلاغ غير صالحة");
     if (reason === "other" && !details) throw Error("اكتب تفاصيل البلاغ");
     await env.DB.prepare("INSERT INTO content_reports(question_id,category,question,answer,reason,details,created_at) VALUES(?,?,?,?,?,?,?)")
       .bind(questionId, category, question, answer, reason, details, Date.now()).run();
     await notifyOwner(env, "بلاغ عن سؤال في بلبل", `السبب: ${reasonName(reason)}\nالتفاصيل: ${details || "لم تُكتب"}\nالفئة: ${category}\nرقم السؤال: ${questionId}\nالسؤال: ${question}\nالإجابة: ${answer || "غير معروضة للمبلّغ"}`);
+    return json({ ok: true }, 201);
+  }
+  // An Islamic question somebody doubts leaves the game at once and waits for the admin, so this report carries who sent it.
+  if (url.pathname === "/questions/report-islamic" && req.method === "POST") {
+    const limit = await env.CREATE_LIMITER?.limit({ key: "report:" + (req.headers.get("CF-Connecting-IP") || "local") });
+    if (limit && !limit.success) return json({ error: "بلاغات كثيرة، حاول بعد قليل." }, 429);
+    const account = await accountOf(req, verify);
+    if (!account) return json({ error: "سجّل الدخول أولًا" }, 401);
+    const input = await readBody(req);
+    const contact = contactOf(input, true), details = field(input.details, REPORT_DETAILS), questionId = Number(input.questionId);
+    if (!contact.email) throw Error("اكتب بريدك الإلكتروني");
+    if (details.length < 5) throw Error("اكتب وش الخطأ في المعلومة");
+    if (input.agree !== true) throw Error("لازم توافق على الشروط والأحكام وسياسة الخصوصية");
+    const row = Number.isSafeInteger(questionId) ? await env.DB.prepare("SELECT payload,category_id,status,verified,flagged FROM questions WHERE id=?").bind(questionId).first<{ payload: string; category_id: string; status: string; verified: number; flagged: number }>() : null;
+    const category = row && everyCategory((await loadCatalog(env.DB))!).get(currentId(row.category_id));
+    if (!row || !category || !(["legacy", "approved"].includes(row.status) || row.flagged)) return json({ error: "السؤال ما عاد في اللعبة" }, 404);
+    if (!isIslamic(category)) throw Error("هذا البلاغ للأسئلة الإسلامية فقط");
+    if (row.verified) return json({ error: "هذا السؤال مؤكد من الإدارة. استخدم زر «إبلاغ» العادي." }, 409);
+    const q = JSON.parse(row.payload) as Question, now = Date.now();
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO content_reports(question_id,category,question,answer,reason,details,created_at,islamic,reporter_name,reporter_email,user_id) VALUES(?,?,?,?,?,?,?,1,?,?,?)")
+        .bind(questionId, category.name, q.question.slice(0, 600), q.answer.slice(0, 300), ISLAMIC_REASON, details, now, contact.name, contact.email, account),
+      env.DB.prepare("UPDATE questions SET status='pending',flagged=1,updated_at=? WHERE id=? AND status IN ('legacy','approved') AND verified=0").bind(now, questionId),
+    ]);
+    await notifyOwner(env, "بلاغ عن معلومة إسلامية في بلبل", `السؤال تحوّل إلى مسودة وينتظر مراجعتك.\nالمبلّغ: ${contact.name}\nالبريد: ${contact.email}\nالخطأ: ${details}\nالفئة: ${category.name}\nرقم السؤال: ${questionId}\nالسؤال: ${q.question}\nالإجابة: ${q.answer}`);
     return json({ ok: true }, 201);
   }
   if (!url.pathname.startsWith("/admin/content/") && !url.pathname.startsWith("/admin/settings")) return null;

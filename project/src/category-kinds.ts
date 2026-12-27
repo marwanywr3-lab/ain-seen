@@ -8,13 +8,21 @@ export const builtInSubcategories: ReadonlySet<string> = new Set([
   "c42", "c47", "c48", "c49", "c50", "c51", "c52", "c53", "c54", "c55", "c60", "c63", "c64", "c65", "c66",
   // Games, clubs, tournaments and brands
   "c39", "c40", "c41", "c44", "c45", "c46", "c57", "c58", "c59", "c61", "c62", "c93",
+  // Football: one league, club, player or kind of line-up
+  "c107", "c108", "c109", "c110", "c111", "c112", "c113", "c114", "c115", "c116", "c117", "c118", "c119", "c120", "c121", "c122", "c123", "c124", "c128", "c129",
   // The two parts of «طب»
   "c98", "c99",
-  // The specialised «بدون صوت» categories nested under the general one
-  "mime-series", "mime-anime", "mime-football", "mime-movies", "mime-games",
+  // The specialised categories nested under a general challenge
+  "zoom-animals", "mime-series", "mime-anime", "mime-football", "mime-movies", "mime-games",
 ]);
 /** The general category a bundled secondary one belongs to. A general one with two of them or more asks their questions too. */
-export const builtInParents: Readonly<Record<string, string>> = { c98: "c100", c99: "c100" };
+export const builtInParents: Readonly<Record<string, string>> = {
+  c98: "c100", c99: "c100",
+  c57: "c107", c58: "c107", c59: "c107", c108: "c107",
+  c115: "c114", c116: "c114", c117: "c114",
+  c119: "c118", c120: "c118", c121: "c118",
+  c128: "c127", c129: "c127",
+};
 /** The same, after what the admin changed. */
 export const subcategoryIds = new Set(builtInSubcategories);
 export type CategoryKind = "all" | "primary" | "sub";
@@ -35,7 +43,7 @@ export const nameMatches = (name: string, query: string): boolean => searchKey(n
 
 const gulfShared = ["c84", "c89"];
 export const countries: readonly { id: string; flag: string; name: string; categories: string[] }[] = [
-  { id: "sa", flag: "🇸🇦", name: "السعودية",categories: ["c75", "c82", "c83", "c76", "c21", "c36", "c35", "c70", "c04", "c05", "c06", "c08", "c10", "c57", "c58", "c59"] },
+  { id: "sa", flag: "🇸🇦", name: "السعودية",categories: ["c75", "c82", "c83", "c76", "c21", "c36", "c35", "c70", "c04", "c05", "c06", "c08", "c10", "c107", "c57", "c58", "c59", "c108", "c109", "c128"] },
   { id: "kw", flag: "🇰🇼", name: "الكويت", categories: ["c09", ...gulfShared] },
   { id: "om", flag: "🇴🇲", name: "عُمان", categories: ["c29", ...gulfShared] },
   { id: "ae", flag: "🇦🇪", name: "الإمارات", categories: ["c74", ...gulfShared] },

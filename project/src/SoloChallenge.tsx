@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { categories, DEFAULT_CHOICES, DEFAULT_QUESTION_COUNT, MAX_CHOICES, MIN_CHOICES, choiceImage, perTier, poolIds, POINTS, QUESTION_COUNTS, SOLO_SECONDS_PER_QUESTION, type Category } from "./catalog";
 import { askedAges, freshest, HOLD_LIMIT, type Question, questionTitle } from "./engine";
 import { ChessBoard } from "./ChessBoard";
+import { PinMap } from "./MapStage";
+import { inArea, type Pin } from "./map-pin";
 import { moveOf, moveText } from "./chess-moves";
 import { OpenArt, QuestionNotes } from "./MatchExtras";
 import { askedQuestions, noteAsked } from "./asked";
@@ -159,6 +161,8 @@ export function SoloChallenge({base}:{base:string}) {
     }
   };
   const question = deck[index];
+  const [pin, setPin] = useState<Pin | null>(null);
+  useEffect(() => setPin(null), [index, deck]);
   useEffect(() => {
     if (stage === "playing" && question) noteAsked(question.id);
   }, [stage, question?.id]);
@@ -248,9 +252,11 @@ export function SoloChallenge({base}:{base:string}) {
           <div className="question-title-row solo-question-title"><h1 className="solo-question">{questionTitle(question)}</h1><ReportButton question={question} onWriting={hold} /></div>
           <OpenArt
             question={question} revealed={chosen !== null}
-            board={question.chess && chosen === null && <ChessBoard key={question.id} {...question.chess} play={{ onFix: (move) => choose(move === moveOf(question.answer) ? question.answer : moveText(question.chess!.fen, move)) }} />}
+            board={question.chess && chosen === null && <ChessBoard key={question.id} {...question.chess} play={{ onFix: (move) => choose(move === moveOf(question.answer) ? question.answer : moveText(question.chess!.fen, move)) }} />
+              || question.pin && <PinMap key={question.id} image={question.image!} area={chosen !== null ? question.pin.area : undefined} pins={pin ? [{ team: "blue", pin }] : []} onTap={chosen === null ? setPin : undefined} />}
           />
-          {!question.chess && <div className="solo-options">
+          {question.pin && chosen === null && <button type="button" className="primary" disabled={!pin} onClick={() => pin && choose(inArea(question.pin!.area ?? [], pin) ? question.answer : "علامة خارج الدولة")}>تثبيت الإجابة</button>}
+          {!question.chess && !question.pin && <div className="solo-options">
             {question.options.map((option, optionIndex) => (
               <button
                 key={option}

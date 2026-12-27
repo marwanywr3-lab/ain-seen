@@ -9,6 +9,7 @@ import { OpenArt } from "./MatchExtras";
 import { awaitsImage, draftOf, problems } from "./question-rules";
 import { ReviewTools } from "./AdminReviewTools";
 import { EditDiff, reachDraft, type Edit, type Mine } from "./AdminReviews";
+import { isIslamic } from "./category-layout";
 import { reasonName } from "./report-reasons";
 
 /** «المراجعة»، «البلاغات»، «الاقتراحات». */
@@ -16,8 +17,9 @@ export type WorkMode = "review" | "reports" | "suggestions";
 interface Entry {
   question: Question;
   reviewed: boolean;
-  /** Out of the game until its mandatory picture is there. */
+  /** Out of the game until its mandatory picture is there, or, when `flagged`, until a report on an Islamic question is answered. */
   draft?: boolean;
+  flagged?: boolean;
   reports: Report[];
   from?: { name: string; email: string; showName: boolean };
   check?: string | null;
@@ -29,8 +31,8 @@ const words: Record<WorkMode, { open: string; start: string; empty: string }> = 
   reports: { open: "مراجعة السؤال", start: "بدء المعالجة", empty: "ما بقى بلاغات على هذه الفئة." },
   suggestions: { open: "معالجة الاقتراح", start: "بدء المعالجة", empty: "ما بقى اقتراحات لهذه الفئة." },
 };
-const kindOf = (e: Entry) => (e.draft ? "draft" : e.from && !e.reviewed ? "" : e.reports.length ? "reported" : e.reviewed ? "reviewed" : "unreviewed");
-const kindNames = { draft: "مسودة تنتظر صورتها", reported: "عليه بلاغ", reviewed: "تمت مراجعته", unreviewed: "لم يُراجع", "": "" };
+const kindOf = (e: Entry) => (e.flagged ? "islamic" : e.draft ? "draft" : e.from && !e.reviewed ? "" : e.reports.length ? "reported" : e.reviewed ? "reviewed" : "unreviewed");
+const kindNames = { islamic: "مسودة بسبب بلاغ إسلامي", draft: "مسودة تنتظر صورتها", reported: "عليه بلاغ", reviewed: "تمت مراجعته", unreviewed: "لم يُراجع", "": "" };
 /** A question in one line: pictures and words share one text, so their answer says more. */
 const lineOf = (q: Question) => (q.guess || q.mime || q.open?.image ? q.answer : questionTitle(q).replaceAll("\n", " "));
 
@@ -38,13 +40,13 @@ const lineOf = (q: Question) => (q.guess || q.mime || q.open?.image ? q.answer :
 export function ReportNote({ report }: { report: Report }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="report-note">
-      <b>🚩 {reasonName(report.reason) ?? report.reason}</b>
+    <div className={`report-note ${report.islamic ? "islamic" : ""}`}>
+      <b>{report.islamic ? "🕌 بلاغ إسلامي: معلومة خاطئة" : `🚩 ${reasonName(report.reason) ?? report.reason}`}</b>
       <button type="button" className="report-more" aria-expanded={open} aria-label="بيانات البلاغ" onClick={() => setOpen(!open)}>؟</button>
       {open && (
         <dl>
           <dt>وصل</dt><dd>{dateText(report.created_at)}</dd>
-          <dt>المبلّغ</dt><dd>مجهول (البلاغات بدون أسماء)</dd>
+          <dt>المبلّغ</dt><dd>{report.islamic ? (report.reporter_name ? <>{report.reporter_name} · <span dir="ltr">{report.reporter_email}</span></> : "حذف حسابه") : "مجهول (البلاغات بدون أسماء)"}</dd>
           <dt>كتب</dt><dd>{report.details || "ما كتب تفاصيل"}</dd>
         </dl>
       )}
@@ -93,7 +95,7 @@ export function CategoryWork({ base, data, refresh, role, categoryId, mode, onBa
           <label><input type="checkbox" checked={hideReviewed} onChange={(e) => setHideReviewed(e.target.checked)} />لم يتم مراجعته</label>
           <label><input type="checkbox" checked={hideSuggested} onChange={(e) => setHideSuggested(e.target.checked)} />غير مقترح</label>
           <span>{num(entries.length)} سؤال، منها <b className="red-text">{num(entries.filter((e) => !e.reviewed && !e.draft).length)} لم تُراجع</b>{entries.some((e) => e.draft) && <>، و<b className="draft-text">{num(entries.filter((e) => e.draft).length)} مسودة</b></>}</span>
-          <span className="work-legend"><i className="reviewed" />تمت مراجعته<i className="unreviewed" />لم يُراجع<i className="reported" />عليه بلاغ<i className="draft" />مسودة</span>
+          <span className="work-legend"><i className="reviewed" />تمت مراجعته<i className="unreviewed" />لم يُراجع<i className="reported" />عليه بلاغ<i className="draft" />مسودة<i className="islamic" />بلاغ إسلامي</span>
         </div>
       )}
       {mode === "review" && role !== "reviewer" && entries && entries.length > 0 && <ReviewTools base={base} data={data} categoryId={categoryId} shown={shown.map((e) => e.question)} all={entries.map((e) => e.question)} onSaved={() => { void load(); void refresh(); }} />}
@@ -111,6 +113,7 @@ export function CategoryWork({ base, data, refresh, role, categoryId, mode, onBa
                 {mode !== "suggestions" && e.reports.map((r) => <ReportNote key={r.id} report={r} />)}
               </div>
               <div className="work-buttons">
+                {e.question.verified && <span className="verified-mark">✓ مؤكد</span>}
                 {mode === "review" && role !== "reviewer" && !e.draft && trial !== e.question.id && <button type="button" className="quiet" onClick={() => void makeTrial(e.question.id)}>⭐ اجعله التجريبي</button>}
                 <button type="button" onClick={() => setGame({ queue: shown, at: i })}>{words[mode].open}</button>
               </div>
@@ -142,12 +145,25 @@ function WorkGame({ base, data, role, mode, queue, start, onClose }: AdminProps 
     try {
       await api(base, `/admin/content/questions/${entry.question.id}/${what}`, { method: "POST" });
       if (what === "reject") setGone([...gone, entry.question.id]);
-      done({});
+      done(what === "approve" ? { draft: false, flagged: false } : {});
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setBusy(false);
       setRejecting(false);
+    }
+  };
+  const setVerified = async (verified: boolean) => {
+    if (!entry) return;
+    setBusy(true);
+    try {
+      await api(base, `/admin/content/questions/${entry.question.id}/verify`, { method: "POST", body: JSON.stringify({ verified }) });
+      setEntries((list) => list.map((e, i) => (i === at ? { ...e, question: { ...e.question, verified } } : e)));
+      setError("");
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
     }
   };
   if (!entry)
@@ -163,7 +179,7 @@ function WorkGame({ base, data, role, mode, queue, start, onClose }: AdminProps 
   const suggested = Boolean(entry.from) && !entry.reviewed;
   const removed = gone.includes(q.id);
   // A suggestion is accepted as it is only when nothing the admin must fill is missing.
-  const missing = entry.draft ? ["السؤال مسودة تنتظر صورتها"] : suggested ? problems(draftOf(q), anyCategory(data, q.categoryId)) : [];
+  const missing = entry.flagged ? problems(draftOf(q), anyCategory(data, q.categoryId)) : entry.draft ? ["السؤال مسودة تنتظر صورتها"] : suggested ? problems(draftOf(q), anyCategory(data, q.categoryId)) : [];
   return (
     <section className="admin-page">
       <div className="toolbar admin-bar">
@@ -186,10 +202,17 @@ function WorkGame({ base, data, role, mode, queue, start, onClose }: AdminProps 
         {suggested && <CheckNote text={entry.check} />}
         {missing.length > 0 && <p className="settings-note" role="status">ما ينقبل مباشرة: {missing.join("، ")}. عدّله أول.</p>}
         {entry.mine && <div className="edit-list mine-edit"><b>تعديلك المقترح</b><EditDiff base={base} data={data} edit={entry.mine} /></div>}
+        {entry.flagged && <p className="islamic-note" role="status">خرج السؤال من اللعبة بسبب بلاغ عن معلومة خاطئة. راجعه، ثم أرجعه أو عدّله أو ارفضه.</p>}
+        {role === "admin" && !entry.draft && !removed && isIslamic(anyCategory(data, q.categoryId) ?? { id: q.categoryId }) && (
+          <label className="verify-box">
+            <input type="checkbox" checked={q.verified === true} disabled={busy} onChange={(e) => void setVerified(e.target.checked)} />
+            <span><b>مؤكد</b>: تحققت من المعلومة بنفسي. يختفي زر البلاغ البني من السؤال ويبقى البلاغ العادي. تعديل السؤال يلغي العلامة.</span>
+          </label>
+        )}
         {error && <p className="error" role="alert">{error}</p>}
         {reviewer ? <div className="toolbar work-actions"><button type="button" className="red" onClick={() => setEditing(true)}>{entry.mine ? "تغيير اقتراحي" : "اقتراح تعديل"}</button></div> : removed ? <p role="status"><b>رُفض هذا السؤال.</b></p> : (
           <div className="toolbar work-actions">
-            <button type="button" className="ok" disabled={busy || missing.length > 0} onClick={() => void act("approve")}>{suggested ? "قبول السؤال" : entry.reports.length ? "السؤال سليم، أغلق البلاغ" : "السؤال سليم"}</button>
+            <button type="button" className="ok" disabled={busy || missing.length > 0} onClick={() => void act("approve")}>{suggested ? "قبول السؤال" : entry.flagged ? "السؤال سليم، أرجعه للعبة" : entry.reports.length ? "السؤال سليم، أغلق البلاغ" : "السؤال سليم"}</button>
             <button type="button" className="red" disabled={busy} onClick={() => setEditing(true)}>تعديل السؤال</button>
             <button type="button" className="quiet" disabled={busy} onClick={() => setRejecting(true)}>{suggested ? "رفض الاقتراح" : "رفض السؤال"}</button>
           </div>
@@ -217,7 +240,7 @@ function WorkGame({ base, data, role, mode, queue, start, onClose }: AdminProps 
             }
             const { question, draft: waits } = await api<{ question: Question; draft?: boolean }>(base, `/admin/content/questions/${q.id}`, { method: "PUT", body: JSON.stringify({ draft }) });
             setEditing(false);
-            done({ question, draft: waits, reviewed: !waits });
+            done({ question, draft: waits, flagged: false, reviewed: !waits });
           }}
           onClose={() => setEditing(false)}
         />

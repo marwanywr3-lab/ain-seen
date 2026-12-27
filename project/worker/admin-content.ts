@@ -1,7 +1,7 @@
 // The admin panel: reviewing, reports, suggestions, new questions, categories and lists. Every route here needs a role.
 import { builtInItems, catalogView, challenges, currentId, mergedItems, mimeGeneral, POINTS, type CatalogItem } from "../src/catalog.ts";
 import { searchKey } from "../src/category-kinds.ts";
-import { layout } from "../src/category-layout.ts";
+import { isIslamic, layout } from "../src/category-layout.ts";
 import type { Question } from "../src/engine.ts";
 import { awaitsImage, buildQuestion, cleanDraft, draftOf, problems, ruleOf, STORED_IMAGE, storedPath } from "../src/question-rules.ts";
 import { loadCatalog, playable, saveImage, storedItems, type QuestionRow } from "./catalog-store.ts";
@@ -15,9 +15,9 @@ export const ACTIVE_LEVEL = 4;
 export const ACTIVE_MEMBERS = 3;
 export const IMPORT_LIMIT = 100;
 
-type Counts = Record<string, { points: Record<number, number>; total: number; unreviewed: number; suggestions: number; reports: number; drafts: number }>;
+type Counts = Record<string, { points: Record<number, number>; total: number; unreviewed: number; suggestions: number; reports: number; islamic: number; drafts: number }>;
 type Row = QuestionRow & { id: number; category_id: string; status: string; submitter_email: string | null; ai_check: string | null };
-type Known = { id: string; name: string; parent?: string };
+type Known = { id: string; name: string; parent?: string; group?: string };
 
 /** Every category a question can be in, whatever its state: drafts and announced ones too. */
 export function everyCategory(stored: readonly CatalogItem[]): Map<string, Known> {
@@ -25,9 +25,9 @@ export function everyCategory(stored: readonly CatalogItem[]): Map<string, Known
   const known = challenges.filter((c) => c.id !== "mime" && !view.mimes.some((m) => m.id === c.id));
   return new Map([...view.categories, ...view.mimes, ...known].map((c) => [c.id, c]));
 }
-/** Kept until its picture comes. The table knows no state for it, so it waits like a suggestion and is told apart by its mark. */
-const DRAFT = "(status='pending' AND json_extract(payload,'$.needsImage') IS 1)";
-const SUGGESTION = "(status='pending' AND source='player' AND json_extract(payload,'$.needsImage') IS NOT 1)";
+/** Kept until its picture comes, or until the admin answers the report on an Islamic question (`flagged`). The table knows no state for it, so it waits like a suggestion and is told apart by its mark. */
+const DRAFT = "(status='pending' AND (flagged=1 OR json_extract(payload,'$.needsImage') IS 1))";
+const SUGGESTION = "(status='pending' AND source='player' AND flagged=0 AND json_extract(payload,'$.needsImage') IS NOT 1)";
 export const statusOf = (q: Question) => (awaitsImage(q) ? "pending" : "approved");
 async function countAll(db: D1Database): Promise<Counts> {
   const rows = await db.prepare(
@@ -35,7 +35,7 @@ async function countAll(db: D1Database): Promise<Counts> {
   ).all<{ id: string; points: number; total: number; unreviewed: number; suggestions: number; drafts: number }>();
   const counts: Counts = {};
   for (const row of rows.results) {
-    const c = (counts[currentId(row.id)] ??= { points: { 200: 0, 400: 0, 600: 0 }, total: 0, unreviewed: 0, suggestions: 0, reports: 0, drafts: 0 });
+    const c = (counts[currentId(row.id)] ??= { points: { 200: 0, 400: 0, 600: 0 }, total: 0, unreviewed: 0, suggestions: 0, reports: 0, islamic: 0, drafts: 0 });
     c.points[row.points] = (c.points[row.points] ?? 0) + row.total;
     c.total += row.total;
     c.unreviewed += row.unreviewed;
@@ -55,14 +55,16 @@ async function overview(db: D1Database, who: Staff) {
   if (who.role === "reviewer") for (const c of Object.values(counts)) c.suggestions = 0;
   if (who.role !== "admin") return json({ items: stored, counts, orphans: [], openReports: 0, ideas: [], reviews, mine: own?.n ?? 0 });
   const reports = await db.prepare(
-    "SELECT r.id,r.question_id,r.category,r.question,r.answer,r.reason,r.details,r.created_at,q.category_id,q.status FROM content_reports r LEFT JOIN questions q ON q.id=r.question_id WHERE r.status='open' ORDER BY r.created_at",
-  ).all<{ id: number; question_id: number; category_id: string | null; status: string | null }>();
+    "SELECT r.id,r.question_id,r.category,r.question,r.answer,r.reason,r.details,r.created_at,r.islamic,r.reporter_name,r.reporter_email,q.category_id,q.status,q.flagged FROM content_reports r LEFT JOIN questions q ON q.id=r.question_id WHERE r.status='open' ORDER BY r.created_at",
+  ).all<{ id: number; question_id: number; category_id: string | null; status: string | null; islamic: number; flagged: number | null }>();
   // A report on a question that is not in the game any more has nothing to open; it is listed by itself.
-  const orphans = reports.results.filter((r) => !r.category_id || !known.has(currentId(r.category_id)) || !["legacy", "approved"].includes(r.status ?? ""));
+  const orphans = reports.results.filter((r) => !r.category_id || !known.has(currentId(r.category_id)) || !(r.flagged || ["legacy", "approved"].includes(r.status ?? "")));
   const placed = reports.results.filter((r) => !orphans.includes(r));
   for (const id of new Set(placed.map((r) => r.question_id))) {
     const category = currentId(placed.find((r) => r.question_id === id)!.category_id!);
-    if (counts[category]) counts[category].reports++;
+    if (!counts[category]) continue;
+    counts[category].reports++;
+    if (placed.some((r) => r.question_id === id && r.islamic)) counts[category].islamic++;
   }
   const ideas = await db.prepare("SELECT id,name,email,description,example,created_at FROM category_suggestions WHERE status='open' ORDER BY created_at").all();
   return json({ items: stored, counts, orphans, openReports: reports.results.length, ideas: ideas.results, reviews });
@@ -71,10 +73,10 @@ async function overview(db: D1Database, who: Staff) {
 async function listOf(db: D1Database, category: string, suggestions: boolean, who: Staff) {
   const admin = who.role === "admin";
   const rows = await db.prepare(
-    `SELECT id,category_id,payload,status,source,submitter_name,submitter_email,show_name,ai_check FROM questions WHERE category_id=? AND ${suggestions ? SUGGESTION : `(status IN ('legacy','approved') OR ${DRAFT})`} ORDER BY points,id`,
-  ).bind(category).all<Row>();
+    `SELECT id,category_id,payload,status,source,submitter_name,submitter_email,show_name,ai_check,verified,flagged FROM questions WHERE category_id=? AND ${suggestions ? SUGGESTION : `(status IN ('legacy','approved') OR ${DRAFT})`} ORDER BY points,id`,
+  ).bind(category).all<Row & { flagged: number }>();
   const reports = await db.prepare(
-    "SELECT r.id,r.question_id,r.reason,r.details,r.created_at FROM content_reports r JOIN questions q ON q.id=r.question_id WHERE r.status='open' AND q.category_id=? ORDER BY r.created_at",
+    "SELECT r.id,r.question_id,r.reason,r.details,r.created_at,r.islamic,r.reporter_name,r.reporter_email FROM content_reports r JOIN questions q ON q.id=r.question_id WHERE r.status='open' AND q.category_id=? ORDER BY r.created_at",
   ).bind(category).all<{ question_id: number }>();
   const trial = await db.prepare("SELECT question_id FROM category_trials WHERE category_id=?").bind(category).first<{ question_id: number }>();
   return json({
@@ -85,6 +87,7 @@ async function listOf(db: D1Database, category: string, suggestions: boolean, wh
         question,
         reviewed: row.status === "approved",
         ...(row.status === "pending" && !suggestions ? { draft: true } : {}),
+        ...(row.flagged ? { flagged: true } : {}),
         reports: admin ? reports.results.filter((r) => r.question_id === row.id) : [],
         // Only the admin sees who sent a suggestion when players must not, and how to reach them.
         ...(row.source === "player" ? { from: { name: admin || row.show_name ? (row.submitter_name ?? "") : "", email: admin ? (row.submitter_email ?? "") : "", showName: Boolean(row.show_name) }, check: row.ai_check } : {}),
@@ -243,7 +246,7 @@ export async function adminContent(req: Request, db: D1Database, who: Staff): Pr
     await db.prepare(`UPDATE ${close[1] === "reports" ? "content_reports" : "category_suggestions"} SET status='closed' WHERE id=?`).bind(Number(close[2])).run();
     return json({ ok: true });
   }
-  const one = /^\/questions\/(\d+)(?:\/(approve|reject|trial))?$/.exec(path);
+  const one = /^\/questions\/(\d+)(?:\/(approve|reject|trial|verify))?$/.exec(path);
   if (!one) return json({ error: "العملية غير مدعومة" }, 405);
   const id = Number(one[1]);
   const old = await db.prepare("SELECT payload,status,source,category_id FROM questions WHERE id=?").bind(id).first<{ payload: string; status: string; source: string; category_id: string }>();
@@ -256,13 +259,25 @@ export async function adminContent(req: Request, db: D1Database, who: Staff): Pr
     if (!category) throw Error("اختر الفئة");
     const question = buildQuestion(draft, category, id, before);
     await db.batch([
-      db.prepare("UPDATE questions SET category_id=?,category=?,points=?,payload=?,status=?,updated_at=? WHERE id=?")
+      // What was verified was the question as it stood, so a change asks for a new look.
+      db.prepare("UPDATE questions SET category_id=?,category=?,points=?,payload=?,status=?,flagged=0,verified=0,updated_at=? WHERE id=?")
         .bind(question.categoryId, question.category, question.points, JSON.stringify(question), statusOf(question), Date.now(), id),
       ...(who.role === "admin" ? [closeReports(db, id)] : []),
     ]);
     return json({ ok: true, draft: awaitsImage(question), question: playable({ payload: JSON.stringify(question), source: "admin", submitter_name: null, show_name: 0 }) });
   }
   if (req.method !== "POST") return json({ error: "العملية غير مدعومة" }, 405);
+  if (one[2] === "verify") {
+    // «مؤكد» is the admin's own word after checking by hand. Nothing else sets it: no import, no file, no edit.
+    const denied = refuse(who, ["admin"]);
+    if (denied) return denied;
+    const category = known.get(currentId(old.category_id));
+    if (!category || !isIslamic(category)) return json({ error: "علامة «مؤكد» للأسئلة الإسلامية فقط" }, 409);
+    if (typeof input.verified !== "boolean") throw Error("بيانات الطلب غير صالحة");
+    if (!["legacy", "approved"].includes(old.status)) return json({ error: "السؤال مسودة. أرجعه للعبة أول." }, 409);
+    await db.prepare("UPDATE questions SET verified=?,updated_at=? WHERE id=?").bind(input.verified ? 1 : 0, Date.now(), id).run();
+    return json({ ok: true, verified: input.verified });
+  }
   if (one[2] === "trial") {
     if (!["legacy", "approved"].includes(old.status)) return json({ error: "السؤال ليس في اللعبة" }, 409);
     await db.prepare("INSERT INTO category_trials(category_id,question_id,updated_at) VALUES(?,?,?) ON CONFLICT(category_id) DO UPDATE SET question_id=excluded.question_id,updated_at=excluded.updated_at").bind(old.category_id, id, Date.now()).run();
@@ -272,10 +287,10 @@ export async function adminContent(req: Request, db: D1Database, who: Staff): Pr
     // A suggestion goes in as it is only when nothing the admin must fill is missing.
     const wrong = problems(draftOf(before), known.get(before.categoryId));
     if (awaitsImage(before)) return json({ error: "السؤال مسودة تنتظر صورتها. ارفعها من «تعديل السؤال»." }, 409);
-    if (wrong.length) return json({ error: `الاقتراح ناقص: ${wrong.join("، ")}. عدّله أول.`, problems: wrong }, 409);
+    if (wrong.length) return json({ error: `السؤال ناقص: ${wrong.join("، ")}. عدّله أول.`, problems: wrong }, 409);
   }
   await db.batch([
-    db.prepare("UPDATE questions SET status=?,updated_at=? WHERE id=?").bind(one[2] === "reject" ? "rejected" : "approved", Date.now(), id),
+    db.prepare(`UPDATE questions SET status=?,flagged=0${one[2] === "reject" ? ",verified=0" : ""},updated_at=? WHERE id=?`).bind(one[2] === "reject" ? "rejected" : "approved", Date.now(), id),
     ...(who.role === "admin" ? [closeReports(db, id)] : []),
   ]);
   return json({ ok: true });

@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
-import { isExplained, other, questionTitle, type GameAction, type TeamId } from "./engine";
+import { hasHint, hintsLeft, isExplained, other, ownerPoints, questionTitle, type GameAction, type TeamId } from "./engine";
 import type { ParticipantView, PublicGame } from "./protocol";
 import { AnswerArea } from "./AnswerInput";
 import { DuelEnd, DuelHands, DuelPlay } from "./DuelRound";
 import { ExplainPlay, ExplainPrepare, ExplainReady, ExplainWord } from "./ExplainRound";
 import { AwardControls, BackButton, HelperNotices, HelperTrays, MarkSlots, OpenArt, QuestionNotes } from "./MatchExtras";
 import { ChessStage } from "./ChessBoard";
+import { MapStage } from "./MapStage";
+import { RESULT_BONUS, resultText } from "./match-result";
 import { ReportButton } from "./ReportButton";
 import { ScoreCorrection } from "./ScoreCorrection";
 
@@ -91,6 +93,21 @@ function careerHint({ game, remaining, me }: StageProps): string | undefined {
   return left <= (game.span ?? 0) / 2 ? hint : undefined;
 }
 
+/** «التلميح»: offered to the question's owners for half of the points; once taken everybody sees it. */
+function Hint({ game: s, disabled, can, host, dispatch }: StageProps) {
+  const q = s.current;
+  if (!q || !s.hintLimit || !hasHint(q)) return null;
+  if (s.hinted) return <p role="status" className="hint-card"><b>💡 التلميح:</b> {q.hint}</p>;
+  if (s.phase !== "MAIN" || s.suddenDeath || s.picks?.[s.turn]?.length || s.moves?.length || !(can(s.turn) || host)) return null;
+  const left = hintsLeft(s, s.turn);
+  return (
+    <div className="hint-offer">
+      <button type="button" disabled={disabled || left <= 0} onClick={() => dispatch({ type: "USE_HINT", team: s.turn })}>💡 إظهار تلميح</button>
+      <small>{left <= 0 ? "خلصت تلميحات فريقكم" : `مقابل ${ar(ownerPoints(s, q.points) / 2)} نقطة من نقاط الإجابة${left === Infinity ? "" : ` · باقي لكم ${ar(left)}`}`}</small>
+    </div>
+  );
+}
+
 /** Everything between choosing a question and going back to the board, on one screen and in a room alike. */
 export function QuestionStage(props: StageProps & { extra?: ReactNode }) {
   const { game: s, disabled, can, host, runs, mayAsk, dispatch } = props;
@@ -133,10 +150,11 @@ export function QuestionStage(props: StageProps & { extra?: ReactNode }) {
           {q && !explained && <ReportButton question={q} onWriting={(hold) => (props.onHold ? props.onHold(hold) : dispatch({ type: "HOLD_TIMER", hold }))} />}
         </div>
       )}
-      {!explained && q && <OpenArt question={q} revealed={shown || s.phase === "MARK"} hint={careerHint(props)} taken={s.slots?.[s.turn]} board={q.chess && <ChessStage {...props} />} />}
-      {playing && !s.suddenDeath && s.phase === "REBOUND" && s.result && <p role="status" className="turn-over">{q?.chess || s.slots?.[s.turn] ? "🔒" : "⏱️"} {s.result}</p>}
+      {!explained && q && <OpenArt question={q} revealed={shown || s.phase === "MARK"} hint={careerHint(props)} taken={s.slots?.[s.turn]} board={q.chess ? <ChessStage {...props} /> : q.pin && <MapStage key={q.id} {...props} />} />}
+      {playing && !s.suddenDeath && s.phase === "REBOUND" && s.result && <p role="status" className="turn-over">{q?.chess || q?.pin || s.slots?.[s.turn] ? "🔒" : "⏱️"} {s.result}</p>}
       <Timer {...props} />
       <Friend {...props} />
+      <Hint {...props} />
       <HelperNotices game={s} />
       {explained ? playing && <ExplainPlay {...props} /> : <AnswerArea key={`${s.round}-${s.phase}-${q?.id}`} {...props} />}
       {s.phase === "MARK" && <MarkSlots key={`${s.answerTeam}-${Boolean(s.claim)}`} game={s} disabled={disabled} can={can} host={host} dispatch={dispatch} />}
@@ -158,6 +176,11 @@ export function QuestionStage(props: StageProps & { extra?: ReactNode }) {
           {(["red", "blue"] as const).filter((t) => s.picks?.[t]?.length).map((t) => <small key={t} className={`picked-by ${t}`}>{s.teams[t].name}: {s.picks![t]!.join("، ")}</small>)}
         </p>
       )}
+      {shown && q?.result && (
+        <p className="price-range">
+          {(["red", "blue"] as const).filter((t) => s.picks?.[t]?.length).map((t) => <small key={t} className={`picked-by ${t}`}>{s.teams[t].name}: {s.picks![t]!.map((pick) => resultText(q.result!, pick)).join("، ")}</small>)}
+        </p>
+      )}
       {q && (!explained || shown) && <QuestionNotes question={q} shown={shown} />}
       {s.phase === "ANSWER" && (host
         ? (
@@ -165,8 +188,9 @@ export function QuestionStage(props: StageProps & { extra?: ReactNode }) {
             title={q?.guess ? "مين فاز بالجولة؟" : undefined}
             names={{ red: s.teams.red.name, blue: s.teams.blue.name }}
             only={s.coffin ? other(s.turn) : null}
+            bonus={q?.result ? RESULT_BONUS : undefined}
             disabled={disabled}
-            onAward={(winner) => dispatch({ type: "AWARD", winner })}
+            onAward={(winner, exact) => dispatch({ type: "AWARD", winner, ...(exact ? { exact } : {}) })}
           />
         )
         : <p>المقدم يحدد من ياخذ النقاط…</p>)}
