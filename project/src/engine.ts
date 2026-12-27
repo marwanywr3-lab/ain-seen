@@ -1770,13 +1770,9 @@ export function transition(
         archiveRound();
       }
       stop("FINISHED");
-      s.result = "أنهى المقدم المباراة";
-      s.winner = null;
-      if (s.guessGame) {
-        const { red, blue } = s.teams;
-        s.winner = red.score === blue.score ? null : red.score > blue.score ? "red" : "blue";
-        s.result = "انتهت اللعبة";
-      }
+      s.result = s.guessGame ? "انتهت اللعبة" : "أنهى المقدم المباراة";
+      // Stopped early, the match goes to the team ahead; only equal scores are a draw.
+      s.winner = s.teams.red.score === s.teams.blue.score ? null : s.teams.red.score > s.teams.blue.score ? "red" : "blue";
       break;
   }
   return s;
