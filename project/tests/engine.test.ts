@@ -241,3 +241,14 @@ test("question bank supports 100 seeds with 36 unique questions and unused repla
     }
   }
 });
+
+test("a match stopped early goes to the team ahead, and only equal scores are a draw", () => {
+  const stopped = (red: number, blue: number) => {
+    const s = game();
+    s.teams.red.score = red;
+    s.teams.blue.score = blue;
+    return transition(s, { type: "END_MATCH" }, 1);
+  };
+  assert.deepEqual([stopped(1800, 200).winner, stopped(200, 1800).winner, stopped(400, 400).winner], ["red", "blue", null]);
+  assert.equal(stopped(1800, 200).phase, "FINISHED");
+});
