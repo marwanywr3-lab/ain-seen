@@ -32,7 +32,7 @@ const rival = (team: "red" | "blue") => (team === "red" ? "blue" : "red");
 
 test("the open categories have their full number of items, and zoom one hundred pictures", () => {
   assert.equal(dotSentences.flat().length, 90);
-  assert.deepEqual([arabicLetters, englishLetters].map((levels) => levels.map((l) => l.length)), [[45, 45, 45], [60, 60, 60]]);
+  assert.deepEqual([arabicLetters, englishLetters].map((levels) => levels.map((l) => l.length)), [[45, 45, 45], [75, 75, 75]]);
   const zoom = zoomItems.flat();
   assert.equal(zoom.length, 100);
   assert.equal(new Set(zoom.map((z) => z[0])).size, 100);

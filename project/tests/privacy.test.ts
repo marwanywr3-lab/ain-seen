@@ -24,6 +24,7 @@ function makeDb() {
   CREATE TABLE admin_requests(user_id TEXT PRIMARY KEY,name TEXT,created_at INTEGER);
   CREATE TABLE review_reports(id INTEGER PRIMARY KEY,user_id TEXT,name TEXT,status TEXT,created_at INTEGER,sent_at INTEGER);
   CREATE TABLE review_edits(report_id INTEGER,question_id INTEGER,draft TEXT);
+  CREATE TABLE content_reports(id INTEGER PRIMARY KEY,question_id INTEGER,question TEXT,details TEXT,status TEXT,created_at INTEGER,islamic INTEGER,reporter_name TEXT,reporter_email TEXT,user_id TEXT);
   CREATE TABLE access_codes(code_hash TEXT PRIMARY KEY,package TEXT NOT NULL,created_at INTEGER NOT NULL,redeemed_by TEXT,redeemed_at INTEGER);`);
   const statement = (sql: string, params: unknown[] = []) => ({
     bind: (...p: unknown[]) => statement(sql, p),

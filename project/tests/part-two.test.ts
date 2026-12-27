@@ -85,7 +85,7 @@ test("the supermarket names no chain that is not in Saudi Arabia", () => {
 
 test("the migrations bring the stored bank to the bundled one and leave the owner's edits alone", () => {
   const db = new DatabaseSync(":memory:");
-  for (const name of ["0011_question_moderation.sql", "0012_player_contact_and_reports.sql", "0015_content_reports.sql", "0032_player_input.sql", "0036_admin_catalog.sql"]) db.exec(read(`../migrations/${name}`));
+  for (const name of ["0011_question_moderation.sql", "0012_player_contact_and_reports.sql", "0015_content_reports.sql", "0032_player_input.sql", "0036_admin_catalog.sql", "0055_islamic_reports.sql"]) db.exec(read(`../migrations/${name}`));
   db.exec("CREATE TABLE questions_backup_20261224 AS SELECT * FROM questions WHERE 0; CREATE TABLE IF NOT EXISTS category_trials(category_id TEXT PRIMARY KEY, question_id INTEGER, updated_at INTEGER); DELETE FROM questions");
   const sql = read("../migrations/0049_part_two_changes.sql"), leaving = sql.match(/DELETE FROM questions WHERE id IN \(([\d,]+)\)/)![1]!.split(",").map(Number);
   const changing = [...sql.matchAll(/WHERE id=(\d+) AND updated_at=0;/g)].map((m) => Number(m[1]));
@@ -93,7 +93,7 @@ test("the migrations bring the stored bank to the bundled one and leave the owne
   const edited = [leaving[0]!, changing[0]!];
   for (const id of [...leaving, ...changing]) put.run(id, JSON.stringify({ id }), edited.includes(id) ? 7 : 0);
   db.exec("PRAGMA foreign_keys=ON");
-  for (const name of ["0049_part_two_changes.sql", "0050_part_two_questions_a.sql", "0051_part_two_questions_b.sql"]) db.exec(read(`../migrations/${name}`));
+  for (const name of ["0049_part_two_changes.sql", "0050_part_two_questions_a.sql", "0051_part_two_questions_b.sql", "0052_hints.sql"]) db.exec(read(`../migrations/${name}`));
   const rows = db.prepare("SELECT id,category_id,points,payload FROM questions ORDER BY id").all() as { id: number; category_id: string; points: number; payload: string }[];
   const wanted = new Map(raw.map((q) => [q.id, q]));
   for (const row of rows) {

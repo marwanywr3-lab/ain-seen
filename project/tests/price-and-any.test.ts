@@ -151,7 +151,7 @@ test("«طب» is one category made of the general and the specialised", () => {
 
 test("the second content migration brings the stored bank to the bundled one, and older apps keep the written supermarket", async () => {
   const db = new DatabaseSync(":memory:");
-  for (const name of ["0011_question_moderation.sql", "0012_player_contact_and_reports.sql", "0015_content_reports.sql", "0032_player_input.sql", "0036_admin_catalog.sql"]) db.exec(read(`../migrations/${name}`));
+  for (const name of ["0011_question_moderation.sql", "0012_player_contact_and_reports.sql", "0015_content_reports.sql", "0032_player_input.sql", "0036_admin_catalog.sql", "0055_islamic_reports.sql"]) db.exec(read(`../migrations/${name}`));
   db.exec("CREATE TABLE questions_backup_20261224 AS SELECT * FROM questions WHERE 0; CREATE TABLE IF NOT EXISTS category_trials(category_id TEXT PRIMARY KEY, question_id INTEGER, updated_at INTEGER)");
   const put = db.prepare("INSERT INTO questions(id,category_id,category,points,payload,status,source,created_at,updated_at) VALUES(?,?,?,?,?,'legacy',?,1,1)");
   const old = (id: number, categoryId: string, points: number, source = "bank") =>
@@ -163,11 +163,13 @@ test("the second content migration brings the stored bank to the bundled one, an
   db.exec(read("../migrations/0039_prices_medicine_letters.sql"));
   // Part 2 changed some of them again.
   db.exec(read("../migrations/0049_part_two_changes.sql"));
+  // Then the hints were cleaned, and letters and zoomed animals joined.
+  for (const name of ["0052_hints.sql", "0053_new_categories_a.sql", "0054_new_categories_b.sql"]) db.exec(read(`../migrations/${name}`));
   const stored = (where: string) => (db.prepare(`SELECT payload FROM questions WHERE ${where} ORDER BY id`).all() as { payload: string }[]).map((r) => JSON.parse(r.payload));
   // Categories that became pictures only later on have no written questions left in the bundled bank.
   const picturesOnly = new Set(bank.filter((q) => q.id > 340000 && q.id < 350000).map((q) => q.categoryId));
   assert.deepEqual(stored("source='bank' AND id>331000 AND id<340000").filter((q: { categoryId: string }) => !picturesOnly.has(q.categoryId)), JSON.parse(read("../src/questions.json")).filter((q: { id: number }) => q.id > 331000 && q.id < 340000).sort((a: { id: number }, b: { id: number }) => a.id - b.id));
-  const special = JSON.parse(JSON.stringify(bundledSpecials().filter((q) => ["letters-ar", "letters-en", "any"].includes(q.categoryId)).sort((a, b) => a.id - b.id)));
+  const special = JSON.parse(JSON.stringify(bundledSpecials().filter((q) => ["letters-ar", "letters-en", "any", "zoom-animals"].includes(q.categoryId)).sort((a, b) => a.id - b.id)));
   assert.deepEqual(stored("id>=900000"), special);
   assert.deepEqual(stored("id=301128")[0], JSON.parse(JSON.stringify(moved)));
   assert.equal((db.prepare("SELECT points FROM questions WHERE id=301128").get() as { points: number }).points, 200);

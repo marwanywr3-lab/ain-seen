@@ -95,7 +95,7 @@ test("a category opens only when it is complete, and a draft never reaches playe
   assert.ok(!(await seen()).includes("بحار"));
   assert.equal((await save({ state: "soon" })).status, 409, "no cover, no classification");
   assert.equal((await save({ state: "soon", image: path, group: "general" })).status, (await import("../src/category-layout.ts")).layout.some((g) => g.id === "general") ? 200 : 409);
-  const group = (await import("../src/category-layout.ts")).layout[0]!.id;
+  const group = (await import("../src/category-layout.ts")).layout.find((g) => g.id !== "islamic")!.id;
   const full = { image: path, group };
   assert.equal((await save({ ...full, state: "soon" })).status, 200);
   assert.ok(upcomingChoices.some((c) => c.id === id) && !categories.some((c) => c.id === id));

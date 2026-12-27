@@ -10,7 +10,7 @@ import { challenges } from "../src/catalog.ts";
 const sql = (name: string) => readFileSync(new URL(`../migrations/${name}`, import.meta.url), "utf8");
 function make() {
   const db = new DatabaseSync(":memory:");
-  for (const name of ["0011_question_moderation.sql", "0012_player_contact_and_reports.sql", "0013_admin_auth_sessions.sql", "0015_content_reports.sql", "0032_player_input.sql", "0036_admin_catalog.sql", "0041_play_purchases.sql", "0042_roles_packages_refunds.sql"]) db.exec(sql(name));
+  for (const name of ["0011_question_moderation.sql", "0012_player_contact_and_reports.sql", "0013_admin_auth_sessions.sql", "0015_content_reports.sql", "0032_player_input.sql", "0036_admin_catalog.sql", "0041_play_purchases.sql", "0042_roles_packages_refunds.sql", "0055_islamic_reports.sql"]) db.exec(sql(name));
   // Left by 0038: the written questions of the categories that became pictures.
   db.exec("CREATE TABLE questions_backup_20261224 AS SELECT * FROM questions WHERE 0");
   const statement = (text: string, params: unknown[] = []) => ({
@@ -134,6 +134,7 @@ test("the pictures replace the written questions, which only apps without pictur
   db.prepare("INSERT INTO category_trials(category_id,question_id,updated_at) VALUES('c01',300001,1)").run();
   db.exec("PRAGMA foreign_keys=ON");
   db.exec(sql("0038_pictures_and_states.sql"));
+  db.exec(sql("0052_hints.sql"));
   const bundled = parseQuestions(JSON.parse(readFileSync(new URL("../src/questions.json", import.meta.url), "utf8")));
   const stored = (db.prepare("SELECT payload FROM questions WHERE category_id IN ('c01','c21','c22','c96') AND source='bank' ORDER BY id").all() as { payload: string }[]).map((r) => JSON.parse(r.payload));
   assert.deepEqual(stored, bundled.filter((x) => ["c01", "c21", "c22", "c96"].includes(x.categoryId)).sort((a, b) => a.id - b.id));
