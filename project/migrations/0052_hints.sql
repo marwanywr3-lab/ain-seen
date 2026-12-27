@@ -3,7 +3,7 @@ UPDATE questions SET payload = json_set(payload, '$.hint', '') WHERE json_extrac
 UPDATE questions SET payload = json_set(payload, '$.hint', '') WHERE json_extract(payload, '$.hint') LIKE 'الإجابة عدد%';
 UPDATE questions SET payload = json_set(payload, '$.hint', '') WHERE json_extract(payload, '$.hint') LIKE 'الإجابة مكوّنة من%';
 UPDATE questions SET payload = json_set(payload, '$.hint', '') WHERE json_extract(payload, '$.hint') LIKE 'الإجابة حرف إنجليزي%';
-UPDATE questions SET payload = json_set(payload, '$.hint', '') WHERE json_extract(payload, '$.hint') LIKE 'اسم الولاية بالإنجليزية من كلم%';
+UPDATE questions SET payload = json_set(payload, '$.hint', '') WHERE substr(json_extract(payload, '$.hint'), 1, 30) = 'اسم الولاية بالإنجليزية من كلم';
 UPDATE questions SET payload = json_set(payload, '$.hint', 'بين سنة 1930 وسنة 1939.') WHERE id IN (300206) AND coalesce(json_extract(payload, '$.hint'), '') = '' AND json_extract(payload, '$.answer') = '1939م';
 UPDATE questions SET payload = json_set(payload, '$.hint', 'بين سنة 1910 وسنة 1919.') WHERE id IN (300211) AND coalesce(json_extract(payload, '$.hint'), '') = '' AND json_extract(payload, '$.answer') = '1918م';
 UPDATE questions SET payload = json_set(payload, '$.hint', 'القارة: أوروبا') WHERE id IN (300220,341252,341254,341263,341264,341268,341275,341282,341309,341312,341319,341330,341333,341334,301990,305344,305361,305470) AND coalesce(json_extract(payload, '$.hint'), '') = '' AND json_extract(payload, '$.answer') = 'روسيا';

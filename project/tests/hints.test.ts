@@ -70,3 +70,10 @@ test("the settings and the report reasons are accepted", () => {
   assert.ok(!validOptions({ hintLimit: 2 }) && !validOptions({ hintLimit: 12 }));
   assert.ok(reasonName("wrong_hint") && reasonName("revealing_hint"));
 });
+
+test("no migration asks Cloudflare for a LIKE pattern over its limit of 50 bytes", async () => {
+  const { readdirSync, readFileSync } = await import("node:fs");
+  const dir = new URL("../migrations/", import.meta.url);
+  for (const name of readdirSync(dir)) for (const [, pattern] of readFileSync(new URL(name, dir), "utf8").matchAll(/(?:LIKE|GLOB) '((?:[^']|'')*)'/g))
+    assert.ok(Buffer.byteLength(pattern!) <= 50, name + ": " + pattern);
+});
