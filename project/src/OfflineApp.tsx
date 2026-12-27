@@ -1,4 +1,4 @@
-import { GameBoard } from "./GameBoard";
+import { GameBoard, taken } from "./GameBoard";
 import { useEffect, useState, type CSSProperties } from "react";
 import { CategoryPicker } from "./CategoryPicker";
 import { DEFAULT_CHOICES, totalQuestions, validChoiceCount } from "./catalog";
@@ -229,7 +229,9 @@ export function OfflineApp({ cup }: { cup?: CupPlay }) {
           </div></>}
           {s.phase === "BOARD" ? (
             <GameBoard
-              cells={s.cells}
+              cells={taken(s)}
+              teams={s.teams}
+              colors={ownColors}
               enabled={true}
               onSelect={(cellId) =>
                 send({ type: "SELECT_CELL", team: s.turn, cellId })

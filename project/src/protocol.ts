@@ -4,7 +4,7 @@ import { mimeTopics } from "./special-content.ts";
 import { isMove } from "./chess-moves.ts";
 import { validPin } from "./map-pin.ts";
 import { validOptions, type MatchOptions } from "./match-options.ts";
-import { canSwapCategory, hasHint, helperCards, isExplained, other, RPS, TYPED_LIMIT, type GameState, type Question, type TeamId, type GameAction } from "./engine.ts";
+import { canSwapCategory, cellTakers, hasHint, helperCards, isExplained, other, RPS, TYPED_LIMIT, type GameState, type Question, type Taker, type TeamId, type GameAction } from "./engine.ts";
 export type Role = "host" | "red" | "blue" | "viewer";
 export type Mode = "single" | "phones";
 export type PublicQuestion = Omit<Question, "answer" | "hint"> &
@@ -28,6 +28,8 @@ export type PublicGame = Omit<
     status: "available" | "active" | "exhausted";
     /** Guessing and acting cells have their own screens, whatever category or list name they carry. */
     kind?: "guess" | "mime";
+    /** Who took an answered question; absent while it is open. */
+    taker?: Taker;
   }[];
   current: PublicQuestion | null;
 };
@@ -168,6 +170,7 @@ export function project(
       ...(isExplained(current) && id && id === game.explainer && ["MAIN", "REBOUND"].includes(game.phase) ? { myWord: answer } : {}),
     };
   }
+  const takers = cellTakers(game);
   return {
     ...rest,
     // Until the answer shows, a team sees only what it fixed itself.
@@ -179,6 +182,7 @@ export function project(
       category,
       points,
       status,
+      ...(status === "exhausted" ? { taker: takers.get(id) ?? null } : {}),
       ...(question.guess ? { kind: "guess" as const } : question.mime ? { kind: "mime" as const } : {}),
     })),
     current: question,

@@ -2,6 +2,7 @@ import { Fragment, useState, type ReactNode } from "react";
 import { categories, openCategories, upcomingChoices, type Category, type CatalogView, type Choice, type OpenCategory, type Upcoming } from "./catalog";
 import { nameMatches, ofKind, subcategoryIds, type CategoryKind } from "./category-kinds";
 import { layout } from "./category-layout";
+import { Ladder, Spool } from "./Spools";
 
 export interface CategoryGroup {
   id: string;
@@ -59,7 +60,9 @@ function storedGrouped(): boolean {
 export type CardFilter = (id: string, name: string) => boolean;
 
 /** The category cards, either under their groups or as one list, as the player prefers. */
-export function CategorySections({ source: all = live, only, selected, gridClass, wrapperClass, renderCard, renderOpen, renderSoon, before, first, favorites }: {
+export function CategorySections({ source: all = live, only, selected, gridClass, wrapperClass, renderCard, renderOpen, renderSoon, before, first, favorites, spools = false }: {
+  /** The players' picker: each classification is a spool that starts folded. */
+  spools?: boolean;
   /** Another catalog than the players' one: the admin's, with drafts. */
   source?: CategorySource;
   /** Leaves out every category it refuses. */
@@ -85,6 +88,8 @@ export function CategorySections({ source: all = live, only, selected, gridClass
   const [folded, setFolded] = useState(storedFolded);
   // General categories whose secondary ones are on show.
   const [expanded, setExpanded] = useState<string[]>([]);
+  // Spools that are unwound; any number of them at once.
+  const [opened, setOpened] = useState<string[]>([]);
   const keep = <T extends { id: string }>(items: T[]) => (only ? items.filter((c) => only(c.id)) : items);
   const source: CategorySource = { ...all, categories: keep(all.categories), upcoming: keep(all.upcoming) };
   const groups = categoryGroups(source).map((g) => ({ ...g, open: keep(g.open) })).filter((g) => g.items.length + g.open.length + g.soon.length > 0);
@@ -106,6 +111,14 @@ export function CategorySections({ source: all = live, only, selected, gridClass
   };
   const searching = query.trim() !== "";
   const section: FoldSection = ({ id, icon, name, note, className = "" }, children) => {
+    if (spools) {
+      const open = searching || opened.includes(id);
+      return (
+        <Spool key={id} name={name} note={note} className={className} open={open} animate={!searching} disabled={searching} onToggle={() => setOpened(open ? opened.filter((x) => x !== id) : [...opened, id])}>
+          {children}
+        </Spool>
+      );
+    }
     // A search shows what it finds, even inside a classification that is hidden.
     const shut = !searching && folded.includes(id);
     return (
@@ -123,7 +136,8 @@ export function CategorySections({ source: all = live, only, selected, gridClass
     );
   };
   const every = ["challenges", "lists", ...groups.map((group) => group.id)];
-  const allFolded = every.every((id) => folded.includes(id));
+  const allFolded = spools ? !every.some((id) => opened.includes(id)) : every.every((id) => folded.includes(id));
+  const foldAll = () => (spools ? setOpened(allFolded ? [...every, "favorites", "country"] : []) : fold(allFolded ? [] : every));
   const shows: CardFilter = (id, name) => ofKind(id, kind, source.subs) && (!searching || nameMatches(name, query));
   const pass = <T extends { id: string; name: string }>(items: T[]) => items.filter((c) => shows(c.id, c.name));
   // A secondary category shows inside its general one; when that one is not on show, it stands by itself.
@@ -136,6 +150,13 @@ export function CategorySections({ source: all = live, only, selected, gridClass
     const kids = searching ? [] : pass(source.categories.filter((k) => k.parent === c.id));
     if (!kids.length) return renderCard(c);
     const isOpen = expanded.includes(c.id) || kids.some((k) => selected.includes(k.id));
+    if (spools)
+      return (
+        <div className="challenge-cell" key={c.id}>
+          {renderCard(c)}
+          <Ladder label={`الفئات الثانوية في ${c.name}`} open={isOpen} chosen={kids.some((k) => selected.includes(k.id))} onToggle={() => setExpanded(isOpen ? expanded.filter((x) => x !== c.id) : [...expanded, c.id])} cards={kids.map(renderCard)} />
+        </div>
+      );
     return (
       <Fragment key={c.id}>
         <div className="challenge-cell">
@@ -190,9 +211,9 @@ export function CategorySections({ source: all = live, only, selected, gridClass
         <button type="button" aria-pressed={!grouped} onClick={() => show(false)}>بدون تصنيف</button>
       </div>
       {grouped && !searching && (
-        <button type="button" className="fold-all" onClick={() => fold(allFolded ? [] : every)}>{allFolded ? "▾ إظهار كل التصنيفات" : "▴ إخفاء كل التصنيفات"}</button>
+        <button type="button" className="fold-all" onClick={foldAll}>{spools ? (allFolded ? "▾ افتح كل البكرات" : "▴ اطوِ كل البكرات") : allFolded ? "▾ إظهار كل التصنيفات" : "▴ إخفاء كل التصنيفات"}</button>
       )}
-      {grouped && !searching && <GroupTabs groups={groups} active={active} onChange={setActive} selected={selected} />}
+      {grouped && !searching && !spools && <GroupTabs groups={groups} active={active} onChange={setActive} selected={selected} />}
       <div className={wrapperClass}>
         {grouped ? (
           <>

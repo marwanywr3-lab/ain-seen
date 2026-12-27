@@ -1229,98 +1229,6 @@ html[data-reduced-motion="true"] .animation {
   accent-color: #cc3844;
   cursor: pointer;
 }
-.board.paired-board {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 22px;
-}
-.paired-category {
-  display: grid;
-  grid-template-columns: minmax(54px, 1fr) minmax(100px, 1.7fr) minmax(
-      54px,
-      1fr
-    );
-  border: 2px solid #0b2545;
-  border-radius: 18px;
-  box-shadow: 4px 5px 0 #0b2545;
-  background: #fffdf8;
-  overflow: hidden;
-  min-width: 0;
-}
-.question-column {
-  display: grid;
-  grid-template-rows: 48px repeat(3, minmax(56px, 1fr));
-  gap: 12px;
-  padding: 10px;
-  text-align: center;
-}
-.question-column > span {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 800;
-  font-size: 13px;
-}
-.question-column button {
-  padding: 8px 2px;
-  min-height: 56px;
-  width: 100%;
-  margin: 0;
-  font-size: clamp(18px, 2vw, 25px);
-  font-weight: 800;
-  box-shadow: 2px 3px 0 #0b2545;
-}
-.question-column button:disabled {
-  background: #e8e8e4;
-  opacity: 0.6;
-}
-.category-strip {
-  background: var(--category-color);
-  border-inline: 2px solid #0b2545;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 0;
-}
-.category-strip h3 {
-  font-size: 15px;
-  min-height: 62px;
-  margin: 0;
-  padding: 12px 6px 6px;
-  text-align: center;
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-}
-.category-strip img {
-  width: 100%;
-  height: 190px;
-  object-fit: contain;
-  padding: 10px 3px;
-  flex: 1;
-}
-.category-strip-bottom {
-  height: 14px;
-  width: 100%;
-  background: #0b2545;
-  opacity: 0.16;
-  border-top: 2px solid #0b2545;
-}
-@media (max-width: 1050px) {
-  .board.paired-board {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 18px;
-  }
-}
-@media (max-width: 550px) {
-  .board.paired-board {
-    grid-template-columns: 1fr;
-  }
-  .paired-category {
-    grid-template-columns: 1fr 1.6fr 1fr;
-  }
-  .category-strip img {
-    height: 180px;
-  }
-}
 
 /* Ain Seen visual identity: shared across lobby, questions and admin. */
 :root { --ink:#0b2545; --orange:#2f80ed; --coral:#ff625b; --paper:#fff; --panel:#f0f1f4; color:var(--ink); background:var(--paper); }
@@ -1373,12 +1281,6 @@ main { max-width:1500px; }
 .saved-game > summary { cursor:pointer; display:flex; gap:12px; justify-content:space-between; flex-wrap:wrap; }
 .saved-game > summary small { color:#657080; }
 .saved-round { padding:14px; margin:12px 0; border-radius:12px; background:#f2f8ff; overflow-wrap:anywhere; }
-.paired-category { border:1px solid #d9dee7; box-shadow:0 8px 22px #0b254512; border-radius:20px; }
-.category-strip { background:#d5eaf5; border-inline:1px solid #d9dee7; }
-.category-strip img { object-fit:cover; padding:0; height:auto; min-height:130px; }
-.category-strip h3 { color:#fff; background:#2f8dff; width:100%; min-height:54px; padding:10px 6px; }
-.category-strip-bottom { display:none; }
-.question-column button { border:1px solid #7eaee8; color:#146edb; background:#f0f7ff; box-shadow:none; }
 .score { border-radius:20px; box-shadow:none; border:1px solid #e5e8f0; }
 .score.red { background:#bd3540; color:#fff; }.score.blue { background:#205cb5; color:#fff; }
 .team-setup { display:flex; flex-wrap:wrap; align-items:end; gap:12px; margin:12px 0; }
@@ -1676,14 +1578,6 @@ body:has(.new-categories) .resume-match { top:12px; bottom:auto; }
 .floor-option input { width:22px; height:22px; margin:0; flex:0 0 auto; }
 .member-row .kick { color:#b42318; }
 
-/* Question count: a category has one to four columns of questions (3, 6, 9 or 12 in all). */
-.paired-category { grid-template-columns: repeat(var(--slots-left, 1), minmax(54px, 1fr)) minmax(100px, 1.7fr) repeat(var(--slots-right, 1), minmax(54px, 1fr)); }
-.paired-category.slots-1 { grid-template-columns: minmax(54px, 1fr) minmax(100px, 1.7fr); }
-.question-column > i { display: block; min-height: 56px; }
-.board.paired-board.wide-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.wide-cards .question-column { padding: 8px 5px; gap: 8px; }
-@media (max-width: 760px) { .board.paired-board.wide-cards { grid-template-columns: 1fr; } }
-@media (max-width: 550px) { .paired-category { grid-template-columns: repeat(var(--slots-left, 1), minmax(40px, 1fr)) minmax(80px, 1.4fr) repeat(var(--slots-right, 1), minmax(40px, 1fr)); } .paired-category.slots-1 { grid-template-columns: 1fr 1.6fr; } .question-column button { font-size: 17px; } }
 .question-count { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .question-count > span { font-weight: 800; }
 .question-count .view-switch { margin: 0; }
@@ -1771,8 +1665,6 @@ button.score > b, button.score > strong, button.score > small { display:block; }
 .score-editor label { margin:0; }
 .score-steps { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }
 .score-steps button { margin:0; padding:10px 4px; }
-.question-column button.done { background:#e8e8e4; color:#5b6472; box-shadow:none; opacity:.75; }
-.wide-cards .paired-category:is(.slots-5,.slots-6,.slots-7,.slots-8) { grid-column:1/-1; }
 .nominee-note { padding:12px 16px; border-radius:14px; background:#fff3cf; font-weight:800; }
 .nominees { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
 .nominees > b { flex-basis:100%; }
@@ -1941,8 +1833,6 @@ button.heart-mark { right:auto; left:0; }
 .cup-champion p { font-size:20px; font-weight:800; }
 @media (prefers-reduced-motion:reduce) { .cup-pair .cup-place.filled { animation:none; } }
 /* Changing a category that was not opened */
-.category-strip { position:relative; }
-.category-strip .swap-category { position:absolute; bottom:8px; inset-inline-end:8px; display:grid; place-items:center; width:40px; height:40px; min-height:0; margin:0; padding:0; border:2px solid #0b2545; border-radius:50%; background:#fff; color:#0b2545; box-shadow:0 2px 6px #0b254540; }
 .swap-request { text-align:center; border:2px solid #2f80ed; } .swap-request p { margin:0 0 10px; font-weight:700; } .swap-request .consent-actions { justify-content:center; }
 .swap-picker .category-choice small { display:block; }
 /* The record of the points */

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  cellTakers,
   createGame,
   transition,
   parseQuestions,
@@ -12,6 +13,7 @@ import {
 } from "../src/engine.ts";
 import { readFileSync } from "node:fs";
 import { categories } from "../src/catalog.ts";
+import { project } from "../src/protocol.ts";
 const questions = parseQuestions(
   JSON.parse(
     readFileSync(new URL("../src/questions.json", import.meta.url), "utf8"),
@@ -112,6 +114,22 @@ test("undoing an answered question returns its points, double and helpers, and a
   assert.equal(cell.status, "available");
   assert.notEqual(cell.question.id, asked);
   assert.equal(cell.question.points, 200);
+});
+test("an answered question tells who took it, on this device and to the players of a room", () => {
+  for (const taker of ["red", "blue", null] as const) {
+    let s = createGame(questions, ["أ", "ب"], 42, { turnSeconds: 20 });
+    const cellId = s.cells[0]!.id;
+    s = transition(s, { type: "SELECT_CELL", team: s.turn, cellId }, 0);
+    s = transition(s, { type: "REVEAL_QUESTION" }, 0);
+    s = transition(settle(s, taker), { type: "RESOLVE_ROUND" }, 200);
+    // A correction made from the board does not change who took the question.
+    s = transition(s, { type: "CORRECT_SCORE", team: other(taker ?? "red"), score: 5000 }, 201);
+    assert.equal(cellTakers(s).get(cellId), taker);
+    const seen = project(s, "viewer")!;
+    assert.equal(seen.cells.find((c) => c.id === cellId)!.taker, taker);
+    assert.ok(seen.cells.every((c) => c.id === cellId || !("taker" in c)));
+    assert.equal(cellTakers(transition(s, { type: "UNDO_CELL", cellId }, 202)).size, 0);
+  }
 });
 test("the time can be stopped by hand and goes on from where it was", () => {
   let s = transition(main(), { type: "PAUSE_TIMER", paused: true }, 5000);

@@ -5,6 +5,7 @@ import { useCountry } from "./Country";
 import { countries } from "./category-kinds";
 import { useAccountLibrary } from "./account";
 import { CategorySections } from "./CategoryGroups";
+import { Ladder } from "./Spools";
 import { ListDialog } from "./ListDialog";
 import { DrawFilter } from "./DrawFilter";
 import { fitExcluded, keepExcluded, storedExcluded } from "./draw-filter";
@@ -145,6 +146,7 @@ export function CategoryPicker({
       <div className="picker-layout">
         <div className="picker-main">
           <CategorySections
+            spools
             selected={value}
             gridClass="category-choices"
             favorites={{ choices: hearts.choices, card: (c) => card(c.id, c.name.replace(/ \([A-Za-z0-9 ]+\)$/, ""), choiceImage(c), "") }}
@@ -172,27 +174,13 @@ export function CategoryPicker({
                           // A child that matches the search or the filter opens its parent even when the parent itself does not.
                           const isOpen = expanded.includes(choice.id) || hasChosen || (!e.parentShown && e.shownChildren.length > 0);
                           const toggle = () => setExpanded(isOpen ? expanded.filter((x) => x !== choice.id) : [...expanded, choice.id]);
+                          // A search that finds only specialised ones hangs them by themselves.
+                          if (!e.parentShown) return <Fragment key={choice.id}>{e.shownChildren.map((c) => card(c.id, c.name, choiceImage(c), "list-choice"))}</Fragment>;
                           return (
-                            <Fragment key={choice.id}>
-                              {e.parentShown ? (
-                                <div className="challenge-cell">
-                                  {card(choice.id, choice.name, choiceImage(choice), "list-choice", choice.id === mimeGeneral.id ? "كلمات من الحياة اليومية، ومعها كلمات كل تصنيفات بدون صوت" : undefined)}
-                                  {kids.length > 0 && (
-                                    <button type="button" className="challenge-expand" aria-expanded={isOpen} onClick={toggle}>
-                                      {isOpen ? "▴ إخفاء" : "▾ تصنيفات"} {choice.id === mimeGeneral.id ? "بدون صوت" : choice.name} ({kids.length.toLocaleString("ar-SA")})
-                                    </button>
-                                  )}
-                                </div>
-                              ) : null}
-                              {kids.length > 0 && isOpen && (
-                                <div className="challenge-nested">
-                                  <p>{choice.name} · تصنيفات متخصصة</p>
-                                  <div className="category-choices list-choices">
-                                    {(e.parentShown ? kids : e.shownChildren).map((c) => card(c.id, c.name, choiceImage(c), "list-choice"))}
-                                  </div>
-                                </div>
-                              )}
-                            </Fragment>
+                            <div className="challenge-cell" key={choice.id}>
+                              {card(choice.id, choice.name, choiceImage(choice), "list-choice", choice.id === mimeGeneral.id ? "كلمات من الحياة اليومية، ومعها كلمات كل تصنيفات بدون صوت" : undefined)}
+                              {kids.length > 0 && <Ladder label={`تصنيفات ${choice.id === mimeGeneral.id ? "بدون صوت" : choice.name}`} open={isOpen} chosen={hasChosen} onToggle={toggle} cards={kids.map((c) => card(c.id, c.name, choiceImage(c), "list-choice"))} />}
+                            </div>
                           );
                         })}
                       </div>)}
@@ -273,11 +261,13 @@ export function CategoryPicker({
 
   function soonCard(c: { id: string; name: string; image: string }) {
     return (
-      <button type="button" key={c.id} className="category-choice upcoming" disabled title="تُفتح بعد اكتمالها">
-        <img src={coverUrl(c.image)} alt="" loading="lazy" width="100" height="100" />
-        <span>{c.name}</span>
-        <b>قريبًا</b>
-      </button>
+      <div className="trial-cell" key={c.id}>
+        <button type="button" className="category-choice upcoming" disabled title="تُفتح بعد اكتمالها">
+          <img src={coverUrl(c.image)} alt="" loading="lazy" width="100" height="100" />
+          <span>{c.name}</span>
+          <b>قريبًا</b>
+        </button>
+      </div>
     );
   }
 

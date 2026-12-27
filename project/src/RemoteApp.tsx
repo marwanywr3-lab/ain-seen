@@ -815,7 +815,7 @@ function Room({
                 </section>
               )}
               <GameBoard
-                cells={s.cells} enabled={can(s.turn) && connected && !r.paused}
+                cells={s.cells} teams={s.teams} enabled={can(s.turn) && connected && !r.paused}
                 onSelect={(cellId) => command({ type: "SELECT_CELL", team: s.turn, cellId })}
                 onSwap={mayswap && connected && !r.paused && !s.swap ? setSwapping : undefined}
               />
