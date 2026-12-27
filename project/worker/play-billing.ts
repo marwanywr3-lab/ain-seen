@@ -111,7 +111,7 @@ export async function claimPurchase(db: D1Database, play: PlayApi, userId: strin
   if (!before) {
     // Not marked as used, so Google returns the money by itself within three days.
     const account = await db.prepare("SELECT blocked FROM play_accounts WHERE user_id=?").bind(userId).first<{ blocked: number }>();
-    if (account?.blocked) return { ok: false, status: 403, error: "الشراء موقوف لهذا الحساب بسبب تكرار الاسترداد، ويعيد Google مبلغ هذا الشراء تلقائيًا. للمراجعة راسل general@marwanbarbood.com" };
+    if (account?.blocked) return { ok: false, status: 403, error: "الشراء موقوف لهذا الحساب بسبب تكرار الاسترداد، ويعيد Google مبلغ هذا الشراء تلقائيًا. للمراجعة راسل barboodmarwan@gmail.com" };
   }
   const games = product.games * Math.max(1, line.productOfferDetails?.quantity ?? 1);
   // One transaction: the purchase, the debt it pays, and the games that remain of it.
