@@ -21,16 +21,26 @@ const run = (rows) => {
     sleep(attempt * 10000);
   }
 };
-const BATCH = 40;
-for (let offset = 0; offset < questions.length; offset += BATCH) {
-  const rows = questions.slice(offset, offset + BATCH).map((q) => {
-    const payload = JSON.stringify(q);
-    const created = Date.now();
-    return "INSERT INTO questions(id,category_id,category,points,payload,status,source,created_at,updated_at) VALUES(" +
-      Number(q.id) + "," + sql(q.categoryId) + "," + sql(q.category) + "," +
-      Number(q.points) + "," + sql(payload) + ",'legacy','bank'," +
-      created + "," + created + ") ON CONFLICT(id) DO NOTHING;";
-  }).join("\n");
-  run(rows);
-  console.log("Imported " + Math.min(offset + BATCH, questions.length) + " / " + questions.length);
+// One command line holds at most 128 KB on Linux, so a batch closes by size as well as by count.
+const BATCH = 40, MAX_BYTES = 90_000;
+let batch = [], size = 0, done = 0;
+const flush = () => {
+  if (!batch.length) return;
+  run(batch.join("\n"));
+  done += batch.length;
+  batch = [];
+  size = 0;
+  console.log("Imported " + done + " / " + questions.length);
+};
+for (const q of questions) {
+  const created = Date.now();
+  const row = "INSERT INTO questions(id,category_id,category,points,payload,status,source,created_at,updated_at) VALUES(" +
+    Number(q.id) + "," + sql(q.categoryId) + "," + sql(q.category) + "," +
+    Number(q.points) + "," + sql(JSON.stringify(q)) + ",'legacy','bank'," +
+    created + "," + created + ") ON CONFLICT(id) DO NOTHING;";
+  const bytes = Buffer.byteLength(row) + 1;
+  if (batch.length === BATCH || size + bytes > MAX_BYTES) flush();
+  batch.push(row);
+  size += bytes;
 }
+flush();
