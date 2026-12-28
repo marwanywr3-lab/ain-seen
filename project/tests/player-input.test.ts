@@ -134,7 +134,7 @@ test("the pictures replace the written questions, which only apps without pictur
   db.prepare("INSERT INTO category_trials(category_id,question_id,updated_at) VALUES('c01',300001,1)").run();
   db.exec("PRAGMA foreign_keys=ON");
   db.exec(sql("0038_pictures_and_states.sql"));
-  db.exec(sql("0052_hints.sql"));
+  for (const name of ["0052_hints.sql", "0062_more_hints_a.sql", "0063_more_hints_b.sql", "0064_more_hints_c.sql", "0065_more_hints_d.sql", "0066_more_hints_e.sql", "0067_more_hints_f.sql", "0068_more_hints_g.sql", "0069_more_hints_h.sql"]) db.exec(sql(name));
   const bundled = parseQuestions(JSON.parse(readFileSync(new URL("../src/questions.json", import.meta.url), "utf8")));
   const stored = (db.prepare("SELECT payload FROM questions WHERE category_id IN ('c01','c21','c22','c96') AND source='bank' ORDER BY id").all() as { payload: string }[]).map((r) => JSON.parse(r.payload));
   assert.deepEqual(stored, bundled.filter((x) => ["c01", "c21", "c22", "c96"].includes(x.categoryId)).sort((a, b) => a.id - b.id));

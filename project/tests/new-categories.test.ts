@@ -102,7 +102,7 @@ test("editing a map or a result question in the panel keeps what the form does n
   }
 });
 test("the migrations bring every new question, in statements the database accepts", () => {
-  const files = readdirSync(at("migrations/")).filter((f) => /^00(5[2-9])_/.test(f));
+  const files = readdirSync(at("migrations/")).filter((f) => /^00(5[2-9]|70)_/.test(f));
   const sql = files.map((f) => readFileSync(at(`migrations/${f}`), "utf8")).join("\n");
   const stored = new Set([...sql.matchAll(/^\((\d+),'/gm)].map((m) => Number(m[1])));
   for (const q of added) assert.ok(stored.has(q.id), String(q.id));
