@@ -93,7 +93,7 @@ test("the migrations bring the stored bank to the bundled one and leave the owne
   const edited = [leaving[0]!, changing[0]!];
   for (const id of [...leaving, ...changing]) put.run(id, JSON.stringify({ id }), edited.includes(id) ? 7 : 0);
   db.exec("PRAGMA foreign_keys=ON");
-  for (const name of ["0049_part_two_changes.sql", "0050_part_two_questions_a.sql", "0051_part_two_questions_b.sql", "0052_hints.sql"]) db.exec(read(`../migrations/${name}`));
+  for (const name of ["0049_part_two_changes.sql", "0050_part_two_questions_a.sql", "0051_part_two_questions_b.sql", "0052_hints.sql", "0062_more_hints_a.sql", "0063_more_hints_b.sql", "0064_more_hints_c.sql", "0065_more_hints_d.sql", "0066_more_hints_e.sql", "0067_more_hints_f.sql", "0068_more_hints_g.sql", "0069_more_hints_h.sql"]) db.exec(read(`../migrations/${name}`));
   const rows = db.prepare("SELECT id,category_id,points,payload FROM questions ORDER BY id").all() as { id: number; category_id: string; points: number; payload: string }[];
   const wanted = new Map(raw.map((q) => [q.id, q]));
   for (const row of rows) {

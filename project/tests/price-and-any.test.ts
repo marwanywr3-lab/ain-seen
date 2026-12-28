@@ -164,11 +164,11 @@ test("the second content migration brings the stored bank to the bundled one, an
   // Part 2 changed some of them again.
   db.exec(read("../migrations/0049_part_two_changes.sql"));
   // Then the hints were cleaned, and letters and zoomed animals joined.
-  for (const name of ["0052_hints.sql", "0053_new_categories_a.sql", "0054_new_categories_b.sql"]) db.exec(read(`../migrations/${name}`));
+  for (const name of ["0052_hints.sql", "0053_new_categories_a.sql", "0054_new_categories_b.sql", "0061_story_questions.sql", "0062_more_hints_a.sql", "0063_more_hints_b.sql", "0064_more_hints_c.sql", "0065_more_hints_d.sql", "0066_more_hints_e.sql", "0067_more_hints_f.sql", "0068_more_hints_g.sql", "0069_more_hints_h.sql"]) db.exec(read(`../migrations/${name}`));
   const stored = (where: string) => (db.prepare(`SELECT payload FROM questions WHERE ${where} ORDER BY id`).all() as { payload: string }[]).map((r) => JSON.parse(r.payload));
   // Categories that became pictures only later on have no written questions left in the bundled bank.
   const picturesOnly = new Set(bank.filter((q) => q.id > 340000 && q.id < 350000).map((q) => q.categoryId));
-  assert.deepEqual(stored("source='bank' AND id>331000 AND id<340000").filter((q: { categoryId: string }) => !picturesOnly.has(q.categoryId)), JSON.parse(read("../src/questions.json")).filter((q: { id: number }) => q.id > 331000 && q.id < 340000).sort((a: { id: number }, b: { id: number }) => a.id - b.id));
+  assert.deepEqual(stored("source='bank' AND status<>'rejected' AND id>331000 AND id<340000").filter((q: { categoryId: string }) => !picturesOnly.has(q.categoryId)), JSON.parse(read("../src/questions.json")).filter((q: { id: number }) => q.id > 331000 && q.id < 340000).sort((a: { id: number }, b: { id: number }) => a.id - b.id));
   const special = JSON.parse(JSON.stringify(bundledSpecials().filter((q) => ["letters-ar", "letters-en", "any", "zoom-animals"].includes(q.categoryId)).sort((a, b) => a.id - b.id)));
   assert.deepEqual(stored("id>=900000"), special);
   assert.deepEqual(stored("id=301128")[0], JSON.parse(JSON.stringify(moved)));
