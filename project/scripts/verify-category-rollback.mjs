@@ -11,6 +11,6 @@ export function verifyCategoryRollback(published, local) {
   const actual = new Map(published.map((q) => [q.id, q]));
   for (const expected of local.filter((q) => q.categoryId === 'c48' && q.points > 200)) {
     const row = actual.get(expected.id);
-    if (row && (row.question !== expected.question || row.answer !== expected.answer)) throw Error(`Story question ${expected.id} was not restored`);
+    if (row && (row.question !== expected.question || row.answer !== expected.answer)) throw Error(`Story question ${expected.id}: ${row.question} | ${row.answer}`);
   }
 }
