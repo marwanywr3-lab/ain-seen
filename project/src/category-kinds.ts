@@ -10,14 +10,14 @@ export const builtInSubcategories: ReadonlySet<string> = new Set([
   "c39", "c40", "c41", "c44", "c45", "c46", "c57", "c58", "c59", "c61", "c62", "c93",
   // Football: one league, club, player or kind of line-up
   "c107", "c108", "c109", "c110", "c111", "c112", "c113", "c114", "c115", "c116", "c117", "c118", "c119", "c120", "c121", "c122", "c123", "c124", "c128", "c129",
-  // The two parts of «طب»
-  "c98", "c99",
+  // Foods under their source materials
+  "c136",
   // The specialised categories nested under a general challenge
   "zoom-animals", "mime-series", "mime-anime", "mime-football", "mime-movies", "mime-games",
 ]);
 /** The general category a bundled secondary one belongs to. A general one with two of them or more asks their questions too. */
 export const builtInParents: Readonly<Record<string, string>> = {
-  c98: "c100", c99: "c100",
+  c136: "c135",
   c57: "c107", c58: "c107", c59: "c107", c108: "c107",
   c115: "c114", c116: "c114", c117: "c114",
   c119: "c118", c120: "c118", c121: "c118",

@@ -830,7 +830,7 @@
   {
     "id": "c100",
     "name": "طب",
-    "description": "طب",
+    "description": "أسئلة الطب للمتخصصين فقط",
     "iconId": "category-v3-100",
     "icon": "redesign/categories/c100.webp",
     "presentation": "text",
@@ -838,21 +838,12 @@
   },
   {
     "id": "c98",
-    "name": "طب (عام)",
-    "description": "طب (عام)",
+    "name": "جسم الإنسان",
+    "description": "معلومات عامة عن جسم الإنسان لا تشترط التخصص",
     "iconId": "category-v3-98",
     "icon": "redesign/categories/c98.webp",
     "presentation": "text",
     "accent": "#cbf7ef"
-  },
-  {
-    "id": "c99",
-    "name": "طب (متخصصين)",
-    "description": "طب (متخصصين)",
-    "iconId": "category-v3-99",
-    "icon": "redesign/categories/c99.webp",
-    "presentation": "text",
-    "accent": "#cbeef7"
   },
   {
     "id": "c101",
@@ -1159,5 +1150,156 @@
     "icon": "redesign/categories/c134.webp",
     "presentation": "text",
     "accent": "#f8dcc6"
+  },
+  {
+    "id": "c135",
+    "name": "مما يصنع؟",
+    "description": "مما يصنع؟",
+    "iconId": "category-c135",
+    "icon": "redesign/categories/c02.webp",
+    "presentation": "text",
+    "group": "knowledge",
+    "image": "./redesign/categories/c02.webp"
+  },
+  {
+    "id": "c136",
+    "name": "مما يصنع أكل",
+    "description": "مما يصنع أكل",
+    "iconId": "category-c136",
+    "icon": "redesign/categories/c02.webp",
+    "presentation": "text",
+    "group": "knowledge",
+    "parent": "c135",
+    "image": "./redesign/categories/c02.webp"
+  },
+  {
+    "id": "c137",
+    "name": "اختصارات إنجليزي",
+    "description": "اختصارات إنجليزي",
+    "iconId": "category-c137",
+    "icon": "redesign/categories/c02.webp",
+    "presentation": "text",
+    "group": "knowledge",
+    "image": "./redesign/categories/c02.webp"
+  },
+  {
+    "id": "c138",
+    "name": "علم الفضاء",
+    "description": "الكواكب والنجوم والمجرات والظواهر الفلكية، دون أسماء أجرام مكونة من أرقام وحروف أو أسماء علماء شديدي التخصص.",
+    "iconId": "category-c138",
+    "icon": "redesign/categories/c02.webp",
+    "presentation": "text",
+    "group": "science",
+    "image": "./redesign/categories/c02.webp"
+  },
+  {
+    "id": "c139",
+    "name": "العلوم",
+    "description": "العلوم",
+    "iconId": "category-c139",
+    "icon": "redesign/categories/c02.webp",
+    "presentation": "text",
+    "group": "science",
+    "image": "./redesign/categories/c02.webp"
+  },
+  {
+    "id": "c140",
+    "name": "حروف مبعثرة",
+    "description": "حروف مبعثرة",
+    "iconId": "category-c140",
+    "icon": "redesign/categories/c02.webp",
+    "presentation": "text",
+    "group": "challenges",
+    "image": "./redesign/categories/c02.webp"
+  },
+  {
+    "id": "c141",
+    "name": "ضد الكلمة",
+    "description": "ضد الكلمة",
+    "iconId": "category-c141",
+    "icon": "redesign/categories/c02.webp",
+    "presentation": "text",
+    "group": "challenges",
+    "image": "./redesign/categories/c02.webp"
+  },
+  {
+    "id": "c142",
+    "name": "جوامع الكلم",
+    "description": "جوامع الكلم",
+    "iconId": "category-c142",
+    "icon": "redesign/categories/c02.webp",
+    "presentation": "text",
+    "group": "challenges",
+    "image": "./redesign/categories/c02.webp"
+  },
+  {
+    "id": "c143",
+    "name": "الهندسة الكهربائية",
+    "description": "الهندسة الكهربائية",
+    "iconId": "category-c143",
+    "icon": "redesign/categories/c02.webp",
+    "presentation": "text",
+    "group": "university",
+    "image": "./redesign/categories/c02.webp"
+  },
+  {
+    "id": "c144",
+    "name": "الهندسة الميكانيكية",
+    "description": "الهندسة الميكانيكية",
+    "iconId": "category-c144",
+    "icon": "redesign/categories/c02.webp",
+    "presentation": "text",
+    "group": "university",
+    "image": "./redesign/categories/c02.webp"
+  },
+  {
+    "id": "c145",
+    "name": "هندسة الطيران",
+    "description": "هندسة الطيران",
+    "iconId": "category-c145",
+    "icon": "redesign/categories/c02.webp",
+    "presentation": "text",
+    "group": "university",
+    "image": "./redesign/categories/c02.webp"
+  },
+  {
+    "id": "c146",
+    "name": "علوم الحاسب",
+    "description": "علوم الحاسب",
+    "iconId": "category-c146",
+    "icon": "redesign/categories/c02.webp",
+    "presentation": "text",
+    "group": "university",
+    "image": "./redesign/categories/c02.webp"
+  },
+  {
+    "id": "c147",
+    "name": "إدارة الأعمال",
+    "description": "إدارة الأعمال",
+    "iconId": "category-c147",
+    "icon": "redesign/categories/c02.webp",
+    "presentation": "text",
+    "group": "university",
+    "image": "./redesign/categories/c02.webp"
+  },
+  {
+    "id": "c148",
+    "name": "المحاسبة",
+    "description": "المحاسبة",
+    "iconId": "category-c148",
+    "icon": "redesign/categories/c02.webp",
+    "presentation": "text",
+    "group": "university",
+    "image": "./redesign/categories/c02.webp"
+  },
+  {
+    "id": "c149",
+    "name": "من أنا",
+    "description": "من أنا",
+    "iconId": "category-c149",
+    "icon": "redesign/categories/c02.webp",
+    "presentation": "text",
+    "group": "challenges",
+    "image": "./redesign/categories/c02.webp"
   }
 ]

@@ -96,6 +96,11 @@ function careerHint({ game, remaining, me }: StageProps): string | undefined {
 /** «التلميح»: offered to the question's owners for half of the points; once taken everybody sees it. */
 function Hint({ game: s, disabled, can, host, dispatch }: StageProps) {
   const q = s.current;
+  if (q?.identityClues) return <div className="hint-card">
+    <ol>{q.identityClues.slice(0, s.identityHints ?? 0).map((clue, i) => <li key={i}>{clue}</li>)}</ol>
+    <p>قيمة الإجابة الآن {ar(q.points * (s.double ? 2 : 1) * (1 - (s.identityHints ?? 0) * 0.75 / ((q.identityTotal ?? q.identityClues.length) || 1)))} نقطة</p>
+    {s.phase === "MAIN" && (can(s.turn) || host) && (s.identityHints ?? 0) < (q.identityTotal ?? q.identityClues.length) && <button disabled={disabled} onClick={() => dispatch({ type: "USE_HINT", team: s.turn })}>إظهار التلميح التالي</button>}
+  </div>;
   if (!q || !s.hintLimit || !hasHint(q)) return null;
   if (s.hinted) return <p role="status" className="hint-card"><b>💡 التلميح:</b> {q.hint}</p>;
   if (s.phase !== "MAIN" || s.suddenDeath || s.picks?.[s.turn]?.length || s.moves?.length || !(can(s.turn) || host)) return null;

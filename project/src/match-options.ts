@@ -8,6 +8,7 @@ import {
 export type MatchOptions = Omit<MatchSettings, "categoryIds" | "auto" | "phones" | "asked">;
 export const defaultOptions: MatchOptions = {
   turnSeconds: DEFAULT_TURN_SECONDS,
+  identitySeconds: 60,
   reboundSeconds: REBOUND_SECONDS.initial,
   friendSeconds: FRIEND_SECONDS.initial,
   mimeSeconds: DEFAULT_MIME_SECONDS,
@@ -27,7 +28,8 @@ export const defaultOptions: MatchOptions = {
   listOptions: {},
 };
 export const TURN_RANGE = { min: 20, max: 120 } as const;
-const checks: { [K in keyof MatchOptions]: (v: unknown) => boolean } = {
+const checks: { [K in keyof MatchOptions]-?: (v: unknown) => boolean } = {
+  identitySeconds: (v) => v === undefined || inRange(v, TURN_RANGE),
   turnSeconds: (v) => inRange(v, TURN_RANGE),
   reboundSeconds: (v) => inRange(v, REBOUND_SECONDS),
   friendSeconds: (v) => inRange(v, FRIEND_SECONDS),

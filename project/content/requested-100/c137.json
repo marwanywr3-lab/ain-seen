@@ -1,0 +1,430 @@
+{
+  "kind": "acronym",
+  "rows": [
+    [
+      "IT",
+      "تقنية المعلومات",
+      "Information Technology"
+    ],
+    [
+      "AI",
+      "تقنية الذكاء الاصطناعي",
+      "Artificial Intelligence"
+    ],
+    [
+      "URL",
+      "عناوين الويب",
+      "Uniform Resource Locator"
+    ],
+    [
+      "WWW",
+      "الويب",
+      "World Wide Web"
+    ],
+    [
+      "LAN",
+      "شبكات الحاسب المحلية",
+      "Local Area Network"
+    ],
+    [
+      "WAN",
+      "شبكات الحاسب الواسعة",
+      "Wide Area Network"
+    ],
+    [
+      "OS",
+      "برمجيات الحاسب",
+      "Operating System"
+    ],
+    [
+      "SSD",
+      "تخزين بيانات الحاسب",
+      "Solid State Drive"
+    ],
+    [
+      "HDD",
+      "تخزين بيانات الحاسب",
+      "Hard Disk Drive"
+    ],
+    [
+      "GPU",
+      "معالجة الرسوميات",
+      "Graphics Processing Unit"
+    ],
+    [
+      "ROM",
+      "ذاكرة الحاسب",
+      "Read-Only Memory"
+    ],
+    [
+      "LCD",
+      "تقنية الشاشات",
+      "Liquid Crystal Display"
+    ],
+    [
+      "LED",
+      "تقنية الإضاءة",
+      "Light-Emitting Diode"
+    ],
+    [
+      "HDMI",
+      "توصيلات الصوت والصورة",
+      "High-Definition Multimedia Interface"
+    ],
+    [
+      "UI",
+      "تصميم البرمجيات",
+      "User Interface"
+    ],
+    [
+      "UX",
+      "تصميم المنتجات الرقمية",
+      "User Experience"
+    ],
+    [
+      "CEO",
+      "مناصب إدارة الشركات",
+      "Chief Executive Officer"
+    ],
+    [
+      "CFO",
+      "مناصب إدارة الشركات",
+      "Chief Financial Officer"
+    ],
+    [
+      "COO",
+      "مناصب إدارة الشركات",
+      "Chief Operating Officer"
+    ],
+    [
+      "CTO",
+      "مناصب إدارة الشركات",
+      "Chief Technology Officer"
+    ],
+    [
+      "KPI",
+      "قياس الأداء المؤسسي",
+      "Key Performance Indicator"
+    ],
+    [
+      "B2B",
+      "التعاملات التجارية بين الشركات",
+      "Business to Business"
+    ],
+    [
+      "B2C",
+      "التجارة بين الشركات والمستهلكين",
+      "Business to Consumer"
+    ],
+    [
+      "CRM",
+      "إدارة علاقات العملاء",
+      "Customer Relationship Management"
+    ],
+    [
+      "ERP",
+      "أنظمة إدارة المؤسسات",
+      "Enterprise Resource Planning"
+    ],
+    [
+      "IPO",
+      "طرح الشركات في الأسواق المالية",
+      "Initial Public Offering"
+    ],
+    [
+      "EPS",
+      "التحليل المالي للأسهم",
+      "Earnings Per Share"
+    ],
+    [
+      "NPV",
+      "تقييم المشروعات الاستثمارية",
+      "Net Present Value"
+    ],
+    [
+      "IRR",
+      "تقييم المشروعات الاستثمارية",
+      "Internal Rate of Return"
+    ],
+    [
+      "ROA",
+      "تحليل العائد المالي",
+      "Return on Assets"
+    ],
+    [
+      "ROE",
+      "تحليل العائد على حقوق الملكية",
+      "Return on Equity"
+    ],
+    [
+      "COGS",
+      "المحاسبة عن تكلفة المبيعات",
+      "Cost of Goods Sold"
+    ],
+    [
+      "GAAP",
+      "معايير المحاسبة الأمريكية",
+      "Generally Accepted Accounting Principles"
+    ],
+    [
+      "IFRS",
+      "معايير التقارير المالية الدولية",
+      "International Financial Reporting Standards"
+    ],
+    [
+      "VAT",
+      "الضرائب",
+      "Value Added Tax"
+    ],
+    [
+      "CPI",
+      "مؤشرات الأسعار في الاقتصاد",
+      "Consumer Price Index"
+    ],
+    [
+      "PPP",
+      "مقارنة القوة الشرائية في الاقتصاد",
+      "Purchasing Power Parity"
+    ],
+    [
+      "GNP",
+      "الاقتصاد الكلي",
+      "Gross National Product"
+    ],
+    [
+      "IMF",
+      "المؤسسات المالية الدولية",
+      "International Monetary Fund"
+    ],
+    [
+      "WTO",
+      "المنظمات التجارية الدولية",
+      "World Trade Organization"
+    ],
+    [
+      "WHO",
+      "المنظمات الصحية الدولية",
+      "World Health Organization"
+    ],
+    [
+      "UN",
+      "المنظمات الدولية",
+      "United Nations"
+    ],
+    [
+      "UNESCO",
+      "المنظمات الدولية للتربية والثقافة",
+      "United Nations Educational, Scientific and Cultural Organization"
+    ],
+    [
+      "UNICEF",
+      "منظمات رعاية الطفولة عند تأسيس المنظمة",
+      "United Nations International Children's Emergency Fund"
+    ],
+    [
+      "NASA",
+      "وكالات الفضاء الأمريكية",
+      "National Aeronautics and Space Administration"
+    ],
+    [
+      "ESA",
+      "وكالات الفضاء الأوروبية",
+      "European Space Agency"
+    ],
+    [
+      "ISS",
+      "مشروعات الفضاء",
+      "International Space Station"
+    ],
+    [
+      "UAE",
+      "أسماء الدول",
+      "United Arab Emirates"
+    ],
+    [
+      "UK",
+      "أسماء الدول",
+      "United Kingdom"
+    ],
+    [
+      "USA",
+      "أسماء الدول",
+      "United States of America"
+    ],
+    [
+      "EU",
+      "التكتلات الإقليمية",
+      "European Union"
+    ],
+    [
+      "ASEAN",
+      "التكتلات الإقليمية في آسيا",
+      "Association of Southeast Asian Nations"
+    ],
+    [
+      "OPEC",
+      "منظمات الدول المصدرة للنفط",
+      "Organization of the Petroleum Exporting Countries"
+    ],
+    [
+      "GCC",
+      "التعاون الإقليمي الخليجي",
+      "Gulf Cooperation Council"
+    ],
+    [
+      "IOC",
+      "اللجان الرياضية الدولية",
+      "International Olympic Committee"
+    ],
+    [
+      "NBA",
+      "دوريات كرة السلة الأمريكية",
+      "National Basketball Association"
+    ],
+    [
+      "NFL",
+      "دوريات كرة القدم الأمريكية",
+      "National Football League"
+    ],
+    [
+      "F1",
+      "رياضة سباق السيارات",
+      "Formula One"
+    ],
+    [
+      "DIY",
+      "الأعمال اليدوية",
+      "Do It Yourself"
+    ],
+    [
+      "FAQ",
+      "صفحات الدعم والمساعدة",
+      "Frequently Asked Questions"
+    ],
+    [
+      "FYI",
+      "المراسلات المهنية",
+      "For Your Information"
+    ],
+    [
+      "ASAP",
+      "طلب إنجاز مهمة بسرعة",
+      "As Soon As Possible"
+    ],
+    [
+      "DOB",
+      "البيانات الشخصية في النماذج",
+      "Date of Birth"
+    ],
+    [
+      "BA",
+      "الدرجات الجامعية",
+      "Bachelor of Arts"
+    ],
+    [
+      "BSc",
+      "الدرجات الجامعية",
+      "Bachelor of Science"
+    ],
+    [
+      "MBA",
+      "الدراسات العليا في الأعمال",
+      "Master of Business Administration"
+    ],
+    [
+      "PhD",
+      "الدرجات العلمية بصيغته الإنجليزية",
+      "Doctor of Philosophy"
+    ],
+    [
+      "GPA",
+      "التقييم الأكاديمي",
+      "Grade Point Average"
+    ],
+    [
+      "STEM",
+      "مجالات التعليم العلمية",
+      "Science, Technology, Engineering and Mathematics"
+    ],
+    [
+      "ESL",
+      "تعليم اللغة الإنجليزية",
+      "English as a Second Language"
+    ],
+    [
+      "TOEFL",
+      "اختبارات اللغة الإنجليزية",
+      "Test of English as a Foreign Language"
+    ],
+    [
+      "IELTS",
+      "اختبارات اللغة الإنجليزية",
+      "International English Language Testing System"
+    ],
+    [
+      "SQL",
+      "لغات قواعد البيانات",
+      "Structured Query Language"
+    ],
+    [
+      "CSS",
+      "تنسيق صفحات الويب",
+      "Cascading Style Sheets"
+    ],
+    [
+      "JSON",
+      "تبادل البيانات البرمجية",
+      "JavaScript Object Notation"
+    ],
+    [
+      "XML",
+      "لغات ترميز البيانات",
+      "Extensible Markup Language"
+    ],
+    [
+      "CSV",
+      "صيغ الملفات الجدولية",
+      "Comma-Separated Values"
+    ],
+    [
+      "SDK",
+      "أدوات تطوير البرمجيات",
+      "Software Development Kit"
+    ],
+    [
+      "IDE",
+      "برامج تطوير البرمجيات",
+      "Integrated Development Environment"
+    ],
+    [
+      "TCP",
+      "بروتوكولات نقل البيانات",
+      "Transmission Control Protocol"
+    ],
+    [
+      "IP",
+      "بروتوكولات الشبكات",
+      "Internet Protocol"
+    ],
+    [
+      "SMTP",
+      "بروتوكولات البريد الإلكتروني",
+      "Simple Mail Transfer Protocol"
+    ],
+    [
+      "IMAP",
+      "بروتوكولات الوصول للبريد",
+      "Internet Message Access Protocol"
+    ],
+    [
+      "DHCP",
+      "إعداد الشبكات تلقائيًا",
+      "Dynamic Host Configuration Protocol"
+    ],
+    [
+      "NAT",
+      "ترجمة عناوين الشبكات",
+      "Network Address Translation"
+    ]
+  ]
+}

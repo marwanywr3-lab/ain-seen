@@ -1,3 +1,4 @@
+import { requestedBankReadiness } from "./requested-bank-readiness.mjs";
 import { deployedServiceUrl } from "./deployment-result.mjs";
 import { readFile, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
@@ -69,6 +70,7 @@ if (
   bankData.questions.some((q) => ![200, 400, 600].includes(q.points))
 )
   throw Error("Published question database check failed");
+console.log("Published requested category counts", JSON.stringify(requestedBankReadiness(bankData.questions, localBank)));
 await writeFile(
   "deployment-result.json",
   JSON.stringify({ apiUrl }, null, 2) + "\n",

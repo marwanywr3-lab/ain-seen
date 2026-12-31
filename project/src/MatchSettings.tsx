@@ -91,6 +91,7 @@ export function MatchSettings({ options, ids, count, auto = false, disabled = fa
         </>
       )}
       {hasGuess(ids) && <DuelSettings seconds={options.duelSeconds} turn={options.duelTurn} disabled={disabled} onChange={onChange} />}
+      {ids.includes("c149") && <Slider label="وقت من أنا" {...TURN_RANGE} value={options.identitySeconds ?? 60} disabled={disabled} onChange={(identitySeconds) => onChange({ identitySeconds })} />}
       {hasMime(ids) && <ExplainSeconds value={options.mimeSeconds} disabled={disabled} onChange={(mimeSeconds) => onChange({ mimeSeconds })} />}
       {auto
         ? <p className="settings-note">بدون مقدم خارجي: الأسئلة بأربعة خيارات، والصور والقصص تُكتب إجابتها، والنظام يحسب النقاط.</p>
