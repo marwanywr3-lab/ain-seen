@@ -41,12 +41,7 @@ const deployed = spawnSync(
 process.stdout.write(deployed.stdout || "");
 process.stderr.write(deployed.stderr || "");
 if (deployed.status !== 0) process.exit(deployed.status || 1);
-const imported = spawnSync(
-  "node",
-  ["scripts/migrate-question-bank.mjs", "--remote"],
-  { stdio: "inherit", env: { ...process.env, WRANGLER_CONFIG: "wrangler.deploy.json" } },
-);
-if (imported.status !== 0) process.exit(imported.status || 1);
+// The rollback migration restores the existing bank in place, preserving owner edits.
 const apiUrl = deployedServiceUrl(
   (deployed.stdout || "") + "\n" + (deployed.stderr || ""),
   config.name,
