@@ -14,8 +14,11 @@ const run = (rows) => {
     const result = spawnSync("npx", [
       "wrangler", "d1", "execute", db, ...(remote ? ["--remote"] : ["--local"]),
       "--config", config, "--command", rows,
-    ], { stdio: "inherit", env: process.env });
+    ], { encoding: "utf8", maxBuffer: 16 * 1024 * 1024, env: process.env });
     if (result.status === 0) return;
+    if (result.error) console.error(result.error);
+    if (result.stderr) console.error(result.stderr);
+    if (result.stdout) console.error(result.stdout.slice(-4000));
     if (attempt === 5) process.exit(result.status || 1);
     console.log("Batch failed (attempt " + attempt + " of 5), retrying in " + attempt * 10 + "s");
     sleep(attempt * 10000);
