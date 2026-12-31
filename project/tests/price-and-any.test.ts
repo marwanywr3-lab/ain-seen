@@ -142,11 +142,11 @@ test("the letters: a request or a full question, and an answer that starts with 
     }
 });
 
-test("medicine is specialised and human anatomy is independent", () => {
-  for (const id of ["c98", "c100"]) for (const p of POINTS) assert.equal(bank.filter((q) => q.categoryId === id && q.points === p).length, id === "c100" ? 50 : p === 200 ? 34 : 33);
-  assert.ok(categories.some((c) => c.id === "c98" && c.name === "جسم الإنسان"));
+test("«طب» is one category made of the general and the specialised", () => {
+  for (const [id, each] of [["c98", 30], ["c99", 50]] as const) for (const p of POINTS) assert.equal(bank.filter((q) => q.categoryId === id && q.points === p).length, each);
+  assert.ok(categories.some((c) => c.id === "c98" && c.name === "طب (عام)"));
   const s = createGame(bank, ["أ", "ب"], 3, { categoryIds: ["c100"] });
-  assert.ok(s.cells.length > 0 && s.cells.every((c) => c.question.categoryId === "c100"));
+  assert.ok(s.cells.length > 0 && s.cells.every((c) => ["c98", "c99"].includes(c.question.categoryId) || c.question.categoryId === "c100"));
 });
 
 test("the second content migration brings the stored bank to the bundled one, and older apps keep the written supermarket", async () => {
@@ -164,7 +164,7 @@ test("the second content migration brings the stored bank to the bundled one, an
   // Part 2 changed some of them again.
   db.exec(read("../migrations/0049_part_two_changes.sql"));
   // Then the hints were cleaned, and letters and zoomed animals joined.
-  for (const name of ["0052_hints.sql", "0053_new_categories_a.sql", "0054_new_categories_b.sql", "0061_story_questions.sql", "0062_more_hints_a.sql", "0063_more_hints_b.sql", "0064_more_hints_c.sql", "0065_more_hints_d.sql", "0066_more_hints_e.sql", "0067_more_hints_f.sql", "0068_more_hints_g.sql", "0069_more_hints_h.sql", "0071_requested_categories.sql"]) db.exec(read(`../migrations/${name}`));
+  for (const name of ["0052_hints.sql", "0053_new_categories_a.sql", "0054_new_categories_b.sql", "0061_story_questions.sql", "0062_more_hints_a.sql", "0063_more_hints_b.sql", "0064_more_hints_c.sql", "0065_more_hints_d.sql", "0066_more_hints_e.sql", "0067_more_hints_f.sql", "0068_more_hints_g.sql", "0069_more_hints_h.sql"]) db.exec(read(`../migrations/${name}`));
   const stored = (where: string) => (db.prepare(`SELECT payload FROM questions WHERE ${where} ORDER BY id`).all() as { payload: string }[]).map((r) => JSON.parse(r.payload));
   // Categories that became pictures only later on have no written questions left in the bundled bank.
   const picturesOnly = new Set(bank.filter((q) => q.id > 340000 && q.id < 350000).map((q) => q.categoryId));

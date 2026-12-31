@@ -132,10 +132,10 @@ export const inRange = (v: unknown, r: { min: number; max: number; step?: number
   Number.isInteger(v) && Number(v) >= r.min && Number(v) <= r.max && (Number(v) - r.min) % (r.step ?? 1) === 0;
 /** The answering time of a question in the main phase. */
 export const mainSeconds = (
-  s: { turnSeconds?: number; tableSeconds?: number; anySeconds?: number; mimeSeconds?: number; identitySeconds?: number },
-  q: { open?: { kind: string }; mime?: string; identityClues?: string[] } | null,
+  s: { turnSeconds?: number; tableSeconds?: number; anySeconds?: number; mimeSeconds?: number },
+  q: { open?: { kind: string }; mime?: string } | null,
 ) =>
-  q?.identityClues?.length ? (s.identitySeconds ?? 60) : q?.mime
+  q?.mime
     ? (s.mimeSeconds ?? DEFAULT_MIME_SECONDS)
     : q?.open?.kind === "plot"
       ? Math.max(PLOT_SECONDS, s.turnSeconds ?? 20)
@@ -186,8 +186,6 @@ export interface Question {
   options: string[];
   answer: string;
   hint: string;
-  identityClues?: string[];
-  identitySeconds?: number;
   /** Why the answer is right, shown with it. */
   explanation?: string;
   /** «مؤكد»: the admin checked an Islamic question by hand. Kept beside the question, never inside it. */
@@ -346,7 +344,6 @@ export interface GameState {
   hintsUsed?: Record<TeamId, number>;
   /** The owners took the hint of the question on screen: right now brings them half. */
   hinted?: boolean;
-  identityHints?: number;
   /** Hints taken in this round, for giving them back when it is cancelled. */
   roundHints?: number;
   /** Choices struck out on the current question. */
@@ -392,7 +389,6 @@ export interface GameState {
   guessGame?: boolean;
   mimeGame?: boolean;
   mimeSeconds?: number;
-  identitySeconds?: number;
   /** Words already shown, oldest first. */
   guessAsked?: number[];
   /** How many things «إنسان حيوان أيّا كان» asks, for a category that joins later. */
@@ -459,13 +455,12 @@ export const hintsLeft = (s: Pick<GameState, "hintLimit" | "hintsUsed">, team: T
 export const hasHint = (q: { hint?: string; hasHint?: boolean; open?: { kind: string }; guess?: string; mime?: string } | null | undefined): boolean =>
   Boolean(q && (q.hasHint || q.hint?.trim()) && !isShared(q) && !isExplained(q));
 /** What a right answer brings the question's owners. */
-export const identityPoints = (points: number, count: number, total: number): number => points * (1 - Math.min(count, total) * 0.75 / total);
-export const ownerPoints = (s: { double: boolean; hinted?: boolean; guessGame?: boolean; identityHints?: number; current?: { identityClues?: string[]; identityTotal?: number } | null }, points: number): number => s.current?.identityClues?.length ? identityPoints(points * (s.double ? 2 : 1), s.identityHints ?? 0, (s.current.identityTotal ?? s.current.identityClues.length)) : (points * (s.double ? 2 : 1)) / (s.hinted ? 2 : 1);
+export const ownerPoints = (s: { double: boolean; hinted?: boolean; guessGame?: boolean }, points: number): number => (points * (s.double ? 2 : 1)) / (s.hinted ? 2 : 1);
 /** Whether this question is answered by tapping a choice. Guessing, acting, open questions, prices, crosswords and chess moves are not. */
 export const answeredByChoice = (
   s: { choices?: boolean },
-  q: { identityClues?: string[]; options?: string[]; chess?: unknown; cross?: unknown; unit?: string; pin?: unknown; result?: unknown } | null | undefined,
-): boolean => Boolean(s.choices && !q?.identityClues?.length && !q?.chess && !q?.pin && !q?.result && !q?.cross && !q?.unit && q?.options?.length === 4);
+  q: { options?: string[]; chess?: unknown; cross?: unknown; unit?: string; pin?: unknown; result?: unknown } | null | undefined,
+): boolean => Boolean(s.choices && !q?.chess && !q?.pin && !q?.result && !q?.cross && !q?.unit && q?.options?.length === 4);
 export function parseQuestions(input: unknown): Question[] {
   if (!Array.isArray(input) || !input.length)
     throw Error("ملف الأسئلة يجب أن يحتوي مصفوفة غير فارغة");
@@ -801,7 +796,6 @@ export interface MatchSettings {
   reboundSeconds: number;
   friendSeconds: number;
   mimeSeconds: number;
-  identitySeconds?: number;
   tableSeconds: number;
   anySeconds: number;
   anyCount: number;
@@ -829,7 +823,7 @@ export function createGame(
 ): GameState {
   const {
     categoryIds = defaultCategories, turnSeconds = DEFAULT_TURN_SECONDS, reboundSeconds = REBOUND_SECONDS.initial,
-    identitySeconds = 60, friendSeconds = FRIEND_SECONDS.initial, mimeSeconds = DEFAULT_MIME_SECONDS, tableSeconds = TABLE_SECONDS, anySeconds = ANY_SECONDS, anyCount = DEFAULT_ANY_COUNT,
+    friendSeconds = FRIEND_SECONDS.initial, mimeSeconds = DEFAULT_MIME_SECONDS, tableSeconds = TABLE_SECONDS, anySeconds = ANY_SECONDS, anyCount = DEFAULT_ANY_COUNT,
     duelSeconds = DUEL_SECONDS.initial, duelTurn = DUEL_TURN.initial, questionCount = DEFAULT_QUESTION_COUNT, allowNegative = false, allowDouble = true, doublePenalty = true,
     hints = true, hintLimit = DEFAULT_HINTS, auto = false, phones = false, asked = [],
   } = settings;
@@ -838,7 +832,6 @@ export function createGame(
   const helpers = fitHelpers(settings.helpers ?? helpersFor(choices), choices);
   if (!Number.isInteger(turnSeconds) || turnSeconds < 20 || turnSeconds > 120)
     throw Error("مدة الدور يجب أن تكون من ٢٠ إلى ١٢٠ ثانية");
-  if (!inRange(identitySeconds, { min: 20, max: 120 })) throw Error("مدة من أنا من ٢٠ إلى ١٢٠ ثانية");
   if (!inRange(reboundSeconds, REBOUND_SECONDS)) throw Error("مدة الارتداد من ١٠ إلى ٦٠ ثانية");
   if (!inRange(friendSeconds, FRIEND_SECONDS)) throw Error("وقت الفزعة من ١٥ إلى ١٢٠ ثانية");
   if (!inRange(duelSeconds, DUEL_SECONDS) || !inRange(duelTurn, DUEL_TURN)) throw Error("وقت تحدي التخمين غير صالح");
@@ -975,7 +968,6 @@ export function createGame(
     reboundSeconds,
     friendSeconds,
     mimeSeconds,
-    identitySeconds,
     tableSeconds,
     anySeconds,
     duelSeconds,
@@ -1140,7 +1132,7 @@ export function transition(
       if (s.stealPoints) lose(other(winner), points / (s.hinted ? 2 : 1), "نشلها النشال");
     } else {
       if (s.double && s.doublePenalty !== false) lose(s.turn, 2 * points, "عقوبة عين التحدي");
-      if (winner) score(winner, s.current?.identityClues?.length ? ownerPoints(s, points) : points, "إجابة صحيحة");
+      if (winner) score(winner, points, "إجابة صحيحة");
     }
     resolve(winner ? `النقاط لـ ${s.teams[winner].name}` : "بدون نقاط");
   };
@@ -1302,7 +1294,6 @@ export function transition(
     s.currentHelpers = [];
     s.double = false;
     s.hinted = false;
-    s.identityHints = 0;
     s.roundHints = 0;
     s.result = "";
     s.hidden = [];
@@ -1651,7 +1642,6 @@ export function transition(
         s.hidden = [];
         // Another question: its own hint is not taken yet.
         s.hinted = false;
-    s.identityHints = 0;
       }
       s.teams[action.team].inventory = s.teams[action.team].inventory.filter(
         (c) => c !== action.card,
@@ -1660,11 +1650,6 @@ export function transition(
       break;
     }
     case "USE_HINT":
-      if (s.current?.identityClues?.length) {
-        if (s.phase !== "MAIN" || s.deadline === null || now >= s.deadline || s.hold || s.pausedRemain != null || action.team !== s.turn || (s.identityHints ?? 0) >= s.current.identityClues.length || s.picks?.[s.turn]?.length) return state;
-        s.identityHints = (s.identityHints ?? 0) + 1;
-        break;
-      }
       // Before an answer is fixed, and once for each question.
       if (
         s.phase !== "MAIN" || s.suddenDeath || action.team !== s.turn || s.hinted || !hasHint(s.current) || hintsLeft(s, action.team) <= 0 ||

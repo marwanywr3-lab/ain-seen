@@ -71,7 +71,7 @@ test("geography, country and city are asked in words, and their picture comes on
 });
 
 test("medical answers are in English and their Arabic names count too", () => {
-  const list = of("c100"), drug = list.find((q) => q.question.includes("Lisinopril") && q.answer === "Hypertension")!;
+  const list = of("c99"), drug = list.find((q) => q.question.includes("Lisinopril") && q.answer === "Hypertension")!;
   assert.ok(drug);
   for (const text of ["hypertension", "Hypertention", "ارتفاع ضغط الدم", "الضغط"]) assert.ok(answerMatches({ answer: drug.answer }, text), text);
   assert.ok(!answerMatches({ answer: drug.answer }, "السكري"));
@@ -93,7 +93,7 @@ test("the migrations bring the stored bank to the bundled one and leave the owne
   const edited = [leaving[0]!, changing[0]!];
   for (const id of [...leaving, ...changing]) put.run(id, JSON.stringify({ id }), edited.includes(id) ? 7 : 0);
   db.exec("PRAGMA foreign_keys=ON");
-  for (const name of ["0049_part_two_changes.sql", "0050_part_two_questions_a.sql", "0051_part_two_questions_b.sql", "0052_hints.sql", "0062_more_hints_a.sql", "0063_more_hints_b.sql", "0064_more_hints_c.sql", "0065_more_hints_d.sql", "0066_more_hints_e.sql", "0067_more_hints_f.sql", "0068_more_hints_g.sql", "0069_more_hints_h.sql", "0071_requested_categories.sql"]) db.exec(read(`../migrations/${name}`));
+  for (const name of ["0049_part_two_changes.sql", "0050_part_two_questions_a.sql", "0051_part_two_questions_b.sql", "0052_hints.sql", "0062_more_hints_a.sql", "0063_more_hints_b.sql", "0064_more_hints_c.sql", "0065_more_hints_d.sql", "0066_more_hints_e.sql", "0067_more_hints_f.sql", "0068_more_hints_g.sql", "0069_more_hints_h.sql"]) db.exec(read(`../migrations/${name}`));
   const rows = db.prepare("SELECT id,category_id,points,payload FROM questions ORDER BY id").all() as { id: number; category_id: string; points: number; payload: string }[];
   const wanted = new Map(raw.map((q) => [q.id, q]));
   for (const row of rows) {
@@ -103,5 +103,5 @@ test("the migrations bring the stored bank to the bundled one and leave the owne
   }
   assert.equal((db.prepare("SELECT count(*) n FROM questions_backup_20261224").get() as { n: number }).n, leaving.length - 1);
   const stored = new Set(rows.map((r) => r.id));
-  for (const id of ["c13", "c33", "c34", "c100", "c101", "c102"]) for (const q of raw) if (q.categoryId === id) assert.ok(stored.has(q.id), String(q.id));
+  for (const id of ["c13", "c33", "c34", "c99", "c101", "c102"]) for (const q of raw) if (q.categoryId === id) assert.ok(stored.has(q.id), String(q.id));
 });

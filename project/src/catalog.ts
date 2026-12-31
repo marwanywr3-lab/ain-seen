@@ -172,7 +172,7 @@ const pictureOf = (id: string) => `./redesign/categories/${id}.webp`;
 const layoutGroup = (id: string) => layout.find((g) => g.ids.includes(id))?.id ?? "";
 /** Everything that comes with the game, in the shape the admin edits. The challenges are fixed and not among them. */
 export const builtInItems = (): CatalogItem[] => [
-  ...builtInCategories.map((c): CatalogItem => ({ id: c.id, kind: "category", name: c.name, image: c.image ?? pictureOf(c.id), description: c.description, group: layoutGroup(c.id), sub: builtInSubcategories.has(c.id), parent: builtInParents[c.id] ?? "", members: [], state: "active" })),
+  ...builtInCategories.map((c): CatalogItem => ({ id: c.id, kind: "category", name: c.name, image: pictureOf(c.id), description: c.description, group: layoutGroup(c.id), sub: builtInSubcategories.has(c.id), parent: builtInParents[c.id] ?? "", members: [], state: "active" })),
   ...builtInUpcoming.map((c): CatalogItem => ({ id: c.id, kind: "category", name: c.name, image: pictureOf(c.id), description: "", group: layoutGroup(c.id), sub: builtInSubcategories.has(c.id), parent: "", members: [], state: "soon" })),
   ...builtInLists.map((l): CatalogItem => ({ id: l.id, kind: "list", name: l.name, image: l.image, description: "", group: "", sub: false, parent: "", members: [...l.members], state: "active" })),
 ];
@@ -231,7 +231,7 @@ export const isGuess = (choice: Choice): choice is GuessChallenge => "guess" in 
 export const isMime = (choice: Choice): choice is MimeChallenge => "mime" in choice;
 export const isOpenCategory = (choice: Choice): choice is OpenCategory => "open" in choice;
 /** Categories that joined another one; saved groups and older apps may still name them. */
-const joined: Readonly<Record<string, string>> = { c99: "c100", c25: "c17", c19: "c85" };
+const joined: Readonly<Record<string, string>> = { c25: "c17", c19: "c85" };
 export const currentId = (id: string): string => joined[id] ?? id;
 /** The same choices under their present ids, each once. */
 export const currentIds = (ids: readonly string[]): string[] => [...new Set(ids.map(currentId))];

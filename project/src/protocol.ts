@@ -7,8 +7,8 @@ import { validOptions, type MatchOptions } from "./match-options.ts";
 import { canSwapCategory, cellTakers, hasHint, helperCards, isExplained, other, RPS, TYPED_LIMIT, type GameState, type Question, type Taker, type TeamId, type GameAction } from "./engine.ts";
 export type Role = "host" | "red" | "blue" | "viewer";
 export type Mode = "single" | "phones";
-export type PublicQuestion = Omit<Question, "answer" | "hint" | "identityClues"> &
-  { identityClues?: string[]; identityTotal?: number } & Partial<Pick<Question, "answer" | "hint" | "identityClues">> & {
+export type PublicQuestion = Omit<Question, "answer" | "hint"> &
+  Partial<Pick<Question, "answer" | "hint">> & {
     /** A hint can be asked for; its text comes only once it was taken. */
     hasHint?: boolean;
     /** «تحدي التخمين» and «بدون صوت»: the word, sent only to the player who explains or acts it. */
@@ -154,12 +154,11 @@ export function project(
   const seat = role === "red" || role === "blue" ? role : role === "host" ? hostTeam : null;
   // Before a word round everybody may know its topic; the word itself is held back below.
   if (current && (game.phase !== "PREPARE" || outside || isExplained(current))) {
-    const { identityClues, answer, answerImage, explanation, hint, wordIds, options, price, pair, pin, result, ...open } = current;
+    const { answer, answerImage, explanation, hint, wordIds, options, price, pair, pin, result, ...open } = current;
     // The choices leave the server only when the match is played with them.
     question = {
       ...open,
-      ...(identityClues ? { identityClues: identityClues.slice(0, game.identityHints ?? 0), identityTotal: identityClues.length } : {}),
-      options: game.choices && !identityClues && !current.chess && !current.cross && !current.unit && !pin && !result ? options : [],
+      options: game.choices && !current.chess && !current.cross && !current.unit && !pin && !result ? options : [],
       ...(pin ? { pin: reveal ? pin : {} } : {}),
       ...(result ? { result: reveal ? result : { home: result.home, away: result.away } } : {}),
       ...(game.hintLimit && hasHint(current) ? (game.hinted ? { hint } : { hasHint: true }) : {}),
