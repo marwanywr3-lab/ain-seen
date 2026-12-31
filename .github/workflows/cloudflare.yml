@@ -46,7 +46,7 @@ jobs:
       - name: Deploy API and migrate D1
         run: |
           set -o pipefail
-          npm run deploy 2>&1 | tee /tmp/deploy-output.log || { tail -n 25 /tmp/deploy-output.log | while IFS= read -r line; do echo "::error::$line"; done; exit 1; }
+          npm run deploy 2>&1 | tee /tmp/deploy-output.log || { grep -iE "error|failed|exception|Published|Imported" /tmp/deploy-output.log | tail -n 30 | while IFS= read -r line; do echo "::error::$line"; done; exit 1; }
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
