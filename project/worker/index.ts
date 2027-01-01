@@ -1,4 +1,4 @@
-import { currentPoints, DEFAULT_QUESTION_COUNT, hasMime, type Points, isMimeGame, selection } from "../src/catalog";
+import { currentPoints, hasMime, type Points, isMimeGame, needsHost, selection } from "../src/catalog";
 import { defaultOptions, keptOptions, validOptions, withOptions, type MatchOptions } from "../src/match-options";
 import { saveRoomToD1, removeRoomFromD1, type RoomEvent } from "./persistence";
 import { DurableObject } from "cloudflare:workers";
@@ -6,7 +6,9 @@ import { userLibrary } from "./user-library";
 import { cleanupExpired, privacyRoutes } from "./privacy";
 import { cleanName } from "../src/name-rules";
 import { activeQuestions, questionRoutes } from "./questions";
-import { imageResponse, loadCatalog, loadSpecials, setOrigin } from "./catalog-store";
+import { imageResponse, loadCatalog, setOrigin } from "./catalog-store";
+import { checkWant, heldIds, needsSpecials } from "../src/question-index";
+import { drawQuestions, loadSpecials, questionIndex, staleAll } from "./question-index";
 import { bannerRoutes } from "./banners";
 import { accessRoutes, accountOf, claimGame, nextGame, NO_CODE, NO_GAMES, SIGN_IN } from "./access-codes";
 import { beginSaved, endSaved, isSaved, savedRoutes } from "./saved-matches";
@@ -17,10 +19,10 @@ import { giftRoutes, giveFreeGames } from "./gifts";
 import { freeRoutes } from "./free-period";
 import { competitionRoutes, settleCompetitions } from "./competitions";
 import { roleRoutes, staffOf, type Staff } from "./roles";
+import { socialRoutes } from "./social";
 
 import {
   ASKED_LIMIT,
-  askedAges,
   createGame,
   parseQuestions,
   transition,
@@ -90,8 +92,9 @@ interface Saved {
   mode: Mode;
   names: [string, string];
   keys: Record<Exclude<Role, "viewer">, string>;
+  /** Empty since a match reads its questions when it starts. */
   questions: Question[];
-  /** Questions the host's device has been shown, oldest first. */
+  /** Questions the host's device has been shown, oldest first. Kept apart from the room, which is written with every step; older rooms hold them here. */
   asked?: number[];
   game: GameState | null;
   revision: number;
@@ -108,34 +111,6 @@ async function body(req: Request): Promise<unknown> {
   return JSON.parse(raw);
 }
 const token = () => crypto.randomUUID() + crypto.randomUUID();
-// A room snapshot must stay under the 2 MB Durable Object and D1 value limit.
-const ROOM_QUESTIONS_PER_BUCKET = 6;
-function roomPool(questions: Question[], asked: readonly number[] = []): Question[] {
-  const ages = askedAges(questions, asked);
-  const buckets = new Map<string, Question[]>();
-  for (const q of questions) {
-    const key = `${q.categoryId}:${q.points}`;
-    const bucket = buckets.get(key);
-    if (bucket) bucket.push(q);
-    else buckets.set(key, [q]);
-  }
-  const taken = new Set<string>();
-  return [...buckets.values()].flatMap((pool) => {
-    for (let i = pool.length - 1; i > 0; i--) {
-      const j = crypto.getRandomValues(new Uint32Array(1))[0]! % (i + 1);
-      [pool[i], pool[j]] = [pool[j]!, pool[i]!];
-    }
-    // Questions the host has not been shown come first, then those shown longest ago; the sort keeps the shuffle.
-    pool.sort((a, b) => (ages.get(a.question) ?? -1) - (ages.get(b.question) ?? -1));
-    // A question listed under two categories is kept once, unless a bucket would run short.
-    const picked = [
-      ...pool.filter((q) => !taken.has(q.question)),
-      ...pool.filter((q) => taken.has(q.question)),
-    ].slice(0, ROOM_QUESTIONS_PER_BUCKET);
-    for (const q of picked) taken.add(q.question);
-    return picked;
-  });
-}
 /** Rooms opened before the settings became one object, and before the word game had one word, go on under the new rules. */
 function upgraded(room: Saved): Saved {
   if (room.options) {
@@ -214,6 +189,7 @@ export default {
           (await giftRoutes(req, env, who)) ??
           (await freeRoutes(req, env, who)) ??
           (await competitionRoutes(req, env, who)) ??
+          (await socialRoutes(req, env, who)) ??
           (await accessRoutes(req, env)) ??
           (await savedRoutes(req, env)) ??
           (await playRoutes(req, env)) ??
@@ -236,15 +212,10 @@ export default {
         )
           throw Error("أسماء الفريقين أو وضع اللعب غير صالح");
         b.names = teamNames as [string, string];
-        const data = await bank(env);
         const asked = Array.isArray(b.asked)
           ? b.asked.filter((id): id is number => Number.isInteger(id)).slice(-ASKED_LIMIT)
           : [];
-        const questions = roomPool(
-          data.questions.filter((q) => !data.disabled.includes(q.id)),
-          asked,
-        );
-        const pooled = new Set(questions.map((q) => q.id));
+        await loadCatalog(env.DB);
         // The categories are chosen inside the room; a replay and the separate games bring theirs along.
         const categoryIds = Array.isArray(b.categoryIds) && b.categoryIds.length ? selection(b.categoryIds) : [];
         // No play without games in the account: the match takes one game of the host's account when it starts.
@@ -254,7 +225,7 @@ export default {
         const replayOf = typeof b.replayOf === "string" ? b.replayOf.slice(0, 200) : undefined;
         const next = await nextGame(env.DB, account, replayOf);
         if (next.cost && !next.free && !next.paid) return json({ error: next.any ? NO_GAMES : NO_CODE }, 403);
-        if (categoryIds.length) createGame(questions, b.names as [string, string], 1, { categoryIds });
+        if (categoryIds.length) checkWant(await questionIndex(env.DB), categoryIds);
         const code = crypto
           .randomUUID()
           .replaceAll("-", "")
@@ -282,11 +253,10 @@ export default {
           keys,
           mode: b.mode as Mode,
           names: b.names as [string, string],
-          questions,
+          questions: [],
           // No host: the creator captains the red team and the first phone to join takes the blue one.
           ...(b.hostless === true && b.mode === "phones" ? { hostless: true, hostTeam: "red" as const } : {}),
-          // Ids from 900000 up are the words and items that are not bank questions.
-          asked: asked.filter((id) => pooled.has(id) || id >= 900000),
+          asked,
           game: null,
           revision: 0,
           paused: false,
@@ -363,7 +333,7 @@ export default {
   // Cron Triggers in wrangler.jsonc. After midnight in Saudi Arabia the prizes of the day are given;
   // in the morning expired rooms go, and Google is asked for refunds.
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
-    ctx.waitUntil(Promise.allSettled([settleCompetitions(env.DB).then(() => cleanupExpired(env.DB)), dailyRefunds(env)]));
+    ctx.waitUntil(Promise.allSettled([settleCompetitions(env.DB).then(() => cleanupExpired(env.DB)), dailyRefunds(env), staleAll(env.DB)]));
   },
 } satisfies ExportedHandler<Env>;
 export class GameRoom extends DurableObject<Env> {
@@ -531,7 +501,9 @@ export class GameRoom extends DurableObject<Env> {
       setOrigin(url.origin);
       if (url.pathname === "/internal" && req.method === "POST") {
         if (this.saved) return json({ error: "غرفة موجودة" }, 409);
-        this.saved = (await req.json()) as Saved;
+        const { asked = [], ...room } = (await req.json()) as Saved;
+        await this.ctx.storage.put("asked", asked);
+        this.saved = room;
         await this.persist();
         return json({ ok: true });
       }
@@ -610,12 +582,17 @@ export class GameRoom extends DurableObject<Env> {
       return result;
     });
   }
+  private async asked(): Promise<number[]> {
+    return (await this.ctx.storage.get<number[]>("asked")) ?? this.saved?.asked ?? [];
+  }
   private async command(role: Role, msg: Record<string, unknown>, memberId?: string) {
     const s = this.saved!;
     // The admin's categories and words live in the database; a room looks at most every half minute, and plays on without them.
     try {
       await loadCatalog(this.env.DB, 30_000);
-      if (["SET_CATEGORIES", "START", "GUESS_ROUND", "SWAP_CATEGORY", "SWAP_REPLY"].includes(String((msg.action as { type?: unknown } | undefined)?.type))) await loadSpecials(this.env.DB, 30_000);
+      const { type, to } = (msg.action ?? {}) as { type?: unknown; to?: unknown };
+      const drawing = type === "START" || type === "GUESS_ROUND" ? s.categoryIds : type === "SWAP_CATEGORY" ? [String(to)] : type === "SWAP_REPLY" && s.game?.swap ? [s.game.swap.to] : [];
+      if (needsSpecials(drawing)) await loadSpecials(this.env.DB, 30_000);
     } catch {
       console.error("catalog not refreshed", s.code);
     }
@@ -661,7 +638,8 @@ export class GameRoom extends DurableObject<Env> {
         return json({ error: "اختيار الفئات متاح قبل المباراة فقط" }, 409);
       const categoryIds = selection(action.categoryIds);
       try {
-        createGame(s.questions, s.names, 1, { categoryIds, auto: this.auto() });
+        if (this.auto() && needsHost(categoryIds)) throw Error("فئات الحروف تحتاج مقدم يحكم بين الفريقين");
+        checkWant(await questionIndex(this.env.DB), categoryIds);
       } catch (e) {
         return json({ error: (e as Error).message }, 409);
       }
@@ -708,15 +686,14 @@ export class GameRoom extends DurableObject<Env> {
           return json({ error: "بدون صوت يحتاج لاعب ثالث على الأقل يدخل بالرمز: واحد يمثّل وواحد يكتب" }, 409);
       }
       const options = { ...defaultOptions, ...s.options };
-      // A room keeps six questions per level to stay small; longer categories and customised lists need the whole bank.
-      const whole = options.questionCount > DEFAULT_QUESTION_COUNT || Object.keys(options.listOptions).some((id) => s.categoryIds.includes(id));
+      const asked = await this.asked();
       let game: GameState;
       try {
         game = createGame(
-          whole ? (await bank(this.env)).questions : s.questions,
+          await drawQuestions(this.env.DB, { ...options, categoryIds: s.categoryIds, asked }),
           s.names,
           crypto.getRandomValues(new Uint32Array(1))[0]!,
-          { ...options, categoryIds: s.categoryIds, asked: s.asked ?? [], auto: this.auto(), phones: s.mode === "phones" },
+          { ...options, categoryIds: s.categoryIds, asked, auto: this.auto(), phones: s.mode === "phones" },
         );
       } catch (e) {
         return json({ error: (e as Error).message }, 409);
@@ -748,8 +725,9 @@ export class GameRoom extends DurableObject<Env> {
         if (!canSwapCategory(s.game, swap.from)) return json({ error: "هذي الفئة انفتح منها سؤال، فما تنستبدل" }, 409);
         if (s.game.swap && !reply) return json({ error: "فيه طلب استبدال ينتظر الرد" }, 409);
         try {
-          // A room keeps few questions of each category, so the new one is drawn from the whole bank.
-          const next = swapCategory(s.game, (await bank(this.env)).questions, swap.from, swap.to, crypto.getRandomValues(new Uint32Array(1))[0]!, s.asked ?? []);
+          const asked = await this.asked(), count = s.game.cells.filter((c) => c.id.startsWith(`${swap.from}:`)).length;
+          const questions = await drawQuestions(this.env.DB, { categoryIds: [swap.to], questionCount: count, asked, avoid: heldIds(s.game) });
+          const next = swapCategory(s.game, questions, swap.from, swap.to, crypto.getRandomValues(new Uint32Array(1))[0]!, asked);
           const people = this.presence();
           if (this.auto() && hasMime([swap.to]) && people.red + people.blue + people.viewer < 3) throw Error("بدون صوت يحتاج لاعب ثالث على الأقل يدخل بالرمز: واحد يمثّل وواحد يكتب");
           // Built once before it is asked for as well, so the other captain is never asked about a change that cannot be made.

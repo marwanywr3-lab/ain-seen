@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useAuth, useClerk } from "@clerk/react";
 import { useAccountLibrary } from "./account";
 import { useServiceUrl } from "./client";
@@ -10,7 +10,7 @@ import { playStore } from "./app-text";
 const legalLinks = <><a href="./privacy.html" target="_blank" rel="noopener noreferrer">سياسة الخصوصية</a> و<a href="./terms.html" target="_blank" rel="noopener noreferrer">شروط الاستخدام</a></>;
 
 /** Asks a signed-in user for consent to the current policy version; the answer is recorded on the server (who, when, which version). */
-export function ConsentGate() {
+export function ConsentGate({ children }: { /** Comes after the answer. */ children?: ReactNode }) {
   const { getToken, userId } = useAuth();
   const { signOut } = useClerk();
   const { base } = useServiceUrl();
@@ -30,6 +30,7 @@ export function ConsentGate() {
     })();
     return () => { active = false; };
   }, [base, userId, getToken]);
+  if (state === "done") return <>{children}</>;
   if (state !== "needed") return null;
   const accept = async () => {
     setBusy(true); setError("");
@@ -100,12 +101,12 @@ function MyDataInner() {
     {!playStore && <RedeemCode />}
     <section>
       <h2>تحميل بياناتي</h2>
-      <p>ملف JSON فيه بيانات حسابك الأساسية، والمفضلة والمباريات المحفوظة، وسجل موافقتك، واقتراحات الأسئلة المرتبطة ببريدك.</p>
+      <p>ملف JSON فيه بيانات حسابك الأساسية، والمفضلة والمباريات المحفوظة، والأصدقاء والمجموعات والنقاط، وسجل موافقتك، واقتراحات الأسئلة المرتبطة ببريدك.</p>
       <button type="button" disabled={busy} onClick={download}>تحميل بياناتي</button>
     </section>
     <section>
       <h2>حذف حسابي</h2>
-      <p>يحذف حسابك وبياناتك المحفوظة (المفضلة والمباريات وسجل الموافقة، والاسم والبريد على اقتراحاتك) نهائيًا ولا يمكن التراجع عنه.</p>
+      <p>يحذف حسابك وبياناتك المحفوظة (المفضلة والمباريات والأصدقاء والنقاط وسجل الموافقة، والاسم والبريد على اقتراحاتك) نهائيًا ولا يمكن التراجع عنه.</p>
       {!confirming ? <button type="button" className="danger" disabled={busy} onClick={() => setConfirming(true)}>حذف حسابي</button> : <>
         <label className="consent-check"><input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} /> أفهم أن الحذف نهائي</label>
         <div className="consent-actions">

@@ -5,10 +5,10 @@ import { CUP_KEY, CUP_MATCH_KEY, type Cup } from "./cup";
 import { Dialog } from "./Dialog";
 import { explainGames } from "./ExplainOffline";
 import { readKept, resumeKept } from "./kept-match";
-import { loadPool, loadSpecials } from "./question-pool";
+import { loadSpecials, openPool } from "./question-pool";
 import { SAVED_CHANGED } from "./saved-match";
 import type { SavedMatch } from "./saved-kinds";
-import { freshQuestion, resumeSolo } from "./solo";
+import { freshQuestion, resumeSolo, soloQuestion } from "./solo";
 import { openSolo, type KeptSolo } from "./SoloChallenge";
 import { OFFLINE_MATCH } from "./useAinSeenEngine";
 
@@ -53,7 +53,8 @@ export function SavedMatches({ base }: { base: string }) {
     const found = await ask<{ payload: any }>(`/account/saved?id=${match.id}`);
     if (!found) return;
     if (match.kind === "solo") {
-      const kept = found.payload as KeptSolo, { questions } = await loadPool(base);
+      const kept = found.payload as KeptSolo, pool = await openPool(base);
+      const questions = await pool.draw({ categoryIds: [soloQuestion(kept.game).categoryId], questionCount: 3, avoid: kept.game.deck.flatMap((c) => [c.question.id, c.fallback.id]) });
       openSolo({ ...kept, game: resumeSolo(kept.game, (q, drawn) => freshQuestion(questions, q, drawn)) });
     } else if (match.kind === "cup") {
       const { cup, match: open } = found.payload as { cup: Cup; match: unknown };

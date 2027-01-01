@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useBackClose } from "./back-button";
 import { Show, SignInButton, SignUpButton, UserButton, useAuth } from "@clerk/react";
 import { useAccountLibrary } from "./account";
+import { Bell, SocialStart } from "./Bell";
 import { ConsentGate } from "./AccountPrivacy";
 import { RedeemCode } from "./RedeemCode";
 import { PackagesButton } from "./Packages";
@@ -48,5 +49,5 @@ export function AccountControls({ part }: { part?: "quick" | "menu" }) {
   const {enabled}=useAccountLibrary();
   if(!enabled)return null;
   const quick = part !== "menu", menu = part !== "quick";
-  return <>{menu && <PackagesButton />}<Show when="signed-out">{quick && <SignInButton mode="modal"><button type="button">تسجيل الدخول</button></SignInButton>}{menu && <><SignUpButton mode="modal"><button type="button">إنشاء حساب</button></SignUpButton><small className="signup-consent">بالتسجيل أنت توافق على <a href="./privacy.html" target="_blank" rel="noopener noreferrer">سياسة الخصوصية</a> و<a href="./terms.html" target="_blank" rel="noopener noreferrer">شروط الاستخدام</a></small></>}</Show><Show when="signed-in">{quick && <><TokenBridge />{playStore && <PlayPurchases />}<ConsentGate /></>}{menu && <>{!playStore && <RedeemButton />}<a href="#my-games">ألعابي</a><a href="#my-data">بياناتي</a></>}{quick && <UserButton />}</Show></>;
+  return <>{menu && <PackagesButton />}<Show when="signed-out">{quick && <SignInButton mode="modal"><button type="button">تسجيل الدخول</button></SignInButton>}{menu && <><SignUpButton mode="modal"><button type="button">إنشاء حساب</button></SignUpButton><small className="signup-consent">بالتسجيل أنت توافق على <a href="./privacy.html" target="_blank" rel="noopener noreferrer">سياسة الخصوصية</a> و<a href="./terms.html" target="_blank" rel="noopener noreferrer">شروط الاستخدام</a></small></>}</Show><Show when="signed-in">{quick && <><TokenBridge />{playStore && <PlayPurchases />}<ConsentGate><SocialStart /></ConsentGate><Bell /></>}{menu && <><a href="#friends">الأصدقاء</a>{!playStore && <RedeemButton />}<a href="#my-games">ألعابي</a><a href="#my-data">بياناتي</a></>}{quick && <UserButton />}</Show></>;
 }

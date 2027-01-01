@@ -12,7 +12,7 @@ const newPoints = (db: DatabaseSync) => db.exec(`BEGIN;${sql("0075_new_points.sq
 /** `old`: as the database was before the points changed, for the content written then. */
 function make(old = false) {
   const db = new DatabaseSync(":memory:");
-  for (const name of ["0011_question_moderation.sql", "0012_player_contact_and_reports.sql", "0013_admin_auth_sessions.sql", "0015_content_reports.sql", "0032_player_input.sql", "0036_admin_catalog.sql", "0041_play_purchases.sql", "0042_roles_packages_refunds.sql", "0055_islamic_reports.sql"]) db.exec(sql(name));
+  for (const name of ["0011_question_moderation.sql", "0012_player_contact_and_reports.sql", "0013_admin_auth_sessions.sql", "0015_content_reports.sql", "0032_player_input.sql", "0036_admin_catalog.sql", "0041_play_purchases.sql", "0042_roles_packages_refunds.sql", "0055_islamic_reports.sql", "0081_question_index.sql"]) db.exec(sql(name));
   // Left by 0038: the written questions of the categories that became pictures.
   db.exec("CREATE TABLE questions_backup_20261224 AS SELECT * FROM questions WHERE 0");
   if (!old) newPoints(db);

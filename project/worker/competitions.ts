@@ -11,7 +11,8 @@ import { accountOf } from "./access-codes.ts";
 import { cleanImage, cleanOptions } from "./banners.ts";
 import { cleanSpots } from "../src/banner-spot.ts";
 import { loadCatalog } from "./catalog-store.ts";
-import { activeQuestions } from "./questions.ts";
+import { needsSpecials } from "../src/question-index.ts";
+import { drawQuestions, loadSpecials } from "./question-index.ts";
 import { refuse, type Staff } from "./roles.ts";
 import { verifyUser } from "./user-library.ts";
 
@@ -102,12 +103,13 @@ async function enter(db: D1Database, c: Stored, user: string, input: Record<stri
   const before = (await db.prepare("SELECT level,name,asked FROM competition_entries WHERE competition_id=? AND user_id=? ORDER BY id").bind(c.id, user).all<{ level: string; name: string; asked: string }>()).results;
   const name = before[0]?.name ?? cleanName(input.name, PLAYER_NAME);
   if (!name) return json({ error: "اكتب اسمًا مناسبًا يظهر في الترتيب، إلى ٢٤ حرفًا" }, 400);
-  // The questions come first: reading them also puts the present categories in force.
-  const { questions } = await activeQuestions(db);
+  await loadCatalog(db);
   const ids = selection(input.categories), open = competitionIds(JSON.parse(c.categories) as string[]);
   if (ids.length !== level.rules.categories) return json({ error: `اختر ${level.rules.categories.toLocaleString("ar-SA")} من الفئات لهذا المستوى` }, 400);
   if (ids.some((id) => !open.includes(id))) return json({ error: "فيه فئة خارج فئات المسابقة" }, 400);
-  const game = startSolo(questions, levelSettings(level.rules, ids), before.flatMap((e) => JSON.parse(e.asked) as number[]));
+  const settings = levelSettings(level.rules, ids), asked = before.flatMap((e) => JSON.parse(e.asked) as number[]);
+  if (needsSpecials(ids)) await loadSpecials(db);
+  const game = startSolo(await drawQuestions(db, { ...settings, asked }), settings, asked);
   const drawn = [...new Set(game.deck.flatMap((d) => [d.question.id, d.fallback.id]))];
   const mine = "SELECT 1 FROM competition_entries WHERE competition_id=?1 AND user_id=?2";
   const made = await db.prepare(`INSERT OR IGNORE INTO competition_entries(competition_id,user_id,name,level,deck,state,asked,started_at)

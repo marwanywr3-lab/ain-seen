@@ -67,6 +67,10 @@ if (
   throw Error("Published question database check failed");
 verifyCategoryRollback(bankData.questions, localBank);
 console.log("Published bank categories verified");
+// The first reading builds the index of the questions, so no player waits for it.
+const index = await fetch(`${apiUrl}/questions/index`, { signal: AbortSignal.timeout(90000) });
+const built = index.ok ? await index.json() : null;
+if (!built || !(built.version > 0) || !built.ids?.c01) throw Error("Question index check failed");
 await writeFile(
   "deployment-result.json",
   JSON.stringify({ apiUrl }, null, 2) + "\n",

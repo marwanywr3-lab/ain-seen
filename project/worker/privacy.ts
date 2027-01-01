@@ -1,4 +1,5 @@
 ﻿import { POLICY_VERSION } from "../src/legal.ts";
+import { cleanSocial, eraseSocial, exportSocial } from "./social.ts";
 import { verifyUser } from "./user-library.ts";
 
 /** The results of a competition stay this long after its end. */
@@ -52,6 +53,7 @@ export async function eraseUser(db: D1Database, userId: string, emails: string[]
     db.prepare("DELETE FROM competition_entries WHERE user_id=?").bind(userId),
     db.prepare("DELETE FROM daily_runs WHERE user_id=?").bind(userId),
     db.prepare("DELETE FROM daily_prizes WHERE user_id=?").bind(userId),
+    ...eraseSocial(db, userId),
     db.prepare("DELETE FROM admin_roles WHERE user_id=?").bind(userId),
     db.prepare("DELETE FROM admin_requests WHERE user_id=?").bind(userId),
     db.prepare("DELETE FROM review_edits WHERE report_id IN (SELECT id FROM review_reports WHERE user_id=? AND status='draft')").bind(userId),
@@ -177,6 +179,7 @@ export async function privacyRoutes(req: Request, env: PrivacyEnv, verify: Verif
       dailyPrizes: prizes.results,
       savedMatches: savedMatches.results.map((r) => ({ ...r, info: JSON.parse(r.info), payload: r.payload ? JSON.parse(r.payload) : null })),
       competitions: competitions.results,
+      social: await exportSocial(env.DB, userId),
       islamicReports: islamicReports.results,
       reviewSuggestions: reviews.results.map((r) => ({ ...r, draft: JSON.parse(r.draft) })),
       suggestions: suggestions.results.map((r) => ({ ...r, payload: JSON.parse(r.payload) })),
@@ -196,6 +199,7 @@ export async function privacyRoutes(req: Request, env: PrivacyEnv, verify: Verif
 /** Safety net for the room alarms: expired rooms (their teams, members, audit and events go with them) and the admin sessions of the old sign-in. */
 export async function cleanupExpired(db: D1Database, now = Date.now()): Promise<void> {
   await db.batch([
+    ...cleanSocial(db, now),
     db.prepare("DELETE FROM game_rooms WHERE expires_at < ?").bind(now),
     db.prepare("DELETE FROM question_admin_sessions WHERE expires_at < ?").bind(now),
     // The tries of a competition, with the names of its players, go ninety days after its end.

@@ -90,6 +90,8 @@ export interface SoloGame {
   used?: JokerCard[];
   /** The account keeps this challenge under this id while it is not finished. */
   savedId?: string;
+  /** Names this challenge when its points go to the board of friends. */
+  runId?: string;
 }
 export type SoloAction =
   | { type: "DOUBLE" }
