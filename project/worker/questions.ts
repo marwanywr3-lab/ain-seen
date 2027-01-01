@@ -40,7 +40,7 @@ async function writtenQuestions(db: D1Database): Promise<Question[]> {
 }
 const builtInNames = new Map(builtInItems().filter((i) => i.kind === "category" && i.state === "active").map((i) => [i.id, i.name]));
 /** Categories that came after the last app that knows only the bundled ones. */
-const laterIds = new Set(["c96", "c97", "c98", "c99", "c100", "c101", "c102", "c103", "c104", "c105", "c106", "c107", "c108", "c109", "c110", "c111", "c112", "c113", "c114", "c115", "c116", "c117", "c118", "c119", "c120", "c121", "c122", "c123", "c124", "c125", "c126", "c127", "c128", "c129", "c130", "c131", "c132", "c133", "c134"]);
+const laterIds = new Set(["c96", "c97", "c98", "c99", "c100", "c101", "c102", "c103", "c104", "c105", "c106", "c107", "c108", "c109", "c110", "c111", "c112", "c113", "c114", "c115", "c116", "c117", "c118", "c119", "c120", "c121", "c122", "c123", "c124", "c125", "c126", "c127", "c128", "c129", "c130", "c131", "c132", "c133", "c134", "c150", "c151", "c152", "c153", "c154", "c155", "c156", "c157", "c158", "c159", "c160", "c161", "c162", "c163", "c164"]);
 /** Apps from before the admin's own categories know only the bundled ones, by their bundled names, and show no pictures. */
 export const forBundledApps = (questions: Question[]): Question[] =>
   questions.flatMap((q) => (builtInNames.has(q.categoryId) && !laterIds.has(q.categoryId) && !q.image ? [{ ...q, category: builtInNames.get(q.categoryId)! }] : []));
