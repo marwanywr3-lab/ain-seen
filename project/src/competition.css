@@ -1,0 +1,32 @@
+.competition-lines { display:grid; gap:8px; margin:14px 0 0; }
+.competition-lines a { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 14px; padding:12px 18px; border-radius:16px; background:#0b2545; color:#fff; text-decoration:none; line-height:1.7; }
+.competition-lines strong { padding:4px 14px; border-radius:999px; background:#ffd35c; color:#0b2545; }
+.competition-banner { display:block; width:100%; max-width:420px; margin:0 auto 14px; border-radius:18px; }
+.competition-full { padding:10px 16px; border-radius:12px; background:#ffe2df; color:#772b2b; font-weight:800; text-align:center; }
+.competition-level { margin-top:16px; }
+.competition-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 14px; }
+.competition-head h2 { margin:0; }
+.competition-head strong { padding:6px 14px; border-radius:999px; background:#fff1c9; color:#0b2545; }
+.competition-rules { color:#4a5a70; }
+.competition-level details { margin-top:14px; }
+.competition-level summary { cursor:pointer; font-weight:800; }
+.competition-ranking { display:grid; gap:6px; margin:10px 0 0; padding:0; list-style:none; }
+.competition-ranking li { display:flex; align-items:center; gap:12px; padding:9px 14px; border-radius:12px; background:#fff; }
+.competition-ranking li.me { outline:2px solid #2f80ed; }
+.competition-ranking b { flex:0 0 2.2em; }
+.competition-ranking span { flex:1; min-width:0; overflow-wrap:anywhere; }
+.competition-ranking small { color:#4a5a70; white-space:nowrap; }
+.competition-note { display:block; margin:14px 4px; }
+.competition-go { display:grid; gap:10px; justify-items:start; margin:14px 0; }
+.competition-go label { width:min(360px,100%); }
+.competition-form h3 { margin:26px 0 6px; }
+.competition-groups { display:grid; gap:8px; }
+.competition-groups details { padding:10px 14px; border:1px solid #dbe2ec; border-radius:12px; background:#fff; }
+.competition-groups summary { cursor:pointer; font-weight:800; }
+.competition-groups summary small { color:#1056ab; }
+.competition-choices { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:4px 12px; margin-top:8px; }
+.competition-choices label { display:flex; align-items:center; gap:8px; margin:0; font-weight:400; }
+.competition-choices input { width:auto; margin:0; }
+.competition-edit { margin:14px 0; padding:14px 18px; border:1px solid #c9d6e6; border-radius:16px; min-width:0; }
+.competition-edit legend { padding:0 8px; font-weight:800; }
+.competition-save { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-top:22px; }

@@ -12,7 +12,7 @@ const blank: Question = {
   id: 0,
   category: categories[0]!.name,
   categoryId: categories[0]!.id,
-  points: 200,
+  points: 50,
   difficulty: "سهل",
   question: "",
   options: ["", "", "", ""],
@@ -211,7 +211,7 @@ export function Admin({ base }: { base: string }) {
                 onChange={(e) => setPoints(e.target.value)}
               >
                 <option value="">كل القيم</option>
-                {[200, 400, 600].map((p) => (
+                {[50, 100, 150].map((p) => (
                   <option key={p}>{p}</option>
                 ))}
               </select>
@@ -262,11 +262,11 @@ export function Admin({ base }: { base: string }) {
                     onChange={(e) =>
                       setEdit({
                         ...edit,
-                        points: Number(e.target.value) as 200 | 400 | 600,
+                        points: Number(e.target.value) as 50 | 100 | 150,
                       })
                     }
                   >
-                    {[200, 400, 600].map((p) => (
+                    {[50, 100, 150].map((p) => (
                       <option key={p}>{p}</option>
                     ))}
                   </select>

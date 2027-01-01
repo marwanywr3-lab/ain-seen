@@ -1,4 +1,4 @@
-// Words of «تحدي التخمين»: 5 topics × 100 words, harder with each level (200, 400, 600).
+// Words of «تحدي التخمين»: 5 topics × 100 words, harder with each level (50, 100, 150).
 // A word's id comes from its position, so add new words at the end of a level only.
 // They are written without «ال»: the word that is explained never has it.
 const split = (text: string) => text.split("،").map((word) => word.trim());

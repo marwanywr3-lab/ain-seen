@@ -1,7 +1,7 @@
 // What a question of each category must have. The admin's form, the JSON import and the server all go by this file.
 import { crossable, crossOptions, layCross } from "./crossword.ts";
 import { allMoves, isMove, moveOf, movesFrom, moveText } from "./chess-moves.ts";
-import { mimeGeneral, POINTS, type Category, type MimeChallenge } from "./catalog.ts";
+import { currentPoints, mimeGeneral, POINTS, type Category, type MimeChallenge } from "./catalog.ts";
 import { isIslamic } from "./category-layout.ts";
 import type { Question } from "./engine.ts";
 import { guessTopics } from "./guess-words.ts";
@@ -31,7 +31,7 @@ export interface QuestionDraft {
   fen: string;
   last: string;
 }
-export const blankDraft = (categoryId = "", points = 200): QuestionDraft => ({
+export const blankDraft = (categoryId = "", points = 50): QuestionDraft => ({
   categoryId, points, question: "", options: ["", "", "", ""], answer: "", hint: "", explanation: "", image: "", needsImage: false, focus: [50, 50], topic: "", letter: "", ask: "", career: [], fen: "", last: "",
 });
 /** `image` is an extra picture and never required; `picture` is the picture a category cannot do without. */
@@ -85,7 +85,7 @@ export function cleanDraft(input: unknown): QuestionDraft {
   const focus = Array.isArray(v.focus) && v.focus.length === 2 && v.focus.every((n) => Number(n) >= 0 && Number(n) <= 100) ? (v.focus.map((n) => Math.round(Number(n))) as [number, number]) : ([50, 50] as [number, number]);
   return {
     categoryId: text(v.categoryId, 60),
-    points: Number(v.points),
+    points: currentPoints(Number(v.points)),
     question: text(v.question, 3000),
     options: Array.isArray(v.options) ? v.options.slice(0, 5).map((o) => text(typeof o === "number" ? String(o) : o, 300)) : [],
     answer: text(typeof v.answer === "number" ? String(v.answer) : v.answer, 600),
@@ -116,7 +116,7 @@ export function problems(draft: QuestionDraft, category: { id: string; parent?: 
   const { fields } = ruleFields[ruleOf(category)];
   const list: string[] = [];
   const image = usableImage(draft.image) || (pending && /^data:image\/(jpeg|png|webp);base64,/.test(draft.image));
-  if (!(POINTS as readonly number[]).includes(draft.points)) list.push("مستوى السؤال لازم يكون ٢٠٠ أو ٤٠٠ أو ٦٠٠");
+  if (!(POINTS as readonly number[]).includes(draft.points)) list.push("مستوى السؤال لازم يكون ٥٠ أو ١٠٠ أو ١٥٠");
   for (const field of fields) {
     const name = fieldNames[field];
     if (field === "options") {

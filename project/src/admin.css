@@ -139,3 +139,4 @@
 .free-switch input:checked + span { background: #1f9d55; }
 .free-switch input:checked + span::after { inset-inline-start: 32px; }
 .free-switch input:focus-visible + span { outline: 3px solid #f4b400; outline-offset: 2px; }
+.level-list p { display:flex; flex-wrap:wrap; align-items:center; gap:8px; } .level-list img { border-radius:8px; object-fit:contain; background:#fff; } .level-move { margin-inline-start:12px; font-weight:800; } .level-move del { color:#a72c24; } .level-move ins { color:#16713b; text-decoration:none; }

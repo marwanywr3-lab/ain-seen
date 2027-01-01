@@ -1,6 +1,6 @@
 /** «نتيجة مباراة»: the winner brings the points of the question, and the exact goals a bonus on top. */
 export interface MatchResult { home: string; away: string; score?: [number, number] }
-export const RESULT_BONUS = 100;
+export const RESULT_BONUS = 25;
 export const MAX_GOALS = 15;
 export type Outcome = "H" | "D" | "A";
 export const outcomeOf = ([home, away]: readonly [number, number]): Outcome => (home > away ? "H" : home < away ? "A" : "D");

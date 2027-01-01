@@ -7,7 +7,7 @@ import { gamesWord } from "./play-products";
 
 type Pack = { package: string; games: number | null; used: number; granted_at: number; expires_at: number | null; occasion: string | null };
 const source = (p: Pack) => p.package === "gift" ? `هدية ${p.occasion ?? "المناسبة"}، إلى نهاية ${dayText(p.expires_at! - 1)}`
-  : `${p.package === "welcome" ? "هدية الحساب" : p.package === "daily" ? "جائزة تحدي اليوم" : "فُعّل"} ${new Date(p.granted_at).toLocaleDateString("ar-SA")}`;
+  : `${p.package === "welcome" ? "هدية الحساب" : p.package === "daily" ? "جائزة تحدي اليوم" : p.package === "competition" ? "جائزة مسابقة" : "فُعّل"} ${new Date(p.granted_at).toLocaleDateString("ar-SA")}`;
 
 /**
  * One card per activated code: limited codes show how many games are left of how many;
