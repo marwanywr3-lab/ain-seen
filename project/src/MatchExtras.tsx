@@ -1,6 +1,7 @@
 import { answeredByChoice, cardHelp, cardNames, isShared, other, slotCount, slotShares, type GameAction, type GameState, type JokerCard, type Question, type TeamId } from "./engine";
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useBackClose } from "./back-button";
 import { ChessBoard } from "./ChessBoard";
 import { moveOf } from "./chess-moves";
 import { CrossGrid } from "./CrossGrid";
@@ -62,6 +63,7 @@ export function HelperNotices({ game }: { game: Pick<GameState, "phase" | "turn"
 /** A picture with a button that spreads it over the width of the screen. The large one shows no more than the small one. */
 function Zoomable({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  useBackClose(open, () => setOpen(false));
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };

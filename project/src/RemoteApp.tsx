@@ -19,6 +19,11 @@ import { handCategories, type PlayMode } from "./picked";
 import { CategoryPicker } from "./CategoryPicker";
 import { NewCategories } from "./NewCategories";
 import { CountryPrompt } from "./Country";
+import { LoadingScreen } from "./LoadingScreen";
+import { NightButton, PhoneHeader } from "./PhoneHeader";
+import { usePhone } from "./phone-layout";
+import { useClerkBackClose } from "./back-button";
+import "./phone-nav.css";
 import { ResumeMatch, noteRoom } from "./ResumeMatch";
 import { SavedMatches } from "./SavedMatches";
 import { Tournament } from "./Tournament";
@@ -229,8 +234,6 @@ function LobbyMembers({
     </section>
   );
 }
-// The introduction written in index.html, read before React takes its place: it stays up while the account loads.
-const pageIntro = typeof document === "undefined" ? "" : (document.querySelector("#root > .intro")?.outerHTML ?? "");
 export default function RemoteApp() {
   const reducedMotion = useStill();
   useEffect(() => {
@@ -242,6 +245,8 @@ export default function RemoteApp() {
   // Signed-out visitors see the welcome page. If sign-in itself never loads, the game still opens.
   const account = useAccountLibrary();
   const [authTimedOut, setAuthTimedOut] = useState(false);
+  const phone = usePhone();
+  useClerkBackClose();
   useEffect(() => {
     if (!account.enabled || account.authLoaded) return;
     const timer = window.setTimeout(() => setAuthTimedOut(true), 8000);
@@ -343,25 +348,26 @@ export default function RemoteApp() {
   // Guests invited to a room, the display screen, the category trials, suggestions, a competition's page and the admin page need no account.
   const openToGuests = Boolean(code || invitedCode || competition) || ["#admin", "#trial", "#suggest"].includes(route);
   if (!openToGuests && account.enabled) {
-    if (!account.authLoaded && !authTimedOut) return pageIntro ? <div dangerouslySetInnerHTML={{ __html: pageIntro }} /> : <p className="welcome-loading" role="status">لحظة…</p>;
+    if (!account.authLoaded && !authTimedOut) return <LoadingScreen />;
     if (account.authLoaded && !account.userId) return <Welcome base={base} />;
   }
   return (
     <ReducedMotion.Provider value={reducedMotion}>
-      <header>
+      {phone ? <PhoneHeader /> : <header>
         <a className="header-brand" href="#">
           <img src={wordmark} alt="بلبل" />
         </a>
         <nav>
           <AccountControls />
           <ZoomControl />
+          <NightButton />
           <a href="#categories">الفئات</a>
           <a href="#how-to-play">طريقة اللعب</a>
           <a href="#about">عن اللعبة</a>
           <a className="suggest-nav-link" href="#suggest">اقترح سؤالًا</a>
           <span className="pill">مسابقة • تشاور • تحدّي</span>
         </nav>
-      </header>
+      </header>}
       {route === "#my-games" ? (
         <MyGames />
       ) : route === "#my-data" ? (

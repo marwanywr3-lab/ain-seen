@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { applyCatalog, categories, currentId, currentPoints, type CatalogItem, type Points } from "./catalog";
 import { api } from "./client";
+import { deviceBank } from "./device-bank";
 import { parseQuestions, type Question } from "./engine";
 import { setSpecials } from "./special-content";
 
 // What the server last sent is kept on the device, so the game opens with the right categories and works without a connection.
-const catalogKey = "bulbul-catalog-v1", specialKey = "bulbul-special-v1", poolKey = "ain-seen-active-question-pool-v2";
+const catalogKey = "bulbul-catalog-v1", specialKey = "bulbul-special-v1", poolKey = "bulbul-device-bank-v1";
 function stored<T>(key: string): T | null {
   try {
     return JSON.parse(localStorage.getItem(key) || "null") as T | null;
@@ -20,6 +21,8 @@ function keep(key: string, value: unknown): void {
     /* A full or closed storage only costs the copy for playing offline. */
   }
 }
+// The copies kept before held the whole bank.
+try { localStorage.removeItem("ain-seen-active-question-pool-v2"); } catch { /* optional storage */ }
 const listeners = new Set<() => void>();
 interface Sent { questions?: unknown[]; special?: Question[]; catalog?: CatalogItem[] }
 function take({ catalog, special }: Sent): void {
@@ -68,7 +71,8 @@ export async function loadPool(base: string): Promise<{ questions: Question[]; f
       const sent = await api<Sent>(base, "/questions?v=4");
       take(sent);
       const questions = known(sent.questions ?? []);
-      keep(poolKey, questions);
+      // All of them serve this visit; only the primary categories stay on the device.
+      keep(poolKey, deviceBank(questions));
       return { questions, from: "server" };
     } catch {
       /* The copies below do without a connection. */
