@@ -8,8 +8,8 @@ import { guessTopics } from "./guess-words.ts";
 import { PRICE_UNIT, priceOf, priceRange } from "./price.ts";
 import { itemTexts, levelOf, mimeTopics } from "./special-content.ts";
 
-export type Rule = "choices" | "career" | "chess" | "cross" | "plot" | "dots" | "zoom" | "cars" | "letters-ar" | "letters-en" | "table" | "any" | "guess" | "mime";
-export type Field = "question" | "options" | "answer" | "image" | "picture" | "topic" | "letter" | "ask" | "career" | "fen" | "last" | "hint" | "explanation";
+export type Rule = "choices" | "career" | "chess" | "cross" | "plot" | "dots" | "zoom" | "cars" | "letters-ar" | "letters-en" | "table" | "any" | "guess" | "mime" | "who";
+export type Field = "question" | "options" | "answer" | "image" | "picture" | "topic" | "letter" | "ask" | "career" | "fen" | "last" | "hint" | "explanation" | "clues";
 /** Everything a form can hold; a category uses only the fields of its rule. */
 export interface QuestionDraft {
   categoryId: string;
@@ -30,15 +30,20 @@ export interface QuestionDraft {
   career: { season: string; from: string; to: string; loan?: boolean }[];
   fen: string;
   last: string;
+  /** «من أنا؟»: from general to particular. */
+  clues: string[];
 }
+/** How many clues a «من أنا؟» question has. */
+export const CLUES = 4;
 export const blankDraft = (categoryId = "", points = 50): QuestionDraft => ({
-  categoryId, points, question: "", options: ["", "", "", ""], answer: "", hint: "", explanation: "", image: "", needsImage: false, focus: [50, 50], topic: "", letter: "", ask: "", career: [], fen: "", last: "",
+  categoryId, points, question: "", options: ["", "", "", ""], answer: "", hint: "", explanation: "", image: "", needsImage: false, focus: [50, 50], topic: "", letter: "", ask: "", career: [], fen: "", last: "", clues: Array<string>(CLUES).fill(""),
 });
 /** `image` is an extra picture and never required; `picture` is the picture a category cannot do without. */
 export const ruleFields: Record<Rule, { note: string; fields: Field[] }> = {
   choices: { note: "", fields: ["question", "options", "hint", "image", "explanation"] },
   career: { note: "يظهر للاعبين جدول المسيرة وأربعة خيارات. الموسم الأحدث أول.", fields: ["career", "options", "hint", "image", "explanation"] },
   chess: { note: "يحرّك اللاعبون القطعة على الرقعة بدون خيارات. حرّك أنت النقلة الصحيحة على الرقعة هنا.", fields: ["fen", "last", "answer", "hint", "explanation"] },
+  who: { note: "السؤال دايمًا «من أنا؟». اكتب أربعة تلميحات من العام إلى الأدق: الأول يظهر مع السؤال، وكل واحد بعده ينقص ربع النقاط.", fields: ["clues", "options", "explanation"] },
   cross: { note: "اكتب التلميح والكلمة فقط، واللعبة تجهز شبكة الحروف المتقاطعة لحالها. الكلمة وحدة بدون مسافات.", fields: ["question", "answer", "explanation"] },
   plot: { note: "بدون خيارات: القصة هي السؤال، والإجابة اسم الفلم.", fields: ["question", "answer", "image", "explanation"] },
   dots: { note: "اكتب البيت أو المثل كاملًا، واللعبة تشيل النقاط لحالها. افصل الشطرين بـ « … ».", fields: ["answer", "explanation"] },
@@ -51,13 +56,13 @@ export const ruleFields: Record<Rule, { note: string; fields: Field[] }> = {
   guess: { note: "كلمة يسأل عنها فريق لين يعرفها، بدون «ال» في أولها.", fields: ["topic", "answer", "explanation"] },
   mime: { note: "كلمة أو موقف يمثّله لاعب بدون صوت.", fields: ["answer", "explanation"] },
 };
-const own: Record<string, Rule> = { c67: "career", c95: "chess", c101: "cross", plot: "plot", dots: "dots", zoom: "zoom", "zoom-animals": "zoom", cars: "cars", "letters-ar": "letters-ar", "letters-en": "letters-en", table: "table", any: "any", guess: "guess" };
+const own: Record<string, Rule> = { c67: "career", c95: "chess", c164: "who", c101: "cross", plot: "plot", dots: "dots", zoom: "zoom", "zoom-animals": "zoom", cars: "cars", "letters-ar": "letters-ar", "letters-en": "letters-en", table: "table", any: "any", guess: "guess" };
 /** The rule of a category; one nested under «بدون صوت (عام)» holds words like it. */
 export const ruleOf = (category: { id: string; parent?: string }): Rule =>
   own[category.id] ?? (category.id === mimeGeneral.id || category.parent === mimeGeneral.id ? "mime" : "choices");
 export const fieldNames: Record<Field, string> = {
   question: "نص السؤال", options: "الخيارات الأربعة", answer: "الإجابة الصحيحة", image: "صورة السؤال", picture: "الصورة", topic: "الموضوع", letter: "الحرف", ask: "المطلوب",
-  career: "جدول المسيرة", fen: "وضع الرقعة (FEN)", last: "آخر نقلة", hint: "التلميح", explanation: "شرح الإجابة",
+  career: "جدول المسيرة", fen: "وضع الرقعة (FEN)", last: "آخر نقلة", hint: "التلميح", explanation: "شرح الإجابة", clues: "التلميحات الأربعة",
 };
 export const optionalFields: readonly Field[] = ["image", "hint", "explanation", "last"];
 
@@ -103,6 +108,7 @@ export function cleanDraft(input: unknown): QuestionDraft {
     }).filter((r) => r.season || r.from || r.to),
     fen: text(v.fen, 120),
     last: text(v.last, 5),
+    clues: Array.from({ length: CLUES }, (_, i) => text(Array.isArray(v.clues) ? v.clues[i] : "", 300)),
   };
 }
 /** Questions of a picture category that all read alike; the stored text gets a number so they stay apart. */
@@ -131,6 +137,9 @@ export function problems(draft: QuestionDraft, category: { id: string; parent?: 
       if (draft.image && !image) list.push("صورة السؤال غير صالحة");
     } else if (field === "career") {
       if (!draft.career.length || draft.career.some((r) => !r.season || !r.from || !r.to)) list.push("جدول المسيرة ناقص");
+    } else if (field === "clues") {
+      if (draft.clues.length !== CLUES || draft.clues.some((c) => !c)) list.push("تنقصه التلميحات الأربعة");
+      else if (new Set(draft.clues).size !== CLUES) list.push("فيه تلميحات مكررة");
     } else if (field === "fen") {
       if (!validFen(draft.fen)) list.push(draft.fen ? "وضع الرقعة غير صحيح" : `ينقصه: ${name}`);
     } else if (field === "last") {
@@ -188,6 +197,8 @@ export function buildQuestion(draft: QuestionDraft, category: Category | MimeCha
       const options = before?.chess?.fen === draft.fen && before.answer === answer ? before.options : [answer, ...others, "بدون نقلة ١", "بدون نقلة ٢", "بدون نقلة ٣"].slice(0, 4);
       return { ...base, question: kept, answer, options, chess: { fen: draft.fen, ...(draft.last ? { last: draft.last } : {}) } };
     }
+    // The stored text only tells the persons apart; players see it without the number.
+    case "who": return { ...base, question: before?.clues ? before.question : `من أنا؟ (الشخصية ${id})`, clues: draft.clues };
     case "cross": {
       const same = before?.cross && before.answer === draft.answer && before.points === draft.points ? before : undefined;
       return { ...base, options: same?.options ?? crossOptions(draft.answer, id), cross: same?.cross ?? layCross(draft.answer, draft.points, id) };
@@ -234,5 +245,6 @@ export function draftOf(q: Question): QuestionDraft {
     career: q.career?.rows ?? [],
     fen: q.chess?.fen ?? "",
     last: q.chess?.last ?? "",
+    clues: Array.from({ length: CLUES }, (_, i) => q.clues?.[i] ?? ""),
   };
 }

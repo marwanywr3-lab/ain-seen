@@ -197,6 +197,7 @@ function WorkGame({ base, data, role, mode, queue, start, onClose }: AdminProps 
             {q.options.map((option, i) => <div key={i} className={option === q.answer ? "correct" : ""}><span>{["أ", "ب", "ج", "د"][i]}</span>{option}{option === q.answer && " ✓"}</div>)}
           </div>
         ) : <p className="shown-answer"><b>الإجابة:</b> {q.answer}</p>}
+        {q.clues && <ol className="clue-list">{q.clues.map((clue, i) => <li key={i}>{clue}</li>)}</ol>}
         {(q.career?.hint || q.hint) && <p><b>التلميح:</b> {q.career?.hint || q.hint}</p>}
         {q.explanation && <p className="answer-explanation"><b>الشرح:</b> {q.explanation}</p>}
         {suggested && <CheckNote text={entry.check} />}

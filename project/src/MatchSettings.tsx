@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { MAX_CHOICES, MIN_CHOICES, QUESTION_COUNTS } from "./catalog";
-import { ANY_COUNTS, ANY_RANGE, cardHelp, cardNames, FRIEND_SECONDS, helpersFor, HINT_RANGE, HINTS_UNLIMITED, MIME_SECONDS, MIN_HELPERS, REBOUND_SECONDS, TABLE_RANGE } from "./engine";
+import { ANY_COUNTS, ANY_RANGE, cardHelp, cardNames, FRIEND_SECONDS, helpersFor, HINT_RANGE, HINTS_UNLIMITED, MIME_SECONDS, MIN_HELPERS, REBOUND_SECONDS, TABLE_RANGE, WHO_SECONDS } from "./engine";
 import { DuelSettings } from "./DuelRound";
 import { SpecialSettings } from "./SpecialSettings";
 import { TURN_RANGE, type MatchOptions } from "./match-options";
@@ -104,6 +104,7 @@ export function MatchSettings({ options, ids, count, auto = false, disabled = fa
           </>
         ),
         chess: () => <Check label={SIMULATE.label} note={SIMULATE.note} checked={options.simulate} disabled={disabled} onChange={(simulate) => onChange({ simulate })} />,
+        who: () => <Slider label="وقت السؤال" {...WHO_SECONDS} value={options.whoSeconds} disabled={disabled} note="تفتحون التلميحات خلاله، وكل تلميح بعد الأول ينقص ربع نقاط السؤال" onChange={(whoSeconds) => onChange({ whoSeconds })} />,
         guess: () => <DuelSettings seconds={options.duelSeconds} turn={options.duelTurn} disabled={disabled} onChange={onChange} />,
         mime: () => <ExplainSeconds value={options.mimeSeconds} disabled={disabled} onChange={(mimeSeconds) => onChange({ mimeSeconds })} />,
       })[kind]()} />

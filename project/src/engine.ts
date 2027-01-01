@@ -133,15 +133,21 @@ export const ANY_SECONDS = 90;
 export const ANY_RANGE = { min: 30, max: 120, step: 5 } as const;
 export const ANY_COUNTS = [3, 4, 5] as const;
 export const DEFAULT_ANY_COUNT = 5;
+/** «من أنا؟»: its own time, in which the clues are opened one after the other. */
+export const WHO_SECONDS = { min: 30, max: 180, step: 5, initial: 90 } as const;
+/** What is left of the points once every clue is open. */
+export const LAST_CLUE_SHARE = 0.25;
 export const inRange = (v: unknown, r: { min: number; max: number; step?: number }): v is number =>
   Number.isInteger(v) && Number(v) >= r.min && Number(v) <= r.max && (Number(v) - r.min) % (r.step ?? 1) === 0;
 /** The answering time of a question in the main phase. */
 export const mainSeconds = (
-  s: { turnSeconds?: number; tableSeconds?: number; anySeconds?: number; mimeSeconds?: number },
-  q: { open?: { kind: string }; mime?: string } | null,
+  s: { turnSeconds?: number; tableSeconds?: number; anySeconds?: number; mimeSeconds?: number; whoSeconds?: number },
+  q: { open?: { kind: string }; mime?: string; clues?: readonly string[] } | null,
 ) =>
   q?.mime
     ? (s.mimeSeconds ?? DEFAULT_MIME_SECONDS)
+    : q?.clues
+    ? (s.whoSeconds ?? WHO_SECONDS.initial)
     : q?.open?.kind === "plot"
       ? Math.max(PLOT_SECONDS, s.turnSeconds ?? 20)
       : q?.open?.kind === "table"
@@ -232,6 +238,8 @@ export interface Question {
   pin?: { area?: Ring[] };
   /** «نتيجة مباراة»: the winner is the answer and the goals bring a bonus. The score leaves the server with the answer only. */
   result?: MatchResult;
+  /** «من أنا؟»: the clues from general to particular; the first one is free. One that is not open yet leaves the server empty. */
+  clues?: string[];
 }
 export interface Team {
   id: TeamId;
@@ -316,6 +324,9 @@ export interface GameState {
   turnSeconds?: number;
   tableSeconds?: number;
   anySeconds?: number;
+  whoSeconds?: number;
+  /** «من أنا؟»: how many clues were opened after the free one. */
+  clues?: number;
   phase: Phase;
   teams: Record<TeamId, Team>;
   turn: TeamId;
@@ -432,6 +443,8 @@ export type GameAction =
   | { type: "JUDGE"; correct: boolean }
   | { type: "USE_JOKER"; team: TeamId; card: JokerCard }
   | { type: "USE_HINT"; team: TeamId }
+  /** «من أنا؟»: the owners open the next clue. */
+  | { type: "USE_CLUE"; team: TeamId }
   | { type: "FRIEND_START"; team: TeamId }
   | { type: "FRIEND_NO_ANSWER"; team: TeamId }
   | { type: "PAUSE_TIMER"; paused: boolean }
@@ -462,9 +475,14 @@ export const other = (team: TeamId): TeamId =>
 /** How many hints a team still has. */
 export const hintsLeft = (s: Pick<GameState, "hintLimit" | "hintsUsed">, team: TeamId): number =>
   !s.hintLimit ? 0 : s.hintLimit >= HINTS_UNLIMITED ? Infinity : Math.max(0, s.hintLimit - (s.hintsUsed?.[team] ?? 0));
-/** Letter questions, explained words and players' careers have no hint to ask for. */
-export const hasHint = (q: { hint?: string; hasHint?: boolean; open?: { kind: string }; guess?: string; mime?: string } | null | undefined): boolean =>
-  Boolean(q && (q.hasHint || q.hint?.trim()) && !isShared(q) && !isExplained(q));
+/** Letter questions, explained words, players' careers and «من أنا؟» have no hint to ask for. */
+export const hasHint = (q: { hint?: string; hasHint?: boolean; open?: { kind: string }; guess?: string; mime?: string; clues?: readonly string[] } | null | undefined): boolean =>
+  Boolean(q && (q.hasHint || q.hint?.trim()) && !isShared(q) && !isExplained(q) && !q.clues);
+/** What the question is worth now: every clue after the first takes the same part off, and a quarter is left after the last. */
+export const worth = (s: { clues?: number }, q: { points: number; clues?: readonly string[] }): number =>
+  q.clues && q.clues.length > 1 ? Math.round(q.points * (1 - ((1 - LAST_CLUE_SHARE) * Math.min(s.clues ?? 0, q.clues.length - 1)) / (q.clues.length - 1))) : q.points;
+/** The clues as the players see them: the closed ones are empty. */
+export const openClues = (s: { clues?: number }, clues: readonly string[]): string[] => clues.map((clue, i) => (i <= (s.clues ?? 0) ? clue : ""));
 /** What a right answer brings the question's owners. */
 export const ownerPoints = (s: { double: boolean; hinted?: boolean; guessGame?: boolean }, points: number): number => (points * (s.double ? 2 : 1)) / (s.hinted ? 2 : 1);
 /** Whether this question is answered by tapping a choice. Guessing, acting, open questions, prices, crosswords and chess moves are not. */
@@ -531,7 +549,7 @@ export function freshest(pool: Question[], ages: ReadonlyMap<string, number>): Q
 }
 /** What the screen shows above a career table, a chess board or a picture; the stored text also tells such questions apart. */
 export const questionTitle = (q: Pick<Question, "question" | "career" | "chess" | "open">): string =>
-  q.career ? "من صاحب هذه المسيرة؟" : q.open?.kind === "any" ? "إنسان حيوان أيّا كان" : q.question.replace(/ \((الموقف|الصورة) \d+\)$/, "");
+  q.career ? "من صاحب هذه المسيرة؟" : q.open?.kind === "any" ? "إنسان حيوان أيّا كان" : q.question.replace(/ \((الموقف|الصورة|الشخصية) \d+\)$/, "");
 type Next = (size: number) => number;
 /** One of the items that were never shown to this device, or else of those shown longest ago. */
 function drawItem(items: readonly Question[], asked: readonly number[], next: Next): Question {
@@ -812,6 +830,7 @@ export interface MatchSettings {
   tableSeconds: number;
   anySeconds: number;
   anyCount: number;
+  whoSeconds: number;
   duelSeconds: number;
   duelTurn: number;
   questionCount: number;
@@ -837,7 +856,7 @@ export function createGame(
   const {
     categoryIds = defaultCategories, turnSeconds = DEFAULT_TURN_SECONDS, reboundSeconds = REBOUND_SECONDS.initial,
     friendSeconds = FRIEND_SECONDS.initial, mimeSeconds = DEFAULT_MIME_SECONDS, tableSeconds = TABLE_SECONDS, anySeconds = ANY_SECONDS, anyCount = DEFAULT_ANY_COUNT,
-    duelSeconds = DUEL_SECONDS.initial, duelTurn = DUEL_TURN.initial, questionCount = DEFAULT_QUESTION_COUNT, allowNegative = false, doublePenalty = true,
+    whoSeconds = WHO_SECONDS.initial, duelSeconds = DUEL_SECONDS.initial, duelTurn = DUEL_TURN.initial, questionCount = DEFAULT_QUESTION_COUNT, allowNegative = false, doublePenalty = true,
     hints = true, hintLimit = DEFAULT_HINTS, simulate = false, auto = false, phones = false, asked = [], checked = false,
   } = settings;
   // The game can only check a bank question itself when the teams tap one of its choices.
@@ -848,6 +867,7 @@ export function createGame(
   if (!inRange(reboundSeconds, REBOUND_SECONDS)) throw Error("مدة الارتداد من ١٠ إلى ٦٠ ثانية");
   if (!inRange(friendSeconds, FRIEND_SECONDS)) throw Error("وقت الفزعة من ١٥ إلى ١٢٠ ثانية");
   if (!inRange(duelSeconds, DUEL_SECONDS) || !inRange(duelTurn, DUEL_TURN)) throw Error("وقت تحدي التخمين غير صالح");
+  if (!inRange(whoSeconds, WHO_SECONDS)) throw Error("وقت «من أنا؟» من ٣٠ إلى ١٨٠ ثانية");
   if (!inRange(hintLimit, HINT_RANGE)) throw Error("عدد التلميحات من ٣ إلى ١٠ أو بلا حد");
   if (!validQuestionCount(questionCount)) throw Error("عدد الأسئلة لكل فئة: ٣ أو ٦ أو ٩ أو ١٢");
   const selected = selection(categoryIds);
@@ -877,8 +897,8 @@ export function createGame(
 
   // The deciding question comes from another category when it can: a small one may need every question it has.
   const playing = new Set(categories.flatMap(poolIds));
-  // A chess move needs the board and more than one try, and a price is judged by a range, so neither decides a match.
-  const plain = questions.filter((q) => !q.chess && !q.cross && !q.unit && !q.pin && !q.result);
+  // A chess move needs the board and more than one try, a price is judged by a range and clues need their time, so none of them decides a match.
+  const plain = questions.filter((q) => !q.chess && !q.cross && !q.unit && !q.pin && !q.result && !q.clues);
   const deciders = riddles.length ? riddles : plain.length ? plain : questions;
   const outside = deciders.filter((q) => !playing.has(q.categoryId));
   const sudden = pick(freshest(outside.length ? outside : deciders, ages));
@@ -983,6 +1003,7 @@ export function createGame(
     mimeSeconds,
     tableSeconds,
     anySeconds,
+    whoSeconds,
     duelSeconds,
     duelTurn,
     anyCount,
@@ -1165,7 +1186,8 @@ export function transition(
     (s.currentAttempts ??= []).push({ team, option, correct, phase: s.phase });
   /** The question goes to a team, or to nobody. */
   const award = (winner: TeamId | null, exact = false) => {
-    const points = s.guessGame ? 1 : s.current!.points;
+    // The other team answers from the same open clues, so it gets what is left too.
+    const points = s.guessGame ? 1 : worth(s, s.current!);
     if (winner && exact && s.current!.result) score(winner, RESULT_BONUS, "بونص النتيجة الصحيحة");
     if (s.coffin) {
       const holder = other(s.turn);
@@ -1356,6 +1378,7 @@ export function transition(
     s.double = false;
     s.hinted = false;
     s.roundHints = 0;
+    s.clues = 0;
     s.result = "";
     s.hidden = [];
     s.picks = {};
@@ -1697,8 +1720,9 @@ export function transition(
         cell.fallback = priced(cell.fallback);
         s.current = cell.fallback;
         s.hidden = [];
-        // Another question: its own hint is not taken yet.
+        // Another question: its own hint is not taken yet, and only its first clue is open.
         s.hinted = false;
+        s.clues = 0;
       }
       s.teams[action.team].inventory = s.teams[action.team].inventory.filter(
         (c) => c !== action.card,
@@ -1715,6 +1739,10 @@ export function transition(
       s.hinted = true;
       s.roundHints = (s.roundHints ?? 0) + 1;
       (s.hintsUsed ??= { red: 0, blue: 0 })[action.team]++;
+      break;
+    case "USE_CLUE":
+      if (s.phase !== "MAIN" || s.suddenDeath || action.team !== s.turn || !s.current?.clues || (s.clues ?? 0) >= s.current.clues.length - 1 || s.picks?.[s.turn]?.length) return state;
+      s.clues = (s.clues ?? 0) + 1;
       break;
     case "FRIEND_START":
       if (s.phase !== "MAIN" || s.friend?.stage !== "wait" || action.team !== s.turn) return state;

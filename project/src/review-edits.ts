@@ -4,7 +4,7 @@ import type { Change } from "./review-file.ts";
 
 type Key = keyof QuestionDraft;
 /** Fields that only make sense together change together. */
-const parts: Key[][] = [["categoryId"], ["points"], ["question"], ["options", "answer", "fen", "last"], ["letter", "ask"], ["topic"], ["career"], ["hint"], ["explanation"], ["image", "focus"], ["needsImage"]];
+const parts: Key[][] = [["categoryId"], ["points"], ["question"], ["options", "answer", "fen", "last"], ["letter", "ask"], ["topic"], ["career"], ["clues"], ["hint"], ["explanation"], ["image", "focus"], ["needsImage"]];
 const pick = (draft: QuestionDraft, keys: Key[]) => JSON.stringify(keys.map((k) => draft[k]));
 const differs = (a: QuestionDraft, b: QuestionDraft) => parts.filter((keys) => pick(a, keys) !== pick(b, keys));
 

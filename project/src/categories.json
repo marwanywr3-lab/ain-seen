@@ -828,18 +828,9 @@
     "accent": "#f7e6cb"
   },
   {
-    "id": "c100",
-    "name": "طب",
-    "description": "طب",
-    "iconId": "category-v3-100",
-    "icon": "redesign/categories/c100.webp",
-    "presentation": "text",
-    "accent": "#cbf7e2"
-  },
-  {
     "id": "c98",
-    "name": "طب (عام)",
-    "description": "طب (عام)",
+    "name": "جسم الإنسان",
+    "description": "جسم الإنسان",
     "iconId": "category-v3-98",
     "icon": "redesign/categories/c98.webp",
     "presentation": "text",
@@ -847,8 +838,8 @@
   },
   {
     "id": "c99",
-    "name": "طب (متخصصين)",
-    "description": "طب (متخصصين)",
+    "name": "طب",
+    "description": "طب",
     "iconId": "category-v3-99",
     "icon": "redesign/categories/c99.webp",
     "presentation": "text",
@@ -1159,5 +1150,140 @@
     "icon": "redesign/categories/c134.webp",
     "presentation": "text",
     "accent": "#f8dcc6"
+  },
+  {
+    "id": "c150",
+    "name": "مما يصنع؟",
+    "description": "المادة أو الأصل الذي يُصنع منه الشيء",
+    "iconId": "category-v3-150",
+    "icon": "redesign/categories/c150.webp",
+    "presentation": "text",
+    "accent": "#f7e3cb"
+  },
+  {
+    "id": "c151",
+    "name": "مما يصنع أكل",
+    "description": "مكوّن الأكلة أو المنتج الغذائي الأساسي",
+    "iconId": "category-v3-151",
+    "icon": "redesign/categories/c151.webp",
+    "presentation": "text",
+    "accent": "#f7d9cb"
+  },
+  {
+    "id": "c152",
+    "name": "اختصارات إنجليزي",
+    "description": "اختصار إنجليزي ومجاله، والإجابة العبارة كاملة",
+    "iconId": "category-v3-152",
+    "icon": "redesign/categories/c152.webp",
+    "presentation": "text",
+    "accent": "#cbe0f7"
+  },
+  {
+    "id": "c153",
+    "name": "علم الفضاء",
+    "description": "الكواكب والنجوم والمجرات والرحلات",
+    "iconId": "category-v3-153",
+    "icon": "redesign/categories/c153.webp",
+    "presentation": "text",
+    "accent": "#d3cbf7"
+  },
+  {
+    "id": "c154",
+    "name": "العلوم",
+    "description": "معلومات عامة من العلوم كلها",
+    "iconId": "category-v3-154",
+    "icon": "redesign/categories/c154.webp",
+    "presentation": "text",
+    "accent": "#cbf7e2"
+  },
+  {
+    "id": "c155",
+    "name": "حروف مبعثرة",
+    "description": "رتّب الحروف واعرف الكلمة من مجالها",
+    "iconId": "category-v3-155",
+    "icon": "redesign/categories/c155.webp",
+    "presentation": "text",
+    "accent": "#f7eecb"
+  },
+  {
+    "id": "c156",
+    "name": "ضد الكلمة",
+    "description": "كلمة والمطلوب عكسها",
+    "iconId": "category-v3-156",
+    "icon": "redesign/categories/c156.webp",
+    "presentation": "text",
+    "accent": "#f7cbd6"
+  },
+  {
+    "id": "c157",
+    "name": "اجمعها!",
+    "description": "من المفرد إلى الجمع أو العكس",
+    "iconId": "category-v3-157",
+    "icon": "redesign/categories/c157.webp",
+    "presentation": "text",
+    "accent": "#d9f7cb"
+  },
+  {
+    "id": "c158",
+    "name": "الهندسة الكهربائية",
+    "description": "أسئلة عامة وأسئلة للمتخصصين",
+    "iconId": "category-v3-158",
+    "icon": "redesign/categories/c158.webp",
+    "presentation": "text",
+    "accent": "#f7f2cb"
+  },
+  {
+    "id": "c159",
+    "name": "الهندسة الميكانيكية",
+    "description": "أسئلة عامة وأسئلة للمتخصصين",
+    "iconId": "category-v3-159",
+    "icon": "redesign/categories/c159.webp",
+    "presentation": "text",
+    "accent": "#dfe5ec"
+  },
+  {
+    "id": "c160",
+    "name": "هندسة الطيران",
+    "description": "أسئلة عامة وأسئلة للمتخصصين",
+    "iconId": "category-v3-160",
+    "icon": "redesign/categories/c160.webp",
+    "presentation": "text",
+    "accent": "#cbeaf7"
+  },
+  {
+    "id": "c161",
+    "name": "علوم الحاسب",
+    "description": "أسئلة عامة وأسئلة للمتخصصين",
+    "iconId": "category-v3-161",
+    "icon": "redesign/categories/c161.webp",
+    "presentation": "text",
+    "accent": "#cbf7f3"
+  },
+  {
+    "id": "c162",
+    "name": "إدارة الأعمال",
+    "description": "أسئلة عامة وأسئلة للمتخصصين",
+    "iconId": "category-v3-162",
+    "icon": "redesign/categories/c162.webp",
+    "presentation": "text",
+    "accent": "#e9cbf7"
+  },
+  {
+    "id": "c163",
+    "name": "المحاسبة",
+    "description": "أسئلة عامة وأسئلة للمتخصصين",
+    "iconId": "category-v3-163",
+    "icon": "redesign/categories/c163.webp",
+    "presentation": "text",
+    "accent": "#cbf7d4"
+  },
+  {
+    "id": "c164",
+    "name": "من أنا؟",
+    "description": "شخصية تكشفها تلميحات، وكل تلميح ينقص النقاط",
+    "iconId": "category-v3-164",
+    "icon": "redesign/categories/c164.webp",
+    "presentation": "text",
+    "accent": "#f7dfcb"
   }
 ]

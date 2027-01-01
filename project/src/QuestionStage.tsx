@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
-import { hasHint, hintsLeft, isExplained, other, ownerPoints, questionTitle, type GameAction, type TeamId } from "./engine";
+import { hasHint, hintsLeft, isExplained, other, ownerPoints, questionTitle, worth, type GameAction, type TeamId } from "./engine";
 import type { ParticipantView, PublicGame } from "./protocol";
 import { AnswerArea } from "./AnswerInput";
 import { DuelEnd, DuelHands, DuelPlay } from "./DuelRound";
 import { ExplainPlay, ExplainPrepare, ExplainReady, ExplainWord } from "./ExplainRound";
 import { AwardControls, BackButton, HelperNotices, HelperTrays, MarkSlots, OpenArt, QuestionNotes } from "./MatchExtras";
 import { ChessStage } from "./ChessBoard";
+import { Clues } from "./Clues";
 import { MapStage } from "./MapStage";
 import { RESULT_BONUS, resultText } from "./match-result";
 import { ReportButton } from "./ReportButton";
@@ -108,6 +109,23 @@ function Hint({ game: s, disabled, can, host, dispatch }: StageProps) {
   );
 }
 
+/** «من أنا؟»: the open clues stay for both teams; only the question's owners open more, in their own time. */
+function StageClues({ game: s, disabled, can, host, dispatch }: StageProps) {
+  const q = s.current;
+  if (!q?.clues) return null;
+  const over = s.phase === "ANSWER" || s.phase === "RESOLUTION";
+  const opens = s.phase === "MAIN" && !s.suddenDeath && !s.picks?.[s.turn]?.length && (can(s.turn) || host);
+  // The other team does not play for «دبل».
+  const now = { ...s, double: s.double && s.phase === "MAIN" };
+  return (
+    <Clues
+      clues={q.clues} opened={s.clues ?? 0} over={over}
+      value={ownerPoints(now, worth(s, q))} next={ownerPoints(now, worth({ clues: (s.clues ?? 0) + 1 }, q))}
+      onOpen={opens ? () => dispatch({ type: "USE_CLUE", team: s.turn }) : undefined} disabled={disabled}
+    />
+  );
+}
+
 /** Everything between choosing a question and going back to the board, on one screen and in a room alike. */
 export function QuestionStage(props: StageProps & { extra?: ReactNode }) {
   const { game: s, disabled, can, host, runs, mayAsk, dispatch } = props;
@@ -147,6 +165,7 @@ export function QuestionStage(props: StageProps & { extra?: ReactNode }) {
       )}
       {!explained && q && <OpenArt question={q} revealed={shown || s.phase === "MARK"} hint={careerHint(props)} taken={s.slots?.[s.turn]} board={q.chess ? <ChessStage {...props} /> : q.pin && <MapStage key={q.id} {...props} />} />}
       {playing && !s.suddenDeath && s.phase === "REBOUND" && s.result && <p role="status" className="turn-over">{q?.chess || q?.pin || s.slots?.[s.turn] ? "🔒" : "⏱️"} {s.result}</p>}
+      <StageClues {...props} />
       <Timer {...props} />
       <Friend {...props} />
       <Hint {...props} />

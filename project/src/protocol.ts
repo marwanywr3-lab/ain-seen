@@ -4,7 +4,7 @@ import { mimeTopics } from "./special-content.ts";
 import { isMove } from "./chess-moves.ts";
 import { validPin } from "./map-pin.ts";
 import { validOptions, type MatchOptions } from "./match-options.ts";
-import { canSwapCategory, cellTakers, hasHint, helperCards, isExplained, other, RPS, TYPED_LIMIT, type GameState, type Question, type Taker, type TeamId, type GameAction } from "./engine.ts";
+import { canSwapCategory, cellTakers, hasHint, helperCards, isExplained, openClues, other, RPS, TYPED_LIMIT, type GameState, type Question, type Taker, type TeamId, type GameAction } from "./engine.ts";
 export type Role = "host" | "red" | "blue" | "viewer";
 export type Mode = "single" | "phones";
 export type PublicQuestion = Omit<Question, "answer" | "hint"> &
@@ -82,7 +82,7 @@ export const scoresItself = (mode: Mode, hostTeam: TeamId | null | undefined, ho
 /** What either captain may also do when there is no host. */
 const captainRuns = ["SKIP_QUESTION", "RESOLVE_ROUND"];
 /** What an outside host may do in a team's place. */
-const hostHelps = ["DUEL_ASKED", "DUEL_GUESS", "DUEL_OBJECT", "DUEL_APPEAL", "DUEL_SETTLE", "LOCK_ANSWER", "MARK_SLOTS", "MOVE_PIECE", "PLAN_MOVE", "PLACE_PIN", "USE_HINT", "FRIEND_START", "FRIEND_NO_ANSWER"];
+const hostHelps = ["DUEL_ASKED", "DUEL_GUESS", "DUEL_OBJECT", "DUEL_APPEAL", "DUEL_SETTLE", "LOCK_ANSWER", "MARK_SLOTS", "MOVE_PIECE", "PLAN_MOVE", "PLACE_PIN", "USE_HINT", "USE_CLUE", "FRIEND_START", "FRIEND_NO_ANSWER"];
 /** Who sends a command, for the few that belong to one player and not to a seat. */
 export interface Sender {
   id?: string;
@@ -164,6 +164,7 @@ export function project(
       ...(pin ? { pin: reveal ? pin : {} } : {}),
       ...(result ? { result: reveal ? result : { home: result.home, away: result.away } } : {}),
       ...(game.hintLimit && hasHint(current) ? (game.hinted ? { hint } : { hasHint: true }) : {}),
+      ...(current.clues && !shown ? { clues: openClues(game, current.clues) } : {}),
       // The number of a word tells which one it is, so an explained one goes without until the answer.
       ...(isExplained(current) && !reveal ? { id: 0 } : {}),
       ...(reveal ? { answer, ...(explanation ? { explanation } : {}), ...(answerImage ? { answerImage } : {}), ...(price ? { price } : {}), ...(pair ? { pair } : {}) } : {}),
@@ -258,6 +259,7 @@ export function validCommand(v: unknown): v is RoomCommand {
       return team && typeof a.cellId === "string" && a.cellId.length < 200;
     case "LOCK_ANSWER":
     case "USE_HINT":
+    case "USE_CLUE":
     case "FRIEND_START":
     case "FRIEND_NO_ANSWER":
     case "BUZZ_SUDDEN":

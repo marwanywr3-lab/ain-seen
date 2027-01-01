@@ -151,6 +151,16 @@ export function QuestionForm({ base, data, title, start, saveLabel = "حفظ", o
       </div>
     ),
     last: () => <label className="wide">{label("last")}<input type="text" dir="ltr" placeholder="e2e4" maxLength={5} value={draft.last} onChange={(e) => set({ last: e.target.value })} /></label>,
+    clues: () => (
+      <fieldset className="wide option-fields">
+        <legend>{label("clues")} <small>من العام إلى الأدق</small></legend>
+        {draft.clues.map((clue, i) => (
+          <div key={i}>
+            <input type="text" aria-label={`التلميح ${num(i + 1)}`} placeholder={`التلميح ${num(i + 1)}`} maxLength={300} value={clue} onChange={(e) => set({ clues: draft.clues.map((c, n) => (n === i ? e.target.value : c)) })} />
+          </div>
+        ))}
+      </fieldset>
+    ),
     hint: () => <label className="wide">{label("hint")}<textarea className="short" maxLength={500} value={draft.hint} onChange={(e) => set({ hint: e.target.value })} /></label>,
     explanation: () => <label className="wide">{label("explanation")}<textarea className="short" maxLength={1500} placeholder="ليش هذي الإجابة الصحيحة؟ يظهر بعد كشف الإجابة" value={draft.explanation} onChange={(e) => set({ explanation: e.target.value })} /></label>,
   };

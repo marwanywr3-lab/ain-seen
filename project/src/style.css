@@ -1838,6 +1838,14 @@ button.heart-mark { right:auto; left:0; }
 .answer-image { margin-top: 10px; }
 
 /* «التلميحات» */
+.clues { max-width: 40rem; margin: 0.6rem auto; }
+.clue-list { display: grid; gap: 0.45rem; margin: 0; padding: 0; list-style: none; counter-reset: clue; text-align: start; }
+.clue-list li { display: flex; align-items: center; gap: 0.6rem; counter-increment: clue; padding: 0.6rem 0.8rem; border: 2px solid #d9a21b; border-radius: 0.9rem; background: #fff6dc; color: #4a3606; overflow-wrap: anywhere; }
+.clue-list li::before { content: counter(clue, arabic-indic); flex: none; display: grid; place-items: center; width: 1.7rem; height: 1.7rem; border-radius: 50%; background: #d9a21b; color: #2d2003; font-weight: 800; }
+.clue-list li.closed, .clue-list li.unused { border-style: dashed; background: #f4f1ea; color: #6b6250; }
+.clue-offer { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.4rem 0.9rem; margin-top: 0.6rem; }
+.clue-offer p { margin: 0; }
+.clue-offer small { display: block; font-weight: 600; }
 .hint-offer { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.4rem 0.75rem; margin-block: 0.6rem; }
 .hint-card { max-width: 40rem; margin: 0.6rem auto; padding: 0.7rem 1rem; border: 2px solid #d9a21b; border-radius: 0.9rem; background: #fff6dc; color: #4a3606; text-align: center; overflow-wrap: anywhere; }
 

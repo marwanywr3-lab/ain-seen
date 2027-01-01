@@ -1,7 +1,7 @@
 // «المسابقات الموسمية»: what a level is, which categories are open, and how an entry is played. The server and the pages share it.
 import { categories, challenges, choiceFor, isChallengeList, isOpenCategory, lists, MAX_CHOICES, MIN_CHOICES, validQuestionCount, type Choice } from "./catalog.ts";
 import { layout } from "./category-layout.ts";
-import { FRIEND_SECONDS, hasHint, HINT_RANGE, inRange, type JokerCard, type Question } from "./engine.ts";
+import { FRIEND_SECONDS, hasHint, HINT_RANGE, inRange, openClues, type JokerCard, type Question } from "./engine.ts";
 import { NO_LIMIT, playableAlone, SELF_MARKED, SOLO_TIME, soloCards, soloCardsFor, soloDefaults, soloStep, type SoloAction, type SoloGame, type SoloSettings } from "./solo.ts";
 
 export const winKinds = ["share", "correct", "complete", "top"] as const;
@@ -128,7 +128,7 @@ export const timeText = (r: LevelRules): string => (r.seconds >= NO_LIMIT ? "ب�
 const GRACE = 2000;
 /** The clock stands still while the friend is called, but not long enough to look the answer up. */
 export const WAIT_LIMIT = 45_000;
-const steps: readonly SoloAction["type"][] = ["DOUBLE", "NEXT", "ANSWER", "SKIP", "HINT", "HELPER", "FRIEND_START", "FRIEND_NO_ANSWER", "PLAN", "EXPIRE"];
+const steps: readonly SoloAction["type"][] = ["DOUBLE", "NEXT", "ANSWER", "SKIP", "HINT", "CLUE", "HELPER", "FRIEND_START", "FRIEND_NO_ANSWER", "PLAN", "EXPIRE"];
 /** What a player may send: stopping the clock and marking oneself are left out. */
 export function cleanStep(input: unknown): SoloAction | null {
   const v = (input ?? {}) as Record<string, unknown>;
@@ -149,7 +149,7 @@ export function competitionStep(state: SoloGame, action: SoloAction, now: number
 /** Every question is over, whether or not the player asked for the result. */
 export const entryDone = (s: SoloGame): boolean => s.rounds.length >= s.deck.length;
 
-function hidden(q: Question, hinted: boolean): Question {
+function hidden(q: Question, hinted: boolean, clues = 0): Question {
   const { answer: _a, answerImage: _b, explanation: _c, hint, wordIds: _d, options, price: _e, pair: _f, pin, result, ...open } = q;
   return {
     ...open, answer: "",
@@ -158,6 +158,7 @@ function hidden(q: Question, hinted: boolean): Question {
     ...(result ? { result: { home: result.home, away: result.away } } : {}),
     ...(open.open ? { open: { ...open.open, original: undefined, credit: undefined } } : {}),
     ...(hasHint(q) ? (hinted ? { hint } : { hasHint: true }) : {}),
+    ...(q.clues ? { clues: openClues({ clues }, q.clues) } : {}),
   } as unknown as Question;
 }
 /** What may reach the player: the open question without its answer, and of the next one only its category and points. */
@@ -166,7 +167,7 @@ export function shownEntry(s: SoloGame): SoloGame {
   return {
     ...s,
     deck: s.deck.map(({ question: q }, i) => {
-      const question = i === open ? (over ? q : hidden(q, s.hinted)) : ((i === next ? { category: q.category, points: q.points } : {}) as Question);
+      const question = i === open ? (over ? q : hidden(q, s.hinted, s.clues)) : ((i === next ? { category: q.category, points: q.points } : {}) as Question);
       return { question, fallback: question };
     }),
   };
