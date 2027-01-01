@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
@@ -7,6 +8,7 @@ import { POLICY_VERSION } from "../src/legal.ts";
 
 function makeDb() {
   const db = new DatabaseSync(":memory:");
+  db.exec(readFileSync(new URL("../migrations/0082_friends.sql", import.meta.url), "utf8"));
   db.exec(`PRAGMA foreign_keys=ON;
   CREATE TABLE user_library(user_id TEXT,kind TEXT,item_id TEXT,payload TEXT,updated_at INTEGER,PRIMARY KEY(user_id,kind,item_id));
   CREATE TABLE account_consents(user_id TEXT NOT NULL,policy_version TEXT NOT NULL,accepted_at INTEGER NOT NULL,PRIMARY KEY(user_id,policy_version));
@@ -33,11 +35,11 @@ function makeDb() {
     bind: (...p: unknown[]) => statement(sql, p),
     async all() { return { results: db.prepare(sql).all(...(params as never[])) }; },
     async first() { return db.prepare(sql).get(...(params as never[])) ?? null; },
-    async run() { db.prepare(sql).run(...(params as never[])); },
+    async run() { return { results: /^\s*SELECT/i.test(sql) ? db.prepare(sql).all(...(params as never[])) : (db.prepare(sql).run(...(params as never[])), []) }; },
   });
   const d1 = {
     prepare: (sql: string) => statement(sql),
-    async batch(list: { run(): Promise<void> }[]) { for (const s of list) await s.run(); },
+    async batch(list: { run(): Promise<unknown> }[]) { const done = []; for (const s of list) done.push(await s.run()); return done; },
   } as unknown as D1Database;
   return { db, d1 };
 }

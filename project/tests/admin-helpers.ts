@@ -12,14 +12,15 @@ export const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAA
 
 export function makeDb(admin = true) {
   const db = new DatabaseSync(":memory:");
-  for (const name of ["0002_rooms_and_matches.sql", "0009_user_library.sql", "0011_question_moderation.sql", "0012_player_contact_and_reports.sql", "0013_admin_auth_sessions.sql", "0014_account_consents.sql", "0015_content_reports.sql", "0016_access_codes.sql", "0017_entitlement_use.sql", "0032_player_input.sql", "0036_admin_catalog.sql", "0041_play_purchases.sql", "0042_roles_packages_refunds.sql", "0043_several_admins.sql", "0047_daily_challenge.sql", "0055_islamic_reports.sql", "0059_free_games.sql", "0075_new_points.sql", "0077_saved_matches.sql", "0078_competitions.sql"]) db.exec(migration(name));
+  for (const name of ["0002_rooms_and_matches.sql", "0009_user_library.sql", "0011_question_moderation.sql", "0012_player_contact_and_reports.sql", "0013_admin_auth_sessions.sql", "0014_account_consents.sql", "0015_content_reports.sql", "0016_access_codes.sql", "0017_entitlement_use.sql", "0032_player_input.sql", "0036_admin_catalog.sql", "0041_play_purchases.sql", "0042_roles_packages_refunds.sql", "0043_several_admins.sql", "0047_daily_challenge.sql", "0055_islamic_reports.sql", "0059_free_games.sql", "0075_new_points.sql", "0077_saved_matches.sql", "0078_competitions.sql", "0081_question_index.sql", "0082_friends.sql"]) db.exec(migration(name));
   // Left by 0038: the written questions of the categories that became pictures.
   db.exec("CREATE TABLE questions_backup_20261224 AS SELECT * FROM questions WHERE 0");
   const statement = (text: string, params: unknown[] = []) => ({
     bind: (...p: unknown[]) => statement(text, p),
     async all() { return { results: db.prepare(text).all(...(params as never[])) }; },
     async first() { return db.prepare(text).get(...(params as never[])) ?? null; },
-    async run() { return { meta: { changes: Number(db.prepare(text).run(...(params as never[])).changes) } }; },
+    // Like the real one, a batch gives back the rows of a reading.
+    async run() { if (/^\s*SELECT/i.test(text)) return { results: db.prepare(text).all(...(params as never[])), meta: { changes: 0 } }; return { meta: { changes: Number(db.prepare(text).run(...(params as never[])).changes) } }; },
   });
   const staff: Staff | null = admin ? { userId: "user_admin", role: "admin", name: "" } : null;
   const env = {

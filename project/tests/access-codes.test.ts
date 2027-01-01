@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
@@ -8,6 +9,7 @@ import { eraseUser } from "../worker/privacy.ts";
 
 function makeDb() {
   const db = new DatabaseSync(":memory:");
+  db.exec(readFileSync(new URL("../migrations/0082_friends.sql", import.meta.url), "utf8"));
   // node:sqlite rows have no prototype; copy them so deepStrictEqual compares plain objects.
   const plain = (value: unknown) => JSON.parse(JSON.stringify(value));
   db.exec(`PRAGMA foreign_keys=ON;

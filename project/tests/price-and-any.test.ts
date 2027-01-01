@@ -173,6 +173,8 @@ test("the second content migration brings the stored bank to the bundled one, an
   db.exec(`BEGIN;${read("../migrations/0075_new_points.sql")}COMMIT;`);
   db.exec(read("../migrations/0079_new_categories.sql"));
   db.exec(read("../migrations/0080_english_letters_harder.sql"));
+  db.exec(read("../migrations/0081_question_index.sql"));
+  db.exec(read("../migrations/0083_deeper_story_questions.sql"));
   const stored = (where: string) => (db.prepare(`SELECT payload FROM questions WHERE ${where} ORDER BY id`).all() as { payload: string }[]).map((r) => JSON.parse(r.payload));
   // Categories that became pictures only later on have no written questions left in the bundled bank.
   const picturesOnly = new Set(bank.filter((q) => q.id > 340000 && q.id < 350000).map((q) => q.categoryId));
