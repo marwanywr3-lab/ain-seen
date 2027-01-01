@@ -57,6 +57,8 @@ jobs:
         working-directory: .
         run: |
           node -e "const fs=require('node:fs');const data=JSON.parse(fs.readFileSync('project/deployment-result.json','utf8'));fs.writeFileSync('config.json',JSON.stringify(data,null,2)+'\n');"
+          # Question files of earlier versions must not stay on the site.
+          git rm -q --ignore-unmatch questions.json data.json 'assets/questions-*.js'
           cp -R project/dist/. .
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
