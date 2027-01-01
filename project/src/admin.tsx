@@ -38,17 +38,7 @@ export function Admin({ base }: { base: string }) {
               : {},
           }),
         );
-      else {
-        const response = await fetch(
-          new URL("./questions.json", document.baseURI),
-        );
-        if (!response.ok) throw Error("تعذر تحميل الأسئلة");
-        setBank({
-          questions: parseQuestions(await response.json()),
-          disabled: [],
-          revision: 0,
-        });
-      }
+      else throw Error("تعذر الاتصال بالخادم");
       setError("");
     } catch (e) {
       setError((e as Error).message);

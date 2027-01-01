@@ -13,6 +13,7 @@ import { DrawFilter } from "./DrawFilter";
 import { fitExcluded, keepExcluded, storedExcluded } from "./draw-filter";
 import { TrialMark } from "./TrialDialog";
 import { HeartMark, useHearts } from "./Hearts";
+import { useBackClose } from "./back-button";
 /** «تخصيص» of the chosen lists; left out where no match is being set up. */
 export interface ListSettings { questionCount: number; value: ListOptions; onChange: (options: ListOptions) => void }
 type FavoriteGroup = { id: string; name: string; categories: string[] };
@@ -65,6 +66,7 @@ export function CategoryPicker({
   const [selectedFavorite, setSelectedFavorite] = useState("");
   const [favoriteMessage, setFavoriteMessage] = useState("");
   const [drawer, setDrawer] = useState(false);
+  useBackClose(drawer, () => setDrawer(false));
   // Challenges with nested categories (the general «بدون صوت») that the player has expanded.
   const [expanded, setExpanded] = useState<string[]>([]);
   const mine = useCountry();

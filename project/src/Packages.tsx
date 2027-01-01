@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { useBackClose } from "./back-button";
 import { SignInButton, useAuth } from "@clerk/react";
 import { currentToken, GAMES_CHANGED } from "./auth-token";
 import { api, useServiceUrl } from "./client";
@@ -136,15 +138,16 @@ export function BuyNote({ className }: { className?: string }) {
 /** Opens the package list for everyone (guests included). */
 export function PackagesButton() {
   const [open, setOpen] = useState(false);
+  useBackClose(open, () => setOpen(false));
   return <>
     <button type="button" onClick={() => setOpen(true)}>الباقات</button>
-    {open && <div className="consent-overlay" role="dialog" aria-modal="true" aria-labelledby="packages-title" dir="rtl" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
+    {open && createPortal(<div className="consent-overlay" role="dialog" aria-modal="true" aria-labelledby="packages-title" dir="rtl" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
       <div className="consent-box packages-box">
         <h2 id="packages-title">الباقات</h2>
         <PackageCards />
         <BuyNote />
         <div className="consent-actions"><button type="button" onClick={() => setOpen(false)}>إغلاق</button></div>
       </div>
-    </div>}
+    </div>, document.body)}
   </>;
 }

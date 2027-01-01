@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { categories, choiceImage } from "./catalog";
+import { useBackClose } from "./back-button";
 
 // Each batch is announced by itself once its categories are in the catalog, so a batch listed here
 // while still upcoming needs no further change when its questions arrive.
@@ -44,6 +45,7 @@ export function NewCategories() {
     pending = false;
     setOpen(false);
   };
+  useBackClose(open, close);
   useEffect(() => {
     if (!open) return;
     try {
