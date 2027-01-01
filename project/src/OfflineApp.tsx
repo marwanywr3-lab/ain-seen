@@ -3,7 +3,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { CategoryPicker } from "./CategoryPicker";
 import { DEFAULT_CHOICES, totalQuestions, validChoiceCount } from "./catalog";
 import { clearHandedCategories, handedCategories } from "./picked";
-import { boardCategories, createGame, swapCategory, turnNow, type GameAction, type GameState, type Question, type TeamId } from "./engine";
+import { boardCategories, createGame, swapCategory, turnNow, type GameAction, type GameState, type TeamId } from "./engine";
 import { Dialog } from "./Dialog";
 import { defaultOptions, withOptions, type MatchOptions } from "./match-options";
 import { ColorPicker, HelperPicker, MatchSettings } from "./MatchSettings";
@@ -19,7 +19,8 @@ import { FinishScreen } from "./FinishScreen";
 import { GameBackdrop } from "./GameBackdrop";
 import { useArchiveGame } from "./GameArchive";
 import { useServiceUrl } from "./client";
-import { loadPool } from "./question-pool";
+import { heldIds } from "./question-index";
+import { openPool, type Pool } from "./question-pool";
 import type { SavedInfo } from "./saved-kinds";
 import { copyOf, stepOf, useSaved } from "./saved-match";
 import { useOneGame } from "./auth-token";
@@ -93,13 +94,14 @@ export function OfflineApp({ cup }: { cup?: CupPlay }) {
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
   const [cached, setCached] = useState(false);
-  const [availableQuestions, setAvailableQuestions] = useState<Question[] | null>(null);
+  const [pool, setPool] = useState<Pool | null>(null);
   useEffect(() => {
     if (!serviceReady) return;
     let live = true;
-    void loadPool(base).then(({ questions, from }) => {
+    void openPool(base).then((opened) => {
+      const { from } = opened;
       if (!live) return;
-      setAvailableQuestions(questions);
+      setPool(opened);
       setReady(true);
       if (from === "device") setError("تعذر الاتصال؛ سيُستخدم آخر بنك أسئلة تمت مزامنته على هذا الجهاز.");
       else if (from === "game" && !base) setError("وضع الأوفلاين يستخدم البنك المضمّن إلى أن تتم مزامنته مع الخادم.");
@@ -125,13 +127,14 @@ export function OfflineApp({ cup }: { cup?: CupPlay }) {
     if (starting) return;
     setStarting(true);
     try {
-      if (!availableQuestions) throw Error("بنك الأسئلة غير جاهز على هذا الجهاز.");
+      if (!pool) throw Error("بنك الأسئلة غير جاهز على هذا الجهاز.");
+      const asked = askedQuestions();
       // Build the match first so a game is only used when the match can really start.
       const game = createGame(
-          availableQuestions,
+          await pool.draw({ ...options, categoryIds: ids, asked }),
           names,
           crypto.getRandomValues(new Uint32Array(1))[0]!,
-          { ...options, categoryIds: ids, asked: askedQuestions() },
+          { ...options, categoryIds: ids, asked },
         );
       const sameAsReplay = replayFrom !== null && JSON.stringify(replayFrom.categoryIds) === JSON.stringify(ids);
       const savedId = await useOneGame(base, { kind: cup ? "cup" : "offline", id: cup?.savedId }, sameAsReplay ? replayFrom.archiveId : undefined);
@@ -146,18 +149,23 @@ export function OfflineApp({ cup }: { cup?: CupPlay }) {
     }
   };
   const send = (a: GameAction) => dispatch(a);
-  const swap = (to: string) => {
-    if (!s || !swapping) return;
+  const swap = async (to: string) => {
+    if (!s || !swapping || starting) return;
+    setSwapping(null);
+    setStarting(true);
     try {
-      if (!availableQuestions) throw Error("بنك الأسئلة غير جاهز على هذا الجهاز.");
-      const next = swapCategory(s, availableQuestions, swapping, to, crypto.getRandomValues(new Uint32Array(1))[0]!, askedQuestions());
+      if (!pool) throw Error("بنك الأسئلة غير جاهز على هذا الجهاز.");
+      const asked = askedQuestions(), questionCount = s.cells.filter((c) => c.id.startsWith(`${swapping}:`)).length;
+      const questions = await pool.draw({ categoryIds: [to], questionCount, asked, avoid: heldIds(s) });
+      const next = swapCategory(s, questions, swapping, to, crypto.getRandomValues(new Uint32Array(1))[0]!, asked);
       replace(next);
       setIds(boardCategories(next.cells));
       setError("");
     } catch (e) {
       setError((e as Error).message);
+    } finally {
+      setStarting(false);
     }
-    setSwapping(null);
   };
   const missing = count - ids.length;
   const undoCell = s?.cells.find((c) => c.id === undoing);
@@ -202,7 +210,7 @@ export function OfflineApp({ cup }: { cup?: CupPlay }) {
             <MatchSettings options={options} ids={ids} count={count} onChange={change} onCount={setCount} />
             <p>
               {ready
-                ? "بنك الأسئلة المتزامن جاهز على هذا الجهاز."
+                ? "الأسئلة جاهزة."
                 : "جارٍ تجهيز الأسئلة…"}
             </p>
           </section>
@@ -239,7 +247,7 @@ export function OfflineApp({ cup }: { cup?: CupPlay }) {
               cells={taken(s)}
               teams={s.teams}
               colors={ownColors}
-              enabled={true}
+              enabled={!starting}
               onSelect={(cellId) =>
                 send({ type: "SELECT_CELL", team: s.turn, cellId })
               }
@@ -255,7 +263,7 @@ export function OfflineApp({ cup }: { cup?: CupPlay }) {
               <QuestionStage game={s} remaining={remaining} disabled={false} can={() => true} host runs mayAsk pausable dispatch={send} />
             </section>
           )}
-          {swapping && s.phase === "BOARD" && <SwapDialog from={swapping} playing={boardCategories(s.cells)} onSwap={swap} onClose={() => setSwapping(null)} />}
+          {swapping && s.phase === "BOARD" && <SwapDialog from={swapping} playing={boardCategories(s.cells)} onSwap={(to) => void swap(to)} onClose={() => setSwapping(null)} />}
           {undoCell && s.phase === "BOARD" && (
             <Dialog title="إلغاء إجابة السؤال؟" onClose={() => setUndoing(null)}>
               <p>سؤال «{undoCell.category}» بقيمة {ar(undoCell.points)} يرجع كأنه ما انلعب، ويطلع مكانه سؤال جديد بنفس المستوى. وترجع النقاط والوسائل مثل قبله، ويرجع الدور للفريق اللي اختاره.</p>

@@ -118,6 +118,28 @@ function ReviewPage(props: AdminProps) {
   );
 }
 
+/** Usernames players reported. One that is taken away is asked for again when its player opens the site. */
+function ReportedNames({ base }: { base: string }) {
+  const [names, setNames] = useState<{ username: string; reports: number }[]>([]);
+  const [error, setError] = useState("");
+  const load = (body?: object) => api<{ names: { username: string; reports: number }[] }>(base, "/admin/names", body ? { method: "POST", body: JSON.stringify(body) } : {}).then((found) => setNames(found.names)).catch((e: Error) => setError(e.message));
+  useEffect(() => { void load(); }, [base]);
+  if (!names.length && !error) return null;
+  return (
+    <section>
+      <h2>بلاغات على أسماء المستخدمين</h2>
+      {error && <p className="error" role="alert">{error}</p>}
+      {names.map((n) => (
+        <article className="panel report-item" key={n.username}>
+          <p><b dir="ltr">{n.username}</b> · {num(n.reports)} بلاغ</p>
+          <button type="button" onClick={() => void load({ username: n.username, remove: true })}>احذف الاسم</button>
+          <button type="button" onClick={() => void load({ username: n.username, remove: false })}>الاسم مناسب</button>
+        </article>
+      ))}
+    </section>
+  );
+}
+
 function ReportsPage(props: AdminProps) {
   const { base, data, refresh } = props;
   const [category, setCategory] = useState("");
@@ -128,6 +150,7 @@ function ReportsPage(props: AdminProps) {
   return (
     <>
       {error && <p className="error" role="alert">{error}</p>}
+      <ReportedNames base={base} />
       {Object.keys(data.counts).some(reported)
         ? <AdminCategories data={data} only={(id) => reported(id) > 0} note={(id) => <>{reported(id) > islamic(id) && <i className="red-text">{num(reported(id) - islamic(id))} سؤال عليه بلاغ</i>}{islamic(id) > 0 && <i className="islamic-text">🕌 {num(islamic(id))} بلاغ إسلامي</i>}</>} onPick={(c) => setCategory(c.id)} />
         : <p className="panel" role="status">ما فيه أسئلة عليها بلاغات.</p>}
