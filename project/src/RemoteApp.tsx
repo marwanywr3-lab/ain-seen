@@ -28,6 +28,7 @@ import { ResumeMatch, noteRoom } from "./ResumeMatch";
 import { SavedMatches } from "./SavedMatches";
 import { Tournament } from "./Tournament";
 import { SoloChallenge } from "./SoloChallenge";
+import { FriendsPage, RoomFriends } from "./FriendsPage";
 import { GiftNotice } from "./GiftNotice";
 import { Competition, CompetitionLines } from "./CompetitionPage";
 import { QuestionDashboard } from "./QuestionDashboard";
@@ -271,7 +272,7 @@ export default function RemoteApp() {
   useEffect(() => {
     if (route === "#online") document.getElementById("online-setup")?.scrollIntoView();
     else if (route === "#guess-card" || route === "#mime-card") document.getElementById(route.slice(1))?.scrollIntoView({ block: "center" });
-    else if (["#categories", "#trial", "#suggest", "#offline", "#tournament", "#solo", "#guess", "#guess-offline", "#mime", "#mime-offline"].includes(route) || route.startsWith("#competition=")) window.scrollTo(0, 0);
+    else if (["#categories", "#trial", "#suggest", "#offline", "#tournament", "#solo", "#friends", "#guess", "#guess-offline", "#mime", "#mime-offline"].includes(route) || route.startsWith("#competition=")) window.scrollTo(0, 0);
   }, [route]);
   const playWith = (play: PlayMode, ids: string[]) => {
     if (play === "online") setCategoryIds(ids);
@@ -370,6 +371,8 @@ export default function RemoteApp() {
       </header>}
       {route === "#my-games" ? (
         <MyGames />
+      ) : route === "#friends" ? (
+        <FriendsPage base={base} />
       ) : route === "#my-data" ? (
         <MyData />
       ) : route === "#categories" ? (
@@ -692,6 +695,13 @@ function Room({
           <summary>دعوة المشاركين — QR ورمز الغرفة</summary>
           <RoomCode code={code} />
         </details>
+      )}
+      {!s && host && (
+        <RoomFriends base={base} code={code} disabled={!connected} onPreset={guessRoom ? undefined : (preset) => {
+          setCount(preset.categories.length);
+          setCategoryDraft(preset.categories);
+          setOptions(preset.options);
+        }} />
       )}
       {!s && !host && (
         <section className="panel">

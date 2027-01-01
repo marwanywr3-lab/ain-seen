@@ -12,9 +12,11 @@ import { moveOf, moveText } from "./chess-moves";
 import { OpenArt, QuestionNotes } from "./MatchExtras";
 import { TypeAnswer } from "./AnswerInput";
 import { askedQuestions, noteAsked } from "./asked";
-import { loadPool } from "./question-pool";
+import { openPool, type Pool } from "./question-pool";
 import { useOneGame } from "./auth-token";
+import { useAccountLibrary } from "./account";
 import { useSaved } from "./saved-match";
+import { sendSolo } from "./social-store";
 import { CategoryPicker } from "./CategoryPicker";
 import { Check, Counts, HelperPicker, SIMULATE, Slider } from "./MatchSettings";
 import { SpecialSettings } from "./SpecialSettings";
@@ -35,7 +37,7 @@ export function timeText(seconds: number) {
 }
 
 export function SoloChallenge({ base }: { base: string }) {
-  const [bank, setBank] = useState<Question[] | null>(null);
+  const [bank, setBank] = useState<Pool | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [back] = useState(() => { const kept = parked; parked = null; return kept; });
@@ -55,6 +57,10 @@ export function SoloChallenge({ base }: { base: string }) {
   useSaved(game?.savedId, game ? `${game.phase}:${game.index}:${game.score}:${game.helpers.length}:${game.hintsUsed}` : "", game?.phase === "FINISHED", () => ({
     info: { scores: [game!.score], note: `السؤال ${ar(game!.index + 1)} من ${ar(game!.deck.length)}` }, payload: live.current!,
   }));
+  const { userId } = useAccountLibrary();
+  useEffect(() => {
+    if (base && userId && game?.phase === "FINISHED") void sendSolo(base, userId, game).catch(() => { /* kept for the next opening */ });
+  }, [base, userId, game?.phase === "FINISHED" && game.runId]);
   useEffect(() => () => {
     const now = live.current;
     if (now && now.game.phase !== "FINISHED" && location.hash === "#suggest") parked = { ...now, game: soloStep(now.game, { type: "HOLD", hold: true }, Date.now()) };
@@ -62,7 +68,7 @@ export function SoloChallenge({ base }: { base: string }) {
   const send = (action: SoloAction) => setGame((now) => now && soloStep(now, action, Date.now()));
   useEffect(() => {
     let on = true;
-    void loadPool(base).then(({ questions }) => { if (on) setBank(questions); })
+    void openPool(base).then((pool) => { if (on) setBank(pool); })
       .catch((e: unknown) => { if (on) setError(e instanceof Error ? e.message : "تعذّر تحميل الأسئلة"); });
     return () => { on = false; };
   }, [base]);
@@ -73,10 +79,11 @@ export function SoloChallenge({ base }: { base: string }) {
     setBusy(true);
     try {
       // The questions are drawn first, so a game is only used when the challenge can really start.
-      const next = startSolo(bank, { ...options, categoryIds: ids, questionCount }, askedQuestions());
+      const settings = { ...options, categoryIds: ids, questionCount }, asked = askedQuestions();
+      const next = startSolo(await bank.draw({ ...settings, asked }), settings, asked);
       const savedId = await useOneGame(base, { kind: "solo" });
       setError("");
-      setGame({ ...next, savedId: savedId ?? undefined });
+      setGame({ ...next, savedId: savedId ?? undefined, runId: crypto.randomUUID() });
       window.scrollTo(0, 0);
       for (const { question: q } of next.deck) for (const src of [q.image, q.answerImage, q.open?.image]) if (src) new Image().src = src;
     } catch (e) {
@@ -308,6 +315,7 @@ function SoloFinish({ game, categories, busy, error, onAgain, onNew }: { game: S
       <h1>{ar(score)} نقطة</h1>
       <p>إجابات صحيحة: {ar(correct)} من {ar(all)}</p>
       <p>وقت الإجابات: {timeText(seconds)}</p>
+      {game.runId && <p>نقاطك تنضاف إلى <a href="#friends">ترتيب الأصدقاء</a>.</p>}
       {error && <p className="error" role="alert">{error}</p>}
       <div className="solo-actions">
         <button className="primary" disabled={busy} onClick={onAgain}>العب مرة أخرى</button>
