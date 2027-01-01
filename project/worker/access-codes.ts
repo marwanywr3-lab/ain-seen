@@ -1,4 +1,5 @@
 import { codeHash, isValidCode, normalizeCode } from "../src/access-codes.ts";
+import { freeNow } from "./free-period.ts";
 import { giveFreeGames } from "./gifts.ts";
 import { verifyUser } from "./user-library.ts";
 
@@ -42,6 +43,8 @@ export async function gamesLeft(db: D1Database, userId: string, now = Date.now()
  * "none": the account never activated a code. "empty": its games are used up.
  */
 export async function takeGame(db: D1Database, userId: string, replayOf?: string, now = Date.now()): Promise<"ok" | "none" | "empty"> {
+  // While the game is free for everyone, no account's games are touched.
+  if (await freeNow(db, now)) return "ok";
   const before = await gamesLeft(db, userId, now);
   if (!before.any) return "none";
   if (before.left === null) return "ok";
