@@ -1,6 +1,7 @@
 import { codeHash, isValidCode, normalizeCode } from "../src/access-codes.ts";
 import { freeNow } from "./free-period.ts";
 import { giveFreeGames } from "./gifts.ts";
+import { beginSaved, cleanSave, savedSlots } from "./saved-matches.ts";
 import { verifyUser } from "./user-library.ts";
 
 export interface AccessEnv {
@@ -38,24 +39,41 @@ export async function gamesLeft(db: D1Database, userId: string, now = Date.now()
   return { any: rows.results.length > 0, left: rows.results.reduce((n, r) => n + Math.max(0, Number(r.games) - Number(r.used || 0)), 0) };
 }
 
+/** Games nobody paid for: the account's first one, the gifts and the prizes. Codes and purchases are paid. */
+const FREE_PACKAGES = ["welcome", "gift", "daily", "competition"];
+const FREE = `package IN (${FREE_PACKAGES.map((p) => `'${p}'`).join(",")})`;
+export type Wallet = "free" | "paid";
+export const walletOf = (value: unknown): Wallet | undefined => (value === "free" || value === "paid" ? value : undefined);
+
+/** What starting a match takes from the account right now: nothing, or one game of either balance. */
+export async function nextGame(db: D1Database, userId: string, replayOf?: string, now = Date.now()): Promise<{ cost: 0 | 1; free: number; paid: number; any: boolean }> {
+  const before = await gamesLeft(db, userId, now);
+  const split = await db.prepare(`SELECT COALESCE(SUM(CASE WHEN ${FREE} THEN games-used ELSE 0 END),0) AS free,COALESCE(SUM(CASE WHEN ${FREE} THEN 0 ELSE games-used END),0) AS paid FROM user_entitlements WHERE user_id=? AND games IS NOT NULL AND used<games AND (expires_at IS NULL OR expires_at>?)`).bind(userId, now).first<{ free: number; paid: number }>();
+  const nothing = before.any && before.left === null
+    // While the game is free for everyone, no account's games are touched.
+    || Boolean(await freeNow(db, now))
+    // Replaying a game already in «ألعابي» (same categories) is free: that game was already paid for.
+    || Boolean(before.any && replayOf && (await db.prepare("SELECT 1 AS x FROM user_library WHERE user_id=? AND kind='game' AND item_id=?").bind(userId, replayOf).first()));
+  return { cost: nothing ? 0 : 1, free: split?.free ?? 0, paid: split?.paid ?? 0, any: before.any };
+}
+
 /**
- * Uses one game of the account (every game started uses one). Unlimited codes never count down.
+ * Uses one game of the account (every game started uses one), from the balance the player picked. Unlimited codes never count down.
  * "none": the account never activated a code. "empty": its games are used up.
  */
-export async function takeGame(db: D1Database, userId: string, replayOf?: string, now = Date.now()): Promise<"ok" | "none" | "empty"> {
-  // While the game is free for everyone, no account's games are touched.
-  if (await freeNow(db, now)) return "ok";
-  const before = await gamesLeft(db, userId, now);
-  if (!before.any) return "none";
-  if (before.left === null) return "ok";
-  // Replaying a game already in «ألعابي» (same categories) is free: that game was already paid for.
-  if (replayOf && (await db.prepare("SELECT 1 AS x FROM user_library WHERE user_id=? AND kind='game' AND item_id=?").bind(userId, replayOf).first())) return "ok";
+export const takeGame = async (db: D1Database, userId: string, replayOf?: string, now = Date.now(), from?: Wallet): Promise<"ok" | "none" | "empty"> =>
+  (await claimGame(db, userId, replayOf, now, from)).taken;
+/** The same, and whether the match was paid for: from bought games or an unlimited code. Only such a match is kept when it is left. */
+export async function claimGame(db: D1Database, userId: string, replayOf?: string, now = Date.now(), from?: Wallet): Promise<{ taken: "ok" | "none" | "empty"; paid: boolean }> {
+  const next = await nextGame(db, userId, replayOf, now);
+  if (!next.cost) return { taken: "ok", paid: next.any && (await gamesLeft(db, userId, now)).left === null };
+  if (!next.any) return { taken: "none", paid: false };
   // What ends soonest goes first, then the free game, so bought games stay to the last.
   const claimed = await db
-    .prepare("UPDATE user_entitlements SET used=used+1 WHERE rowid=(SELECT rowid FROM user_entitlements WHERE user_id=? AND games IS NOT NULL AND used<games AND (expires_at IS NULL OR expires_at>?) ORDER BY expires_at IS NULL,expires_at,package<>'welcome',granted_at LIMIT 1)")
+    .prepare(`UPDATE user_entitlements SET used=used+1 WHERE rowid=(SELECT rowid FROM user_entitlements WHERE user_id=? AND games IS NOT NULL AND used<games AND (expires_at IS NULL OR expires_at>?)${from ? ` AND ${from === "free" ? FREE : `NOT ${FREE}`}` : ""} ORDER BY expires_at IS NULL,expires_at,package<>'welcome',granted_at LIMIT 1) RETURNING package`)
     .bind(userId, now)
-    .run();
-  return claimed.meta.changes === 1 ? "ok" : "empty";
+    .first<{ package: string }>();
+  return { taken: claimed ? "ok" : "empty", paid: Boolean(claimed) && !FREE_PACKAGES.includes(claimed!.package) };
 }
 
 export const NO_CODE = "اشترِ باقة من «الباقات» أو فعّل كودًا لتبدأ اللعب.";
@@ -72,7 +90,7 @@ export async function accountOf(req: Request, verify: Verify = verifyUser): Prom
 /** Player routes: redeem a code and list what the signed-in account has. */
 export async function accessRoutes(req: Request, env: AccessEnv, verify: Verify = verifyUser): Promise<Response | null> {
   const url = new URL(req.url);
-  if (url.pathname !== "/access/redeem" && url.pathname !== "/account/entitlements" && url.pathname !== "/account/play") return null;
+  if (url.pathname !== "/access/redeem" && !["/account/entitlements", "/account/play", "/account/next-game"].includes(url.pathname)) return null;
   const bearer = req.headers.get("Authorization")?.match(/^Bearer ([^ ]+)$/)?.[1];
   if (!bearer) return json({ error: "سجّل الدخول أولًا" }, 401);
   let userId: string;
@@ -87,19 +105,31 @@ export async function accessRoutes(req: Request, env: AccessEnv, verify: Verify 
     return json({ packages: rows.results, left, owed: play?.owed ?? 0, blocked: Boolean(play?.blocked) });
   }
 
+  // Asked before a match, so the player knows what it takes.
+  if (url.pathname === "/account/next-game") {
+    if (req.method !== "GET") return json({ error: "طريقة غير مدعومة" }, 405);
+    await giveFreeGames(env.DB, userId);
+    const next = await nextGame(env.DB, userId, url.searchParams.get("replay")?.slice(0, 200) || undefined);
+    if (next.cost && !next.any) return json({ error: NO_CODE }, 403);
+    if (next.cost && !next.free && !next.paid) return json({ error: NO_GAMES }, 403);
+    return json({ cost: next.cost, free: next.free, paid: next.paid, saved: await savedSlots(env.DB, userId) });
+  }
+
   // Games played on this device (offline, guessing, mime, solo) use one game when they start.
   if (url.pathname === "/account/play") {
     if (req.method !== "POST") return json({ error: "طريقة غير مدعومة" }, 405);
-    let replayOf: string | undefined;
+    let replayOf: string | undefined, from: Wallet | undefined, save: ReturnType<typeof cleanSave>;
     try {
-      const v = JSON.parse(await req.text()) as { replayOf?: unknown };
+      const v = JSON.parse(await req.text()) as { replayOf?: unknown; from?: unknown; save?: unknown };
       if (typeof v?.replayOf === "string") replayOf = v.replayOf.slice(0, 200);
+      from = walletOf(v?.from);
+      save = cleanSave(v?.save);
     } catch { /* no body: a normal game */ }
     await giveFreeGames(env.DB, userId);
-    const taken = await takeGame(env.DB, userId, replayOf);
+    const { taken, paid } = await claimGame(env.DB, userId, replayOf, Date.now(), from);
     if (taken === "none") return json({ error: NO_CODE }, 403);
     if (taken === "empty") return json({ error: NO_GAMES }, 403);
-    return json({ ok: true, left: (await gamesLeft(env.DB, userId)).left });
+    return json({ ok: true, left: (await gamesLeft(env.DB, userId)).left, saved: save ? await beginSaved(env.DB, userId, save, paid) : null });
   }
 
   if (req.method !== "POST") return json({ error: "طريقة غير مدعومة" }, 405);

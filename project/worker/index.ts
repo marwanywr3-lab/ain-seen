@@ -1,5 +1,5 @@
-import { DEFAULT_QUESTION_COUNT, hasMime, isMimeGame, selection } from "../src/catalog";
-import { defaultOptions, validOptions, withOptions, type MatchOptions } from "../src/match-options";
+import { currentPoints, DEFAULT_QUESTION_COUNT, hasMime, type Points, isMimeGame, selection } from "../src/catalog";
+import { defaultOptions, keptOptions, validOptions, withOptions, type MatchOptions } from "../src/match-options";
 import { saveRoomToD1, removeRoomFromD1, type RoomEvent } from "./persistence";
 import { DurableObject } from "cloudflare:workers";
 import { userLibrary } from "./user-library";
@@ -8,12 +8,14 @@ import { cleanName } from "../src/name-rules";
 import { activeQuestions, questionRoutes } from "./questions";
 import { imageResponse, loadCatalog, loadSpecials, setOrigin } from "./catalog-store";
 import { bannerRoutes } from "./banners";
-import { accessRoutes, accountOf, takeGame, NO_CODE, NO_GAMES, SIGN_IN } from "./access-codes";
+import { accessRoutes, accountOf, claimGame, nextGame, NO_CODE, NO_GAMES, SIGN_IN } from "./access-codes";
+import { beginSaved, endSaved, isSaved, savedRoutes } from "./saved-matches";
 import { playRoutes } from "./play-billing";
 import { dailyRefunds, packageRoutes } from "./play-refunds";
 import { reviewRoutes } from "./reviews";
 import { giftRoutes, giveFreeGames } from "./gifts";
 import { freeRoutes } from "./free-period";
+import { competitionRoutes, settleCompetitions } from "./competitions";
 import { roleRoutes, staffOf, type Staff } from "./roles";
 
 import {
@@ -22,6 +24,7 @@ import {
   createGame,
   parseQuestions,
   transition,
+  upgradeGame,
   isExplained,
   boardCategories,
   canSwapCategory,
@@ -71,6 +74,12 @@ interface Member {
 interface Saved {
   options?: MatchOptions;
   hostless?: boolean;
+  /** The account whose game the match takes when it starts. Rooms from before January 2027 have none: they took it when they were opened. */
+  owner?: string;
+  /** The owner paid for the match, so it is kept under this id until it ends or another one starts. */
+  savedId?: string;
+  /** The game in «ألعابي» this room plays again. */
+  replayOf?: string;
   schemaVersion: 3;
   categoryIds: string[];
   hostTeam?: "red" | "blue" | null;
@@ -129,7 +138,16 @@ function roomPool(questions: Question[], asked: readonly number[] = []): Questio
 }
 /** Rooms opened before the settings became one object, and before the word game had one word, go on under the new rules. */
 function upgraded(room: Saved): Saved {
-  if (room.options) return room;
+  if (room.options) {
+    // Since January 2027 a question holds a quarter of the points, and «دبل» is a helper.
+    if (room.questions.every((q) => currentPoints(q.points) === q.points)) return room;
+    return {
+      ...room,
+      options: keptOptions(room.options),
+      questions: room.questions.map((q) => ({ ...q, points: currentPoints(q.points) as Points })),
+      game: room.game && upgradeGame(room.game),
+    };
+  }
   const old = room as unknown as Record<string, unknown>;
   const known = Object.fromEntries(
     ["turnSeconds", "mimeSeconds", "tableSeconds", "questionCount", "allowNegative", "choices"].filter((key) => validOptions({ [key]: old[key] })).map((key) => [key, old[key]]),
@@ -195,7 +213,9 @@ export default {
           (await questionRoutes(req, env, who)) ??
           (await giftRoutes(req, env, who)) ??
           (await freeRoutes(req, env, who)) ??
+          (await competitionRoutes(req, env, who)) ??
           (await accessRoutes(req, env)) ??
+          (await savedRoutes(req, env)) ??
           (await playRoutes(req, env)) ??
           (await packageRoutes(req, env, who)) ??
           (await bannerRoutes(req, env.DB, who));
@@ -227,12 +247,13 @@ export default {
         const pooled = new Set(questions.map((q) => q.id));
         // The categories are chosen inside the room; a replay and the separate games bring theirs along.
         const categoryIds = Array.isArray(b.categoryIds) && b.categoryIds.length ? selection(b.categoryIds) : [];
-        // No play without games in the account: creating a room uses one game of the host's account.
+        // No play without games in the account: the match takes one game of the host's account when it starts.
         const account = await accountOf(req);
         if (!account) return json({ error: SIGN_IN }, 403);
         await giveFreeGames(env.DB, account);
-        const taken = await takeGame(env.DB, account, typeof b.replayOf === "string" ? b.replayOf.slice(0, 200) : undefined);
-        if (taken !== "ok") return json({ error: taken === "none" ? NO_CODE : NO_GAMES }, 403);
+        const replayOf = typeof b.replayOf === "string" ? b.replayOf.slice(0, 200) : undefined;
+        const next = await nextGame(env.DB, account, replayOf);
+        if (next.cost && !next.free && !next.paid) return json({ error: next.any ? NO_GAMES : NO_CODE }, 403);
         if (categoryIds.length) createGame(questions, b.names as [string, string], 1, { categoryIds });
         const code = crypto
           .randomUUID()
@@ -242,6 +263,8 @@ export default {
         const keys = { host: token(), red: token(), blue: token() };
         const room: Saved = {
           schemaVersion: 3,
+          owner: account,
+          ...(replayOf ? { replayOf } : {}),
           categoryIds,
           options: defaultOptions,
           members: [],
@@ -340,7 +363,7 @@ export default {
   // Cron Triggers in wrangler.jsonc. After midnight in Saudi Arabia the prizes of the day are given;
   // in the morning expired rooms go, and Google is asked for refunds.
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
-    ctx.waitUntil(Promise.allSettled([cleanupExpired(env.DB), dailyRefunds(env)]));
+    ctx.waitUntil(Promise.allSettled([settleCompetitions(env.DB).then(() => cleanupExpired(env.DB)), dailyRefunds(env)]));
   },
 } satisfies ExportedHandler<Env>;
 export class GameRoom extends DurableObject<Env> {
@@ -403,6 +426,7 @@ export class GameRoom extends DurableObject<Env> {
     return {
       options: { ...defaultOptions, ...s.options },
       hostless: Boolean(s.hostless),
+      ...(role === "host" && s.owner && !s.game ? { takes: { ...(s.replayOf ? { replayOf: s.replayOf } : {}) } } : {}),
       auto: this.auto(),
       ...(you ? { you } : {}),
       participants: (s.members ?? []).map((m) => ({
@@ -450,8 +474,13 @@ export class GameRoom extends DurableObject<Env> {
     ];
   }
   private async persist() {
-    await this.ctx.storage.put("room", this.saved);
     const s = this.saved!;
+    if (s.savedId && s.owner && s.game?.phase === "FINISHED")
+      try {
+        await endSaved(this.env.DB, s.owner, s.savedId);
+        delete s.savedId;
+      } catch { /* Tried again with the next change. */ }
+    await this.ctx.storage.put("room", s);
     if (this.mirroredRevision !== s.revision) {
       try {
         await saveRoomToD1(this.env.DB, s);
@@ -513,6 +542,22 @@ export class GameRoom extends DurableObject<Env> {
       )
         return json({ error: "الغرفة غير متاحة أو انتهت صلاحيتها" }, 404);
       this.expire();
+      // Asked by the Worker itself for the signed-in owner; players only reach addresses that start with /rooms.
+      if (url.pathname === "/resume" || url.pathname === "/finish") {
+        const s = this.saved, { owner } = (await req.json()) as { owner?: string };
+        if (!s.owner || s.owner !== owner) return json({ error: "الغرفة غير متاحة" }, 404);
+        const people = this.ctx.getWebSockets().some((ws) => (ws.deserializeAttachment() as { role?: Role } | null)?.role);
+        // A question left open was seen, so an empty room goes on with another one.
+        const next = s.game && (url.pathname === "/finish" ? transition(s.game, { type: "END_MATCH" }, Date.now()) : people ? s.game : transition(s.game, { type: "RESUME" }, Date.now()));
+        if (next !== s.game) {
+          s.game = next;
+          s.revision++;
+          this.recordEvent(url.pathname === "/finish" ? "END_MATCH" : "RESUME");
+        }
+        await this.persist();
+        this.broadcast();
+        return json({ code: s.code, key: s.keys.host });
+      }
       await this.persist();
       if (url.pathname.endsWith("/join")) {
         if (req.method !== "POST")
@@ -665,8 +710,9 @@ export class GameRoom extends DurableObject<Env> {
       const options = { ...defaultOptions, ...s.options };
       // A room keeps six questions per level to stay small; longer categories and customised lists need the whole bank.
       const whole = options.questionCount > DEFAULT_QUESTION_COUNT || Object.keys(options.listOptions).some((id) => s.categoryIds.includes(id));
+      let game: GameState;
       try {
-        s.game = createGame(
+        game = createGame(
           whole ? (await bank(this.env)).questions : s.questions,
           s.names,
           crypto.getRandomValues(new Uint32Array(1))[0]!,
@@ -675,6 +721,18 @@ export class GameRoom extends DurableObject<Env> {
       } catch (e) {
         return json({ error: (e as Error).message }, 409);
       }
+      // Taken last, so a match that cannot start takes nothing.
+      if (s.owner) {
+        await giveFreeGames(this.env.DB, s.owner);
+        const { taken, paid } = await claimGame(this.env.DB, s.owner, s.replayOf, Date.now(), action.from);
+        if (taken !== "ok") return json({ error: taken === "none" ? NO_CODE : NO_GAMES }, 403);
+        try {
+          s.savedId = (await beginSaved(this.env.DB, s.owner, { kind: "room", room: s.code, info: { names: s.names } }, paid)) ?? undefined;
+        } catch {
+          console.error("match not kept", s.code);
+        }
+      }
+      s.game = game;
     } else if (action.type === "PAUSE") {
       if (s.game && s.game.phase !== "BOARD" && s.game.phase !== "RESOLUTION")
         return json({ error: "الإيقاف بين الجولات فقط" }, 409);
@@ -812,6 +870,11 @@ export class GameRoom extends DurableObject<Env> {
           ws.close(1012, "game upgraded; create new room");
         await this.ctx.storage.deleteAlarm();
         return;
+      }
+      // A room its owner still keeps waits for them, a day at a time.
+      if (Date.now() >= this.saved.expires && this.saved.savedId && (await isSaved(this.env.DB, this.saved.savedId).catch(() => true))) {
+        this.saved.expires = Date.now() + 86400000;
+        this.saved.revision++;
       }
       if (Date.now() >= this.saved.expires) {
         for (const ws of this.ctx.getWebSockets())

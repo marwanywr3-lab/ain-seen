@@ -1,6 +1,6 @@
 import type { Question } from "../src/engine.ts";
-import { builtInItems, categories, challenges, choiceFor, currentId, poolIds } from "../src/catalog.ts";
-import { isSpecial } from "../src/special-content.ts";
+import { builtInItems, categories, challenges, choiceFor, currentId, currentPoints, POINTS, poolIds, type Points } from "../src/catalog.ts";
+import { isSpecial, levelOf } from "../src/special-content.ts";
 import { accountOf } from "./access-codes.ts";
 import { adminContent, everyCategory } from "./admin-content.ts";
 import { isIslamic } from "../src/category-layout.ts";
@@ -44,6 +44,8 @@ const laterIds = new Set(["c96", "c97", "c98", "c99", "c100", "c101", "c102", "c
 /** Apps from before the admin's own categories know only the bundled ones, by their bundled names, and show no pictures. */
 export const forBundledApps = (questions: Question[]): Question[] =>
   questions.flatMap((q) => (builtInNames.has(q.categoryId) && !laterIds.has(q.categoryId) && !q.image ? [{ ...q, category: builtInNames.get(q.categoryId)! }] : []));
+/** Pages opened before January 2027 know only 200, 400 and 600. */
+const oldPoints = (questions: Question[]) => questions.map((q) => ({ ...q, points: currentPoints(q.points) * 4 }));
 /** Apps from before the geography categories were joined refuse a bank with names they do not know, so they get the old ones. */
 export function forOlderApps(questions: Question[]): Question[] {
   return questions.filter((q) => q.categoryId !== "c95").map((q) => {
@@ -70,10 +72,10 @@ function suggestedQuestion(input: Record<string, unknown>, id: number): Question
   const category = categories.find((c) => c.id === input.categoryId);
   const text = field(input.question, 600);
   const options = Array.isArray(input.options) ? input.options.map((o) => field(o, 300)).filter(Boolean) : [];
-  if (!category || !text || ![200, 400, 600].includes(Number(input.points))) throw Error("اختر الفئة ومستوى الصعوبة واكتب نص السؤال");
+  const points = currentPoints(Number(input.points)) as Points;
+  if (!category || !text || !POINTS.includes(points)) throw Error("اختر الفئة ومستوى الصعوبة واكتب نص السؤال");
   if (![1, 4].includes(options.length) || new Set(options).size !== options.length) throw Error("اكتب الإجابة الصحيحة وحدها أو أربعة خيارات مختلفة");
-  const points = Number(input.points) as Question["points"];
-  return { id, categoryId: category.id, category: category.name, points, difficulty: points === 200 ? "سهل" : points === 400 ? "متوسط" : "صعب", question: text, options, answer: options[0]!, hint: field(input.hint, 500) };
+  return { id, categoryId: category.id, category: category.name, points, difficulty: levelOf(points), question: text, options, answer: options[0]!, hint: field(input.hint, 500) };
 }
 /** The fixed trial question of a category; a random active one is chosen the first time, or when the chosen one leaves the game. */
 async function trialQuestion(db: D1Database, categoryId: string): Promise<Question | null> {
@@ -135,16 +137,19 @@ export async function questionRoutes(req: Request, env: QuestionEnv, staff: () =
   const url = new URL(req.url);
   if (url.pathname === "/questions" && req.method === "GET") {
     const active = await activeQuestions(env.DB);
-    if (url.searchParams.get("v") === "3") return json(active);
+    const v = url.searchParams.get("v");
+    if (v === "4") return json(active);
+    if (v === "3") return json({ ...active, questions: oldPoints(active.questions), special: oldPoints(active.special) });
     // Some of the written questions came back since, so each is sent once.
     const live = new Set(active.questions.map((q) => q.id));
     const questions = forBundledApps([...(await writtenQuestions(env.DB)).filter((q) => !live.has(q.id)), ...active.questions]);
-    return json({ questions: url.searchParams.get("v") === "2" ? questions : forOlderApps(questions) });
+    return json({ questions: oldPoints(v === "2" ? questions : forOlderApps(questions)) });
   }
   if (url.pathname === "/catalog" && req.method === "GET") return json({ catalog: publicItems((await loadCatalog(env.DB))!) });
   if (url.pathname === "/questions/special" && req.method === "GET") {
     const catalog = publicItems((await loadCatalog(env.DB))!);
-    return json({ special: await loadSpecials(env.DB), catalog });
+    const special = await loadSpecials(env.DB);
+    return json({ special: url.searchParams.get("v") === "4" ? special : oldPoints(special), catalog });
   }
   if (url.pathname === "/questions/trial" && req.method === "GET") {
     const category = url.searchParams.get("category") || "";

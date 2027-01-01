@@ -1,6 +1,9 @@
 ﻿import { POLICY_VERSION } from "../src/legal.ts";
 import { verifyUser } from "./user-library.ts";
 
+/** The results of a competition stay this long after its end. */
+export const KEPT_DAYS = 90;
+
 export interface PrivacyEnv {
   DB: D1Database;
   CLERK_SECRET_KEY?: string;
@@ -45,6 +48,8 @@ export async function eraseUser(db: D1Database, userId: string, emails: string[]
     // The purchase stays used (so it cannot be claimed again) but no longer points at the account.
     db.prepare("UPDATE play_purchases SET user_id='erased',order_id=NULL WHERE user_id=?").bind(userId),
     db.prepare("DELETE FROM play_accounts WHERE user_id=?").bind(userId),
+    db.prepare("DELETE FROM saved_matches WHERE user_id=?").bind(userId),
+    db.prepare("DELETE FROM competition_entries WHERE user_id=?").bind(userId),
     db.prepare("DELETE FROM daily_runs WHERE user_id=?").bind(userId),
     db.prepare("DELETE FROM daily_prizes WHERE user_id=?").bind(userId),
     db.prepare("DELETE FROM admin_roles WHERE user_id=?").bind(userId),
@@ -138,6 +143,8 @@ export async function privacyRoutes(req: Request, env: PrivacyEnv, verify: Verif
     const reviews = await env.DB.prepare("SELECT r.id,r.status,r.created_at,r.sent_at,e.question_id,e.draft FROM review_reports r JOIN review_edits e ON e.report_id=r.id WHERE r.user_id=?").bind(userId).all<{ draft: string }>();
     const daily = await env.DB.prepare("SELECT day,name,started_at,finished_at,total_ms,answers FROM daily_runs WHERE user_id=? ORDER BY day").bind(userId).all<{ answers: string }>();
     const prizes = await env.DB.prepare("SELECT day,place,games,created_at,revoked FROM daily_prizes WHERE user_id=? ORDER BY day").bind(userId).all();
+    const savedMatches = await env.DB.prepare("SELECT kind,info,room_code,started_at,updated_at,payload FROM saved_matches WHERE user_id=?").bind(userId).all<{ info: string; payload: string }>();
+    const competitions = await env.DB.prepare("SELECT c.name AS competition,e.name,e.level,e.started_at,e.finished_at,e.score,e.correct,e.ms FROM competition_entries e JOIN competitions c ON c.id=e.competition_id WHERE e.user_id=? ORDER BY e.id").bind(userId).all();
     const islamicReports = await env.DB.prepare("SELECT question_id,question,details,reporter_name,reporter_email,status,created_at FROM content_reports WHERE user_id=? ORDER BY created_at").bind(userId).all();
     const suggestions = emails.length
       ? await env.DB.prepare(`SELECT id,status,created_at,submitter_name,submitter_email,payload FROM questions WHERE lower(submitter_email) IN (${emails.map(() => "?").join(",")})`).bind(...emails).all<{ payload: string }>()
@@ -168,6 +175,8 @@ export async function privacyRoutes(req: Request, env: PrivacyEnv, verify: Verif
       adminRole: role,
       dailyChallenges: daily.results.map((r) => ({ ...r, answers: JSON.parse(r.answers) })),
       dailyPrizes: prizes.results,
+      savedMatches: savedMatches.results.map((r) => ({ ...r, info: JSON.parse(r.info), payload: r.payload ? JSON.parse(r.payload) : null })),
+      competitions: competitions.results,
       islamicReports: islamicReports.results,
       reviewSuggestions: reviews.results.map((r) => ({ ...r, draft: JSON.parse(r.draft) })),
       suggestions: suggestions.results.map((r) => ({ ...r, payload: JSON.parse(r.payload) })),
@@ -189,6 +198,8 @@ export async function cleanupExpired(db: D1Database, now = Date.now()): Promise<
   await db.batch([
     db.prepare("DELETE FROM game_rooms WHERE expires_at < ?").bind(now),
     db.prepare("DELETE FROM question_admin_sessions WHERE expires_at < ?").bind(now),
+    // The tries of a competition, with the names of its players, go ninety days after its end.
+    db.prepare("DELETE FROM competition_entries WHERE competition_id IN (SELECT id FROM competitions WHERE ends_at<? AND settled=1)").bind(now - KEPT_DAYS * 86_400_000),
     // What is left of «تحدي اليوم», which was removed on 2026-12-27, goes after its month.
     db.prepare("DELETE FROM daily_runs WHERE started_at < ?").bind(now - 30 * 86_400_000),
     db.prepare("DELETE FROM daily_prizes WHERE created_at < ?").bind(now - 30 * 86_400_000),
