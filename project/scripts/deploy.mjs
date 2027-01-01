@@ -41,7 +41,7 @@ const deployed = spawnSync(
 process.stdout.write(deployed.stdout || "");
 process.stderr.write(deployed.stderr || "");
 if (deployed.status !== 0) process.exit(deployed.status || 1);
-// The rollback migration restores the existing bank in place, preserving owner edits.
+// The migrations change the stored bank in place, preserving owner edits.
 const apiUrl = deployedServiceUrl(
   (deployed.stdout || "") + "\n" + (deployed.stderr || ""),
   config.name,
@@ -66,7 +66,7 @@ if (
 )
   throw Error("Published question database check failed");
 verifyCategoryRollback(bankData.questions, localBank);
-console.log("Published bank rollback verified");
+console.log("Published bank categories verified");
 await writeFile(
   "deployment-result.json",
   JSON.stringify({ apiUrl }, null, 2) + "\n",

@@ -3,7 +3,7 @@ import { isMove, moveOf } from "./chess-moves.ts";
 import { challenges, choiceFor, isChallengeList, isGuess, isMime, lists, type ListOptions } from "./catalog.ts";
 import {
   ANY_SECONDS, createGame, DEFAULT_ANY_COUNT, DEFAULT_HINTS, FRIEND_SECONDS, hasHint, HINTS_UNLIMITED, HOLD_LIMIT, inRange, isShared, mainSeconds, ownerPoints,
-  slotCount, slotShares, TABLE_SECONDS, TRIES_SAME, type JokerCard, type Question,
+  slotCount, slotShares, TABLE_SECONDS, TRIES_SAME, WHO_SECONDS, worth, type JokerCard, type Question,
 } from "./engine.ts";
 import { inArea, readPin } from "./map-pin.ts";
 
@@ -37,6 +37,7 @@ export interface SoloSettings {
   tableSeconds: number;
   anySeconds: number;
   anyCount: number;
+  whoSeconds: number;
   friendSeconds: number;
   simulate: boolean;
   hints: boolean;
@@ -44,7 +45,7 @@ export interface SoloSettings {
   helpers: readonly JokerCard[];
 }
 export const soloDefaults: Omit<SoloSettings, "categoryIds" | "questionCount"> = {
-  listOptions: {}, seconds: SOLO_TIME.initial, tableSeconds: TABLE_SECONDS, anySeconds: ANY_SECONDS, anyCount: DEFAULT_ANY_COUNT,
+  listOptions: {}, seconds: SOLO_TIME.initial, tableSeconds: TABLE_SECONDS, anySeconds: ANY_SECONDS, anyCount: DEFAULT_ANY_COUNT, whoSeconds: WHO_SECONDS.initial,
   friendSeconds: FRIEND_SECONDS.initial, simulate: false, hints: true, hintLimit: DEFAULT_HINTS, helpers: soloCards,
 };
 export interface SoloRound {
@@ -61,7 +62,7 @@ export interface SoloGame {
   index: number;
   /** READY before the first question, MARK while the player ticks a letter question, ANSWER once a question is over. */
   phase: "READY" | "MAIN" | "MARK" | "ANSWER" | "FINISHED";
-  rules: Pick<SoloSettings, "tableSeconds" | "anySeconds" | "friendSeconds" | "simulate" | "hintLimit"> & { seconds: number | null };
+  rules: Pick<SoloSettings, "tableSeconds" | "anySeconds" | "friendSeconds" | "simulate" | "hintLimit"> & { seconds: number | null; whoSeconds?: number };
   helpers: JokerCard[];
   hintsUsed: number;
   score: number;
@@ -70,6 +71,8 @@ export interface SoloGame {
   armed: boolean;
   double: boolean;
   hinted: boolean;
+  /** «من أنا؟»: how many clues were opened after the free one. */
+  clues?: number;
   two: boolean;
   /** The places of the two options «شيل خيارين» took away. */
   hidden: number[];
@@ -96,6 +99,7 @@ export type SoloAction =
   /** A letter question: what the player got right. */
   | { type: "MARK"; slots: number[] }
   | { type: "HINT" }
+  | { type: "CLUE" }
   | { type: "HELPER"; card: JokerCard }
   | { type: "FRIEND_START" }
   | { type: "FRIEND_NO_ANSWER" }
@@ -142,7 +146,7 @@ export function startSolo(bank: Question[], settings: SoloSettings, asked: reado
     deck: shuffle(cells, random).map((cell) => ({ question: mixed(cell.question), fallback: mixed(cell.fallback) })),
     index: 0, phase: "READY",
     rules: {
-      seconds: seconds >= NO_LIMIT ? null : seconds, tableSeconds: settings.tableSeconds, anySeconds: settings.anySeconds,
+      seconds: seconds >= NO_LIMIT ? null : seconds, tableSeconds: settings.tableSeconds, anySeconds: settings.anySeconds, whoSeconds: settings.whoSeconds,
       friendSeconds: settings.friendSeconds, simulate: settings.simulate, hintLimit: settings.hints ? settings.hintLimit : 0,
     },
     helpers: soloCardsFor(seconds).filter((card) => settings.helpers.includes(card)),
@@ -158,6 +162,7 @@ const clockOf = (s: SoloGame, now: number): number => (s.heldAt === null ? now :
 export const soloLeft = (s: SoloGame, now: number): number | null =>
   s.friend?.stage === "wait" ? s.friend.remain : s.deadline === null ? null : Math.max(0, s.deadline - clockOf(s, now));
 export const canAskHint = (s: SoloGame): boolean => s.phase === "MAIN" && !s.hinted && !s.tries.length && hasHint(soloQuestion(s)) && soloHints(s) > 0;
+export const canOpenClue = (s: SoloGame): boolean => s.phase === "MAIN" && !s.tries.length && (s.clues ?? 0) < (soloQuestion(s).clues?.length ?? 1) - 1;
 /** Whether a helper can be pressed now. */
 export function soloHelperReady(s: SoloGame, card: JokerCard): boolean {
   if (!s.helpers.includes(card)) return false;
@@ -180,7 +185,7 @@ export function soloStep(state: SoloGame, action: SoloAction, now: number, rando
     s.score += gained;
     return { ...s, phase: "ANSWER", deadline: null, heldAt: null, friend: null, plan: null };
   };
-  const whole = () => ownerPoints(s, q.points);
+  const whole = () => ownerPoints(s, worth(s, q));
   const toMark = (): SoloGame => ({ ...s, phase: "MARK", deadline: null, friend: null, span: (s.heldAt ?? now) - s.began, heldAt: null });
   switch (action.type) {
     case "DOUBLE":
@@ -194,7 +199,7 @@ export function soloStep(state: SoloGame, action: SoloAction, now: number, rando
       const index = s.phase === "READY" ? 0 : s.index + 1, next = s.deck[index]!.question;
       const span = s.rules.seconds === null ? null : 1000 * mainSeconds({ ...s.rules, turnSeconds: s.rules.seconds }, next);
       return {
-        ...s, index, used: [], phase: "MAIN", double: s.armed, armed: false, hinted: false, two: false, hidden: [], tries: [], plan: null, friend: null,
+        ...s, index, used: [], phase: "MAIN", double: s.armed, armed: false, hinted: false, clues: 0, two: false, hidden: [], tries: [], plan: null, friend: null,
         began: now, span, deadline: span === null ? null : now + span, heldAt: null,
       };
     }
@@ -223,13 +228,15 @@ export function soloStep(state: SoloGame, action: SoloAction, now: number, rando
     case "HINT":
       if (!canAskHint(s)) return state;
       return { ...s, hinted: true, hintsUsed: s.hintsUsed + 1 };
+    case "CLUE":
+      return canOpenClue(s) ? { ...s, clues: (s.clues ?? 0) + 1 } : state;
     case "HELPER": {
       if (action.card === "DOUBLE" || !soloHelperReady(s, action.card)) return state;
       s.helpers = s.helpers.filter((card) => card !== action.card);
       s.used = [...(s.used ?? []), action.card];
       if (action.card === "SWAP") {
         const cell = s.deck[s.index]!;
-        return { ...s, deck: s.deck.map((c, i) => (i === s.index ? { question: cell.fallback, fallback: cell.question } : c)), hinted: false, hidden: [], plan: null };
+        return { ...s, deck: s.deck.map((c, i) => (i === s.index ? { question: cell.fallback, fallback: cell.question } : c)), hinted: false, clues: 0, hidden: [], plan: null };
       }
       if (action.card === "TWO_ANSWERS") return { ...s, two: true };
       if (action.card === "FIFTY_FIFTY") return { ...s, hidden: shuffle(q.options.map((_, i) => i).filter((i) => q.options[i] !== q.answer), random).slice(0, 2) };
@@ -281,7 +288,7 @@ export function resumeSolo(state: SoloGame, fresh: (q: Question, drawn: number[]
   return {
     ...s, index: Math.max(0, s.index - 1), phase: s.index ? "ANSWER" : "READY",
     helpers: [...s.helpers, ...(s.used ?? [])], used: [], hintsUsed: s.hintsUsed - (s.hinted ? 1 : 0), armed: s.double, double: false,
-    hinted: false, two: false, hidden: [], tries: [], plan: null, friend: null, deadline: null, span: null, heldAt: null,
+    hinted: false, clues: 0, two: false, hidden: [], tries: [], plan: null, friend: null, deadline: null, span: null, heldAt: null,
   };
 }
 export const soloResult = (s: SoloGame) => ({

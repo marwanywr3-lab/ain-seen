@@ -1,7 +1,7 @@
 import { cleanListOptions, DEFAULT_QUESTION_COUNT, lists, validQuestionCount } from "./catalog.ts";
 import {
   ANY_COUNTS, ANY_RANGE, ANY_SECONDS, DEFAULT_ANY_COUNT, DEFAULT_MIME_SECONDS, DEFAULT_TURN_SECONDS, defaultHelpers, DUEL_SECONDS, DUEL_TURN, fitHelpers, DEFAULT_HINTS, FRIEND_SECONDS, helpersFor, HINT_RANGE, inRange, MIME_SECONDS,
-  REBOUND_SECONDS, TABLE_RANGE, TABLE_SECONDS, validHelpers, type MatchSettings,
+  REBOUND_SECONDS, TABLE_RANGE, TABLE_SECONDS, validHelpers, WHO_SECONDS, type MatchSettings,
 } from "./engine.ts";
 
 /** What the players set up before a match, on one screen or in a room. The categories are chosen apart from it. */
@@ -14,6 +14,7 @@ export const defaultOptions: MatchOptions = {
   tableSeconds: TABLE_SECONDS,
   anySeconds: ANY_SECONDS,
   anyCount: DEFAULT_ANY_COUNT,
+  whoSeconds: WHO_SECONDS.initial,
   duelSeconds: DUEL_SECONDS.initial,
   duelTurn: DUEL_TURN.initial,
   questionCount: DEFAULT_QUESTION_COUNT,
@@ -35,6 +36,7 @@ const checks: { [K in keyof MatchOptions]: (v: unknown) => boolean } = {
   tableSeconds: (v) => inRange(v, TABLE_RANGE),
   anySeconds: (v) => inRange(v, ANY_RANGE),
   anyCount: (v) => (ANY_COUNTS as readonly unknown[]).includes(v),
+  whoSeconds: (v) => inRange(v, WHO_SECONDS),
   duelSeconds: (v) => inRange(v, DUEL_SECONDS),
   duelTurn: (v) => inRange(v, DUEL_TURN),
   questionCount: validQuestionCount,

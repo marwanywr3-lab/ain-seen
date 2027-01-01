@@ -66,7 +66,7 @@ test("zoomed animals sit under «زووم إن» with their own pictures", () =>
 });
 test("the English letters ask for the names of animals, and each starts with its letter", () => {
   const items = bundledSpecials().filter((q) => q.categoryId === "letters-en" && q.question.startsWith("ما اسم حيوان «"));
-  assert.equal(items.length, 45);
+  assert.equal(items.length, 60);
   for (const q of items) assert.equal(q.answer[0], q.open!.letter, q.answer);
   assert.ok(items.some((q) => q.answer === "Ostrich"));
 });

@@ -3,8 +3,9 @@ import { GameBackdrop } from "./GameBackdrop";
 import { ReportButton } from "./ReportButton";
 import { ShareResult } from "./ShareResult";
 import { DEFAULT_CHOICES, DEFAULT_QUESTION_COUNT, MAX_CHOICES, MIN_CHOICES, QUESTION_COUNTS, totalQuestions } from "./catalog";
-import { ANY_COUNTS, ANY_RANGE, cardHelp, cardNames, FRIEND_SECONDS, HINT_RANGE, HINTS_UNLIMITED, MIN_HELPERS, questionTitle, slotCount, slotShares, TABLE_RANGE, TRIES_SAME, type Question } from "./engine";
+import { ANY_COUNTS, ANY_RANGE, cardHelp, cardNames, FRIEND_SECONDS, HINT_RANGE, HINTS_UNLIMITED, MIN_HELPERS, questionTitle, slotCount, slotShares, TABLE_RANGE, TRIES_SAME, WHO_SECONDS, worth, type Question } from "./engine";
 import { ChessBoard } from "./ChessBoard";
+import { Clues } from "./Clues";
 import { PinMap } from "./MapStage";
 import { pinText, readPin, type Pin } from "./map-pin";
 import { moveOf, moveText } from "./chess-moves";
@@ -20,7 +21,7 @@ import { SpecialSettings } from "./SpecialSettings";
 import { tableColumns } from "./extra-content";
 import { slotExamples } from "./letter-suggestions";
 import { clearHandedCategories, handedCategories } from "./picked";
-import { canAskHint, groupOnly, marksSelf, NO_LIMIT, playableAlone, SOLO_TIME, soloCardsFor, soloDefaults, soloHelperReady, soloHints, soloLeft, soloQuestion, soloResult, soloStep, startSolo, type SoloAction, type SoloGame } from "./solo";
+import { canAskHint, canOpenClue, groupOnly, marksSelf, NO_LIMIT, playableAlone, SOLO_TIME, soloCardsFor, soloDefaults, soloHelperReady, soloHints, soloLeft, soloQuestion, soloResult, soloStep, startSolo, type SoloAction, type SoloGame } from "./solo";
 
 const ar = (n: number) => n.toLocaleString("ar-SA");
 /** A challenge with what it was set up with, for playing it again. */
@@ -101,7 +102,7 @@ export function SoloChallenge({ base }: { base: string }) {
               {options.helpers.includes("FRIEND") && <Slider label="وقت الفزعة" {...FRIEND_SECONDS} value={options.friendSeconds} note="يبدأ لما يرد الصديق" onChange={(friendSeconds) => change({ friendSeconds })} />}
               <Check label="التلميحات" note="تطلب تلميح مقابل نصف نقاط الإجابة" checked={options.hints} disabled={false} onChange={(hints) => change({ hints })} />
               {options.hints && <Slider label="عدد التلميحات" {...HINT_RANGE} value={options.hintLimit} text={(n) => (n >= HINTS_UNLIMITED ? "لا نهائي" : `${ar(n)} مرات`)} note="خلال التحدي كامل" onChange={(hintLimit) => change({ hintLimit })} />}
-              <SpecialSettings ids={ids} without={["guess", "mime", ...(options.seconds >= NO_LIMIT ? ["table" as const] : [])]} render={(kind) => ({
+              <SpecialSettings ids={ids} without={["guess", "mime", ...(options.seconds >= NO_LIMIT ? (["table", "who"] as const) : [])]} render={(kind) => ({
                 table: () => <Slider label="وقت الجولة" {...TABLE_RANGE} value={options.tableSeconds} onChange={(tableSeconds) => change({ tableSeconds })} />,
                 any: () => (
                   <>
@@ -110,6 +111,7 @@ export function SoloChallenge({ base }: { base: string }) {
                   </>
                 ),
                 chess: () => <Check label={SIMULATE.label} note={SIMULATE.note} checked={options.simulate} disabled={false} onChange={(simulate) => change({ simulate })} />,
+                who: () => <Slider label="وقت السؤال" {...WHO_SECONDS} value={options.whoSeconds} note="تفتح التلميحات خلاله، وكل تلميح بعد الأول ينقص ربع نقاط السؤال" onChange={(whoSeconds) => change({ whoSeconds })} />,
                 guess: () => null,
                 mime: () => null,
               })[kind]()} />
@@ -189,6 +191,13 @@ export function SoloPlay({ game, send }: { game: SoloGame; send: (action: SoloAc
           ? <ChessBoard key={`${q.id}-${game.tries.length}`} {...q.chess} play={{ disabled: waiting, refused: game.tries, simulate: game.rules.simulate, planned: game.plan ?? undefined, onPlan: (move) => send({ type: "PLAN", move }), onFix: (pick) => send({ type: "ANSWER", pick }) }} />
           : q.pin && <SoloMap key={q.id} question={q} game={game} waiting={waiting} send={send} />}
       />
+      {q.clues && (
+        <Clues
+          clues={q.clues} opened={game.clues ?? 0} over={!main}
+          value={worth(game, q) * (game.double ? 2 : 1)} next={worth({ clues: (game.clues ?? 0) + 1 }, q) * (game.double ? 2 : 1)}
+          onOpen={canOpenClue(game) ? () => send({ type: "CLUE" }) : undefined} disabled={waiting}
+        />
+      )}
       {main && (
         <>
           {waiting && (

@@ -232,7 +232,7 @@ export const isGuess = (choice: Choice): choice is GuessChallenge => "guess" in 
 export const isMime = (choice: Choice): choice is MimeChallenge => "mime" in choice;
 export const isOpenCategory = (choice: Choice): choice is OpenCategory => "open" in choice;
 /** Categories that joined another one; saved groups and older apps may still name them. */
-const joined: Readonly<Record<string, string>> = { c25: "c17", c19: "c85" };
+const joined: Readonly<Record<string, string>> = { c25: "c17", c19: "c85", c100: "c98" };
 export const currentId = (id: string): string => joined[id] ?? id;
 /** The same choices under their present ids, each once. */
 export const currentIds = (ids: readonly string[]): string[] => [...new Set(ids.map(currentId))];
@@ -269,6 +269,9 @@ export const hasAny = (ids: readonly string[]): boolean => holds(ids, ["any"]);
 /** «نقلات شطرنج». */
 export const CHESS = "c95";
 export const hasChess = (ids: readonly string[]): boolean => holds(ids, [CHESS]);
+/** «من أنا؟». */
+export const WHO = "c164";
+export const hasWho = (ids: readonly string[]): boolean => holds(ids, [WHO]);
 /** Whether a question belongs to a category, or to any category of a list. */
 export const questionInChoice = (q: { categoryId: string }, choice: Choice): boolean =>
   poolIds(choice).includes(q.categoryId);
@@ -283,13 +286,14 @@ export const isMimeName = (name: string | undefined): boolean =>
 export const hasMime = (ids: readonly string[]): boolean =>
   holds(ids, [mimeChallenge, mimeGeneral, ...mimeCategories].map((c) => c.id));
 /** Categories that bring settings of their own into a match. Every kind of «بدون صوت» shares one. */
-export type SpecialSettings = "table" | "any" | "chess" | "guess" | "mime";
+export type SpecialSettings = "table" | "any" | "chess" | "who" | "guess" | "mime";
 export function specialSettings(ids: readonly string[]): { id: SpecialSettings; name: string }[] {
   const nameOf = (id: string, name: string) => choiceFor(id)?.name ?? name;
   return [
     ...(hasTable(ids) ? [{ id: "table" as const, name: nameOf("table", "إنسان حيوان جماد") }] : []),
     ...(hasAny(ids) ? [{ id: "any" as const, name: nameOf("any", "إنسان حيوان أيّا كان") }] : []),
     ...(hasChess(ids) ? [{ id: "chess" as const, name: nameOf(CHESS, "نقلات شطرنج") }] : []),
+    ...(hasWho(ids) ? [{ id: "who" as const, name: nameOf(WHO, "من أنا؟") }] : []),
     ...(hasGuess(ids) ? [{ id: "guess" as const, name: guessChallenge.name }] : []),
     ...(hasMime(ids) ? [{ id: "mime" as const, name: mimeChallenge.name }] : []),
   ];

@@ -3,8 +3,9 @@ import { createPortal } from "react-dom";
 import { choiceFor, isList, type Choice } from "./catalog";
 import { api, useServiceUrl } from "./client";
 import { Dialog } from "./Dialog";
-import { isExplained, questionTitle, type Question } from "./engine";
+import { isExplained, questionTitle, worth, type Question } from "./engine";
 import { ChessBoard } from "./ChessBoard";
+import { Clues } from "./Clues";
 import { moveOf, moveText } from "./chess-moves";
 import { OpenArt, QuestionNotes } from "./MatchExtras";
 import { isSpecial } from "./special-content";
@@ -37,6 +38,7 @@ export function TrialDialog({ base, choice, done, onClose }: { base: string; cho
   const [error, setError] = useState("");
   const [chosen, setChosen] = useState<string | null>(null);
   const [shown, setShown] = useState(false);
+  const [clues, setClues] = useState(0);
   useEffect(() => {
     if (!base) return;
     let live = true;
@@ -64,6 +66,7 @@ export function TrialDialog({ base, choice, done, onClose }: { base: string; cho
             question={question} revealed={shown} hint={question.career?.hint}
             board={question.chess && !shown && <ChessBoard {...question.chess} play={{ onFix: (move) => { setChosen(move === moveOf(question.answer) ? question.answer : moveText(question.chess!.fen, move)); setShown(true); } }} />}
           />
+          {question.clues && <Clues clues={question.clues} opened={clues} over={shown} value={worth({ clues }, question)} next={worth({ clues: clues + 1 }, question)} onOpen={() => setClues(clues + 1)} />}
           {tapping && (
             <div className="options">
               {question.options.map((option, i) => (

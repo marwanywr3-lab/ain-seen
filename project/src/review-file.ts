@@ -40,6 +40,7 @@ export function reviewRow(q: Question, category: Known, numbers: ReadonlyMap<str
     if (field === "question") continue;
     if (field === "options") row.options = draft.options;
     else if (field === "career") row.career = draft.career;
+    else if (field === "clues") row.clues = draft.clues;
     else if (["hint", "explanation", "last"].includes(field)) { if (draft[field as "hint"]) row[field] = draft[field as "hint"]; }
     else row[field] = draft[field as "answer"];
   }

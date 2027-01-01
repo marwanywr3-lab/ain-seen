@@ -5,7 +5,7 @@ import { carItems } from "./car-items.ts";
 import type { Question } from "./engine.ts";
 import { anyLetters, dotSentences, tableLetters, undot } from "./extra-content.ts";
 import { guessTopics } from "./guess-words.ts";
-import { arabicLetters, englishLetters } from "./letter-items.ts";
+import { arabicLetters, englishHarder, englishLetters, englishMore, type LetterItem } from "./letter-items.ts";
 import { mimeTypes } from "./mime-words.ts";
 import { plotStories } from "./plot-stories.ts";
 import { zoomAnimals } from "./zoom-animals.ts";
@@ -24,7 +24,7 @@ export const itemTexts = {
   cars: "وش اسم هالسيارة؟",
   letter: (arabic: boolean, letter: string, ask: string) => ask.endsWith("؟") ? ask : `أعطنا ${ask}${arabic ? "" : " بالإنجليزي"} بحرف (${letter})`,
   /** A full question has one answer; a request for anything on a letter has examples. */
-  letterAnswer: (ask: string, text: string) => ask.endsWith("؟") ? text : `مثل: ${text}`,
+  letterAnswer: (ask: string, text: string) => ask.endsWith("؟") && !ask.startsWith("ما معنى التعبير") ? text : `مثل: ${text}`,
   any: (letter: string) => `إنسان حيوان أيّا كان (${letter})`,
   anyAnswer: "الفريقين يتفقون مين ياخذ النقاط",
   table: (letter: string) => `كمّلوا الجدول بحرف (${letter})`,
@@ -82,15 +82,26 @@ function openItems(id: (typeof openCategories)[number]["id"]): { base: number; l
       level.map(([letter, ask, answer, image]) => ({ question: itemTexts.letter(arabic, letter, ask), answer: itemTexts.letterAnswer(ask, answer), open: { kind: "letter", letter }, ...(image ? { image: `./redesign/letters/${image}.webp` } : {}) }))),
   };
 }
+/** «حروف إنجليزي» got a harder top level: what was there went down one, and keeps its ids. */
+const lowered = (q: Question): Question => (q.id >= 941200 && q.id < 941300 ? { ...q, points: POINTS[1]!, difficulty: levelNames[1] } : q);
+const english = (items: readonly LetterItem[], base: number, l: number): Question[] =>
+  items.map(([letter, ask, answer, image], i): Question => ({
+    id: base + i, category: openCategories.find((c) => c.id === "letters-en")!.name, categoryId: "letters-en", points: POINTS[l]!, difficulty: levelNames[l]!, options: [], hint: "",
+    question: itemTexts.letter(false, letter, ask), answer: itemTexts.letterAnswer(ask, answer), open: { kind: "letter", letter }, ...(image ? { image: `./redesign/letters/${image}.webp` } : {}),
+  }));
+/** The harder top level, then synonyms and expressions for every level. */
+const harder = (): Question[] => [...english(englishHarder, 941300, 2), ...englishMore.flatMap((items, l) => english(items, 941400 + l * 100, l))];
 /** The set that comes with the game, as questions. An id comes from the place of an item, so new items go at the end of a level. */
-export const bundledSpecials = (): Question[] =>
-  bundled.flatMap(({ id, name, base, levels }) =>
+export const bundledSpecials = (): Question[] => [
+  ...bundled.flatMap(({ id, name, base, levels }) =>
     levels.flatMap((level, l) =>
-      level.map((draft, i): Question => ({
+      level.map((draft, i): Question => lowered({
         id: base + l * 100 + i, category: name, categoryId: id, points: POINTS[l]!, difficulty: levelNames[l]!, options: [], hint: "", ...draft,
       })),
     ),
-  );
+  ),
+  ...harder(),
+];
 const grouped = (questions: readonly Question[]) => {
   const map = new Map<string, Question[]>();
   for (const q of questions) {

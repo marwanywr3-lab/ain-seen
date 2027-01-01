@@ -99,6 +99,7 @@ test("the migrations bring the stored bank to the bundled one and leave the owne
   db.prepare("INSERT INTO question_reports(question_id,reason,reporter_name,reporter_email,created_at) VALUES(?,'typo','','',1)").run(edited[1]!);
   db.exec(`BEGIN;${read("../migrations/0075_new_points.sql")}COMMIT;`);
   assert.equal((db.prepare("SELECT question_id id FROM question_reports").get() as { id: number }).id, edited[1]);
+  db.exec(read("../migrations/0079_new_categories.sql"));
   const rows = db.prepare("SELECT id,category_id,points,payload FROM questions ORDER BY id").all() as { id: number; category_id: string; points: number; payload: string }[];
   const wanted = new Map(raw.map((q) => [q.id, q]));
   for (const row of rows) {
