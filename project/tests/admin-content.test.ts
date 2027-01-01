@@ -23,21 +23,21 @@ test("every bundled question survives the form unchanged", () => {
 
 test("each category asks for its own fields, and an explanation never", () => {
   const cat = (id: string) => choiceFor(id)!;
-  assert.deepEqual(problems(cleanDraft({ ...choice("c01", 200) }), cat("c01")), []);
-  assert.ok(problems(cleanDraft({ ...choice("c01", 200), options: ["أ", "ب", "ج"] }), cat("c01")).length);
+  assert.deepEqual(problems(cleanDraft({ ...choice("c01", 50) }), cat("c01")), []);
+  assert.ok(problems(cleanDraft({ ...choice("c01", 50), options: ["أ", "ب", "ج"] }), cat("c01")).length);
   assert.ok(problems(cleanDraft({ ...choice("c01", 300) }), cat("c01")).length);
-  assert.ok(problems(cleanDraft({ ...choice("c01", 200), answer: "هـ" }), cat("c01")).length);
-  const zoom = { ...blankDraft("zoom", 200), answer: "ليمون" };
+  assert.ok(problems(cleanDraft({ ...choice("c01", 50), answer: "هـ" }), cat("c01")).length);
+  const zoom = { ...blankDraft("zoom", 50), answer: "ليمون" };
   assert.deepEqual(problems(zoom, cat("zoom")), ["تنقصه الصورة"]);
   assert.deepEqual(problems({ ...zoom, image: "/images/" + "a".repeat(32) }, cat("zoom")), []);
   assert.ok(problems({ ...zoom, image: "https://evil.example/x.jpg" }, cat("zoom")).length);
-  assert.deepEqual(problems({ ...blankDraft("table", 200), letter: "س" }, cat("table")), []);
-  assert.ok(problems({ ...blankDraft("guess", 200), answer: "زرافة", topic: "غيره" }, cat("guess")).length);
+  assert.deepEqual(problems({ ...blankDraft("table", 50), letter: "س" }, cat("table")), []);
+  assert.ok(problems({ ...blankDraft("guess", 50), answer: "زرافة", topic: "غيره" }, cat("guess")).length);
 });
 
 test("a question is reviewed, edited, moved and rejected; reports close with it", async () => {
   const { db, call, add } = makeDb();
-  add(1, "c01", 200, "legacy"); add(2, "c01", 400, "approved");
+  add(1, "c01", 50, "legacy"); add(2, "c01", 100, "approved");
   await call("/questions/report", "POST", { questionId: 2, category: "أعلام", question: "س", reason: "typo" });
   let page = (await call("/admin/content/questions?category=c01")).data;
   assert.deepEqual(page.questions.map((q: any) => [q.question.id, q.reviewed, q.reports.length]), [[1, false, 0], [2, true, 1]]);
@@ -46,11 +46,13 @@ test("a question is reviewed, edited, moved and rejected; reports close with it"
   // A reported question stays in play.
   assert.equal((await call("/questions?v=3")).data.questions.length, 2);
   await call("/admin/content/questions/1/approve", "POST");
-  await call("/admin/content/questions/2", "PUT", { draft: { ...choice("c13", 600), explanation: "لأنها كذا" } });
+  await call("/admin/content/questions/2", "PUT", { draft: { ...choice("c13", 150), explanation: "لأنها كذا" } });
   over = (await call("/admin/content/overview")).data;
-  assert.deepEqual([over.counts.c01.total, over.counts.c01.unreviewed, over.openReports, over.counts.c13.points[600]], [1, 0, 0, 1]);
-  const moved = (await call("/questions?v=3")).data.questions.find((q: Question) => q.id === 2);
-  assert.deepEqual([moved.categoryId, moved.points, moved.explanation], ["c13", 600, "لأنها كذا"]);
+  assert.deepEqual([over.counts.c01.total, over.counts.c01.unreviewed, over.openReports, over.counts.c13.points[150]], [1, 0, 0, 1]);
+  const moved = (await call("/questions?v=4")).data.questions.find((q: Question) => q.id === 2);
+  assert.deepEqual([moved.categoryId, moved.points, moved.explanation], ["c13", 150, "لأنها كذا"]);
+  // A page opened before the points changed still gets the points it knows.
+  assert.equal((await call("/questions?v=3")).data.questions.find((q: Question) => q.id === 2).points, 600);
   await call("/admin/content/questions/1/reject", "POST");
   assert.equal((await call("/questions?v=3")).data.questions.length, 1);
   assert.equal((db.prepare("SELECT status FROM questions WHERE id=1").get() as { status: string }).status, "rejected");
@@ -59,7 +61,7 @@ test("a question is reviewed, edited, moved and rejected; reports close with it"
 
 test("the admin picks the trial question, and a new pick replaces the old one", async () => {
   const { call, add } = makeDb();
-  for (let i = 1; i < 9; i++) add(i, "c01", 200, "legacy");
+  for (let i = 1; i < 9; i++) add(i, "c01", 50, "legacy");
   await call("/admin/content/questions/3/trial", "POST");
   assert.equal((await call("/questions/trial?category=c01")).data.question.id, 3);
   await call("/admin/content/questions/7/trial", "POST");
@@ -69,7 +71,7 @@ test("the admin picks the trial question, and a new pick replaces the old one", 
 
 test("a suggestion is accepted only when complete, and a hidden name never leaves the server", async () => {
   const { call } = makeDb();
-  const base = { categoryId: "c01", points: 400, question: "علم أي دولة؟", hint: "" };
+  const base = { categoryId: "c01", points: 100, question: "علم أي دولة؟", hint: "" };
   await call("/questions/suggestions", "POST", { ...base, name: "سارة", options: ["١", "٢", "٣", "٤"] });
   await call("/questions/suggestions", "POST", { ...base, question: "وهذا؟", name: "خالد", showName: false, options: ["اليابان"] });
   const waiting = (await call("/admin/content/questions?category=c01&suggestions=1")).data.questions;
@@ -101,15 +103,15 @@ test("a category opens only when it is complete, and a draft never reaches playe
   assert.ok(upcomingChoices.some((c) => c.id === id) && !categories.some((c) => c.id === id));
   assert.equal((await save({ ...full, state: "active" })).status, 409, "no questions");
   const put = (points: number, n: number) => call("/admin/content/questions", "POST", { draft: choice(id, points, n) });
-  for (let n = 0; n < 4; n++) { await put(200, n); await put(400, n); }
-  for (let n = 0; n < 3; n++) await put(600, n);
-  await put(200, 9);
-  // Twelve questions, but only three at 600.
+  for (let n = 0; n < 4; n++) { await put(50, n); await put(100, n); }
+  for (let n = 0; n < 3; n++) await put(150, n);
+  await put(50, 9);
+  // Twelve questions, but only three at 150.
   const short = await save({ ...full, state: "active" });
   assert.equal(short.status, 409);
-  assert.match(short.data.error, /600/);
+  assert.match(short.data.error, /150/);
   assert.ok(!(await seen()).includes("سؤال u-"), "questions of a category that is not open stay hidden");
-  await put(600, 3);
+  await put(150, 3);
   assert.equal((await save({ ...full, state: "active" })).status, 200);
   const sent = (await call("/questions?v=3")).data;
   const own = parseQuestions(sent.questions.filter((q: Question) => q.categoryId === id));
@@ -125,7 +127,7 @@ test("a category opens only when it is complete, and a draft never reaches playe
 
 test("a general category with two secondary ones asks their questions, marked with where they come from", () => {
   const child = (n: number) => ({ ...item({ name: `ثانوية ${n}`, state: "active" as const }), id: `u-${n}`, parent: "c01", image: "x", group: "" }) as never;
-  const questions = [1, 2].flatMap((n) => [200, 400, 600].flatMap((points) => [0, 1, 2, 3].map((i) => ({ ...buildQuestion(choice(`u-${n}`, points, i), { id: `u-${n}`, name: `ثانوية ${n}` }, n * 1000 + points + i) }))));
+  const questions = [1, 2].flatMap((n) => [50, 100, 150].flatMap((points) => [0, 1, 2, 3].map((i) => ({ ...buildQuestion(choice(`u-${n}`, points, i), { id: `u-${n}`, name: `ثانوية ${n}` }, n * 1000 + points + i) }))));
   applyCatalog([child(1)]);
   assert.deepEqual(poolIds(choiceFor("c01")!), ["c01"]);
   applyCatalog([child(1), child(2)]);
@@ -175,10 +177,10 @@ test("the words and pictures in the database replace the bundled ones", async ()
 test("an import says what goes in and what does not, and never adds a question twice", async () => {
   const { call } = makeDb();
   const items = [
-    { ...choice("", 200), category: "عواصم" },
-    { ...choice("", 200), category: "لا توجد" },
-    { ...choice("", 400), category: "عواصم", options: ["أ", "ب"] },
-    { category: "تحدي التخمين", points: 200, topic: "حيوانات", answer: "زرافة" },
+    { ...choice("", 50), category: "عواصم" },
+    { ...choice("", 50), category: "لا توجد" },
+    { ...choice("", 100), category: "عواصم", options: ["أ", "ب"] },
+    { category: "تحدي التخمين", points: 50, topic: "حيوانات", answer: "زرافة" },
   ];
   const names = categories.find((c) => c.id === "c17")!.name;
   items[0]!.category = names; items[2]!.category = names;

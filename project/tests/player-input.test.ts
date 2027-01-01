@@ -8,11 +8,14 @@ import { localTrial } from "../src/trial.ts";
 import { challenges } from "../src/catalog.ts";
 
 const sql = (name: string) => readFileSync(new URL(`../migrations/${name}`, import.meta.url), "utf8");
-function make() {
+const newPoints = (db: DatabaseSync) => db.exec(`BEGIN;${sql("0075_new_points.sql")}COMMIT;`);
+/** `old`: as the database was before the points changed, for the content written then. */
+function make(old = false) {
   const db = new DatabaseSync(":memory:");
   for (const name of ["0011_question_moderation.sql", "0012_player_contact_and_reports.sql", "0013_admin_auth_sessions.sql", "0015_content_reports.sql", "0032_player_input.sql", "0036_admin_catalog.sql", "0041_play_purchases.sql", "0042_roles_packages_refunds.sql", "0055_islamic_reports.sql"]) db.exec(sql(name));
   // Left by 0038: the written questions of the categories that became pictures.
   db.exec("CREATE TABLE questions_backup_20261224 AS SELECT * FROM questions WHERE 0");
+  if (!old) newPoints(db);
   const statement = (text: string, params: unknown[] = []) => ({
     bind: (...p: unknown[]) => statement(text, p),
     async all() { return { results: db.prepare(text).all(...(params as never[])) }; },
@@ -25,11 +28,11 @@ function make() {
     const response = await questionRoutes(new Request(`https://example.com${path}`, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }), env, async () => ({ userId: "user_admin", role: "admin", name: "" }));
     return { status: response!.status, data: await response!.json() as Record<string, any> };
   };
-  const add = (id: number, status: string) => db.prepare("INSERT INTO questions(id,category_id,category,points,payload,status,source,created_at,updated_at) VALUES(?,'c01','أعلام',200,?,?,'bank',1,1)")
-    .run(id, JSON.stringify({ id, category: "أعلام", categoryId: "c01", points: 200, difficulty: "سهل", question: `سؤال ${id}`, options: ["١", "٢", "٣", "٤"], answer: "١", hint: "" }), status);
+  const add = (id: number, status: string) => db.prepare("INSERT INTO questions(id,category_id,category,points,payload,status,source,created_at,updated_at) VALUES(?,'c01','أعلام',50,?,?,'bank',1,1)")
+    .run(id, JSON.stringify({ id, category: "أعلام", categoryId: "c01", points: 50, difficulty: "سهل", question: `سؤال ${id}`, options: ["١", "٢", "٣", "٤"], answer: "١", hint: "" }), status);
   return { db, call, add };
 }
-const suggestion = { categoryId: "c01", points: 400, question: "علم أي دولة؟", options: ["اليابان"], hint: "" };
+const suggestion = { categoryId: "c01", points: 100, question: "علم أي دولة؟", options: ["اليابان"], hint: "" };
 
 test("a report keeps what the player wrote, and «other» needs an explanation", async () => {
   const { call } = make();
@@ -98,19 +101,21 @@ test("every challenge has a fixed trial item", () => {
 });
 
 test("the content migrations turn the previous bank into the bundled one, and older apps still understand it", async () => {
-  const { db, call } = make();
+  const { db, call } = make(true);
   const bundled = parseQuestions(JSON.parse(readFileSync(new URL("../src/questions.json", import.meta.url), "utf8")));
   const put = db.prepare("INSERT INTO questions(id,category_id,category,points,payload,status,source,created_at,updated_at) VALUES(?,?,?,?,?,'legacy','bank',1,1)");
   // Written questions of categories that are pictures only today.
   const written = [{"id":303111,"categoryId":"c85","category":"معالم سياحية (عالمية)","question":"ما هو المعلم السياحي الشهير في باريس الذي يبلغ ارتفاعه حوالي 330 متراً ويُعد من أكثر المعالم زيارة في العالم؟","answer":"برج إيفل","points":200,"difficulty":"سهل","options":["قوس النصر","ساعة بيغ بن","برج بيزا","برج إيفل"],"hint":""},{"id":303961,"categoryId":"c17","category":"دول وعواصم","question":"ما هي عاصمة الجمهورية التونسية المطلة على البحر الأبيض المتوسط؟","answer":"تونس","points":200,"difficulty":"سهل","options":["الرباط","تونس","الجزائر","طرابلس"],"hint":""}];
   const before = (id: number, categoryId: string, category: string) => {
-    const { career: _, ...q } = bundled.find((x) => x.id === id) ?? { career: undefined, ...(written.find((x) => x.id === id) ?? bundled[0]!) };
+    const { career: _, ...now } = bundled.find((x) => x.id === id) ?? { career: undefined, ...(written.find((x) => x.id === id) ?? bundled[0]!) };
+    const q = { ...now, points: now.points < 200 ? now.points * 4 : now.points };
     put.run(id, categoryId, category, q.points, JSON.stringify({ ...q, id, categoryId, category }));
   };
   before(308960, "c67", "مسيرة لاعب"); before(302911, "c18", "رؤساء الدول"); before(303111, "c19", "سياحة وسفر"); before(303114, "c19", "سياحة وسفر");
   const capital = 303961;
   before(capital, "c25", "عواصم");
   for (const name of ["0033_player_careers.sql", "0034_merge_geography.sql", "0035_chess_moves.sql"]) db.exec(sql(name));
+  newPoints(db);
   const now = parseQuestions((await call("/questions?v=2")).data.questions);
   assert.equal(now.length, 94);
   for (const q of now) if (![303111, capital].includes(q.id)) assert.deepEqual(q, bundled.find((x) => x.id === q.id), String(q.id));
@@ -119,7 +124,7 @@ test("the content migrations turn the previous bank into the bundled one, and ol
 });
 
 test("the pictures replace the written questions, which only apps without pictures still get", async () => {
-  const { db, call } = make();
+  const { db, call } = make(true);
   db.exec("DROP TABLE questions_backup_20261224");
   const put = db.prepare("INSERT INTO questions(id,category_id,category,points,payload,status,source,created_at,updated_at) VALUES(?,?,?,200,?,'legacy',?,1,1)");
   const q = (id: number, categoryId: string, category: string, hint: string) => ({ id, categoryId, category, points: 200, difficulty: "سهل", question: `سؤال ${id}`, options: ["١", "٢", "٣", "٤"], answer: "١", hint });
@@ -135,6 +140,7 @@ test("the pictures replace the written questions, which only apps without pictur
   db.exec("PRAGMA foreign_keys=ON");
   db.exec(sql("0038_pictures_and_states.sql"));
   for (const name of ["0052_hints.sql", "0062_more_hints_a.sql", "0063_more_hints_b.sql", "0064_more_hints_c.sql", "0065_more_hints_d.sql", "0066_more_hints_e.sql", "0067_more_hints_f.sql", "0068_more_hints_g.sql", "0069_more_hints_h.sql"]) db.exec(sql(name));
+  newPoints(db);
   const bundled = parseQuestions(JSON.parse(readFileSync(new URL("../src/questions.json", import.meta.url), "utf8")));
   const stored = (db.prepare("SELECT payload FROM questions WHERE category_id IN ('c01','c21','c22','c96') AND source='bank' ORDER BY id").all() as { payload: string }[]).map((r) => JSON.parse(r.payload));
   assert.deepEqual(stored, bundled.filter((x) => ["c01", "c21", "c22", "c96"].includes(x.categoryId)).sort((a, b) => a.id - b.id));

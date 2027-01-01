@@ -32,7 +32,7 @@ test("every crossword grid hides its word, and the crossing words are whole", ()
     cross.grid.forEach((row, r) => [...row].forEach((_, c) => assert.ok(!(cell(r, c) && cell(r - 1, c) && cell(r + 1, c) && cell(r, c - 1) && cell(r, c + 1)), q.answer)));
     assert.ok(!plainAnswer(q.question).includes(plainAnswer(q.answer)), q.question);
   }
-  assert.deepEqual(layCross("برتقال", 200, 5), layCross("برتقال", 200, 5));
+  assert.deepEqual(layCross("برتقال", 50, 5), layCross("برتقال", 50, 5));
   assert.equal(new Set(crossOptions("برتقال", 5)).size, 4);
 });
 
@@ -59,7 +59,7 @@ test("geography, country and city are asked in words, and their picture comes on
   for (const id of ["c13", "c33", "c34"]) {
     const list = of(id);
     assert.ok(list.length >= 170 && list.every((q) => !q.image), id);
-    for (const points of [200, 400, 600]) assert.ok(list.filter((q) => q.points === points).length >= 50, id);
+    for (const points of [50, 100, 150]) assert.ok(list.filter((q) => q.points === points).length >= 50, id);
     assert.ok(list.filter((q) => q.answerImage).length >= list.length * 0.8, id);
     for (const q of list) if (q.answerImage) assert.ok(there(q.answerImage), q.answer);
     assert.equal(new Set(list.map((q) => q.question)).size, list.length, id);
@@ -94,10 +94,15 @@ test("the migrations bring the stored bank to the bundled one and leave the owne
   for (const id of [...leaving, ...changing]) put.run(id, JSON.stringify({ id }), edited.includes(id) ? 7 : 0);
   db.exec("PRAGMA foreign_keys=ON");
   for (const name of ["0049_part_two_changes.sql", "0050_part_two_questions_a.sql", "0051_part_two_questions_b.sql", "0052_hints.sql", "0062_more_hints_a.sql", "0063_more_hints_b.sql", "0064_more_hints_c.sql", "0065_more_hints_d.sql", "0066_more_hints_e.sql", "0067_more_hints_f.sql", "0068_more_hints_g.sql", "0069_more_hints_h.sql"]) db.exec(read(`../migrations/${name}`));
+  db.exec("CREATE TABLE IF NOT EXISTS review_edits(before TEXT, draft TEXT)");
+  // A report points at its question while the table of questions is built again.
+  db.prepare("INSERT INTO question_reports(question_id,reason,reporter_name,reporter_email,created_at) VALUES(?,'typo','','',1)").run(edited[1]!);
+  db.exec(`BEGIN;${read("../migrations/0075_new_points.sql")}COMMIT;`);
+  assert.equal((db.prepare("SELECT question_id id FROM question_reports").get() as { id: number }).id, edited[1]);
   const rows = db.prepare("SELECT id,category_id,points,payload FROM questions ORDER BY id").all() as { id: number; category_id: string; points: number; payload: string }[];
   const wanted = new Map(raw.map((q) => [q.id, q]));
   for (const row of rows) {
-    if (edited.includes(row.id)) { assert.deepEqual(JSON.parse(row.payload), { id: row.id }); continue; }
+    if (edited.includes(row.id)) { assert.deepEqual(JSON.parse(row.payload), { id: row.id, points: 50 }); continue; }
     assert.deepEqual(JSON.parse(row.payload), wanted.get(row.id));
     assert.equal(row.category_id, wanted.get(row.id)!.categoryId);
   }

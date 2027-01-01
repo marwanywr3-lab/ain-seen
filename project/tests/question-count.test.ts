@@ -15,7 +15,7 @@ const bank = parseQuestions(
 // Bank questions, two kinds of open category, the guessing challenge and the general «بدون صوت».
 const six = ["mime-general", "guess", "plot", "table", categories[0]!.id, categories[1]!.id];
 
-test("3, 6, 9 and 12 questions give every category the same number at 200, 400 and 600", () => {
+test("3, 6, 9 and 12 questions give every category the same number at 50, 100 and 150", () => {
   assert.deepEqual([...QUESTION_COUNTS], [3, 6, 9, 12]);
   for (const count of QUESTION_COUNTS) {
     const game = createGame(bank, ["أ", "ب"], 11, { categoryIds: six, questionCount: count });
@@ -23,7 +23,7 @@ test("3, 6, 9 and 12 questions give every category the same number at 200, 400 a
     assert.equal(game.cells.length, six.length * count);
     assert.equal(new Set(game.cells.map((c) => c.id)).size, game.cells.length);
     for (const id of six)
-      for (const points of [200, 400, 600])
+      for (const points of [50, 100, 150])
         assert.equal(
           game.cells.filter((c) => c.categoryId === id && c.points === points).length,
           perTier(count),
@@ -47,7 +47,7 @@ test("twelve questions can be asked from every category of the bank", () => {
     for (const count of [3, 12]) {
       const game = createGame(bank, ["أ", "ب"], offset + count, { categoryIds: ids, questionCount: count });
       for (const id of ids)
-        for (const points of [200, 400, 600])
+        for (const points of [50, 100, 150])
           assert.equal(game.cells.filter((c) => c.categoryId === id && c.points === points).length, count / 3);
     }
   }

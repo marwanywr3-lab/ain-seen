@@ -44,13 +44,13 @@ test("the Islamic categories are the ten, and every question of theirs names its
     assert.ok(!titles.has(key), "repeated: " + q.question);
     titles.add(key);
   }
-  for (const id of ["c130", "c131", "c132", "c133", "c134"]) for (const points of [200, 400, 600])
+  for (const id of ["c130", "c131", "c132", "c133", "c134"]) for (const points of [50, 100, 150])
     assert.ok(own.filter((q) => q.categoryId === id && q.points === points).length >= 27, id + points);
   for (const q of own.filter((q) => +q.categoryId.slice(1) >= 130)) assert.ok(q.hint, String(q.id));
 });
 
 test("no Islamic question is accepted without an explanation", () => {
-  const draft = (categoryId: string, explanation: string) => cleanDraft({ ...blankDraft(categoryId, 200), question: "سؤال؟", options: ["أ", "ب", "ج", "د"], answer: "ب", explanation });
+  const draft = (categoryId: string, explanation: string) => cleanDraft({ ...blankDraft(categoryId, 50), question: "سؤال؟", options: ["أ", "ب", "ج", "د"], answer: "ب", explanation });
   assert.deepEqual(problems(draft("c130", ""), choiceFor("c130")!), ["السؤال الإسلامي لازم له شرح فيه المصدر"]);
   assert.deepEqual(problems(draft("c130", "المصدر: صحيح البخاري"), choiceFor("c130")!), []);
   assert.deepEqual(problems(draft("c01", ""), choiceFor("c01")!), []);
@@ -59,7 +59,7 @@ test("no Islamic question is accepted without an explanation", () => {
 
 test("a report on an Islamic question needs a signed-in person, a name, an email and their agreement, and drafts the question", async () => {
   const { db, call, add, send, row, live } = setup();
-  add(1, "c130", 200, "legacy"); add(2, "c01", 200, "legacy");
+  add(1, "c130", 50, "legacy"); add(2, "c01", 50, "legacy");
   assert.equal((await send(report, null)).status, 401);
   assert.equal((await send(report, "bad")).status, 401);
   for (const missing of [{ name: "" }, { email: "" }, { email: "ليس بريدًا" }, { details: "" }, { agree: false }]) assert.equal((await send({ ...report, ...missing })).status, 400, JSON.stringify(missing));
@@ -80,14 +80,14 @@ test("a report on an Islamic question needs a signed-in person, a name, an email
 
   // The admin finds it right: back in the game, still without «مؤكد».
   assert.equal((await call("/admin/content/questions/1/approve", "POST")).status, 409, "no explanation yet");
-  assert.equal((await call("/admin/content/questions/1", "PUT", { draft: cleanDraft({ ...blankDraft("c130", 200), question: "سؤال؟", options: ["أ", "ب", "ج", "د"], answer: "ب", explanation: "شرح\nالمصدر: صحيح مسلم" }) })).status, 200);
+  assert.equal((await call("/admin/content/questions/1", "PUT", { draft: cleanDraft({ ...blankDraft("c130", 50), question: "سؤال؟", options: ["أ", "ب", "ج", "د"], answer: "ب", explanation: "شرح\nالمصدر: صحيح مسلم" }) })).status, 200);
   assert.deepEqual({ ...row(1) }, { status: "approved", flagged: 0, verified: 0 });
   assert.equal((await live()).length, 2);
 });
 
 test("only the admin's own hand sets «مؤكد»; it stops the brown report and an edit takes it off", async () => {
   const { env, db, call, add, send, row, live } = setup();
-  add(1, "c130", 200, "legacy"); add(2, "c01", 200, "legacy");
+  add(1, "c130", 50, "legacy"); add(2, "c01", 50, "legacy");
   assert.equal((await call("/admin/content/questions/2/verify", "POST", { verified: true })).status, 409);
   for (const role of ["reviewer", "auditor"] as const) {
     const staff = { userId: "user_x", role, name: "" } as Staff;
@@ -104,13 +104,13 @@ test("only the admin's own hand sets «مؤكد»; it stops the brown report and
   assert.equal(row(1).status, "legacy");
   await call("/questions/report", "POST", { questionId: 1, category: "الفقه", question: "س", reason: "typo" });
   assert.deepEqual({ ...row(1) }, { status: "legacy", flagged: 0, verified: 1 });
-  await call("/admin/content/questions/1", "PUT", { draft: cleanDraft({ ...blankDraft("c130", 200), question: "سؤال؟", options: ["أ", "ب", "ج", "د"], answer: "ب", explanation: "المصدر: صحيح مسلم" }) });
+  await call("/admin/content/questions/1", "PUT", { draft: cleanDraft({ ...blankDraft("c130", 50), question: "سؤال؟", options: ["أ", "ب", "ج", "د"], answer: "ب", explanation: "المصدر: صحيح مسلم" }) });
   assert.equal(row(1).verified, 0);
 });
 
 test("the person of a report leaves with their account, and gets the report in their data", async () => {
   const { env, db, add, send } = setup();
-  add(1, "c130", 200, "legacy"); add(3, "c131", 200, "legacy");
+  add(1, "c130", 50, "legacy"); add(3, "c131", 50, "legacy");
   await send(report); await send({ ...report, questionId: 3, name: "خالد" }, "t_b");
   const response = await privacyRoutes(new Request("https://example.com/account/export", { headers: { Authorization: "Bearer t_a" } }), env as never, verify);
   const data = await response!.json() as { islamicReports: { reporter_name: string }[] };

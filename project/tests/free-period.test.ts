@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { freeState, type FreeNow, type FreeSetting } from "../src/free-period.ts";
 import { dayStart, endOf } from "../src/gifts.ts";
-import { accessRoutes, gamesLeft, takeGame } from "../worker/access-codes.ts";
+import { accessRoutes, gamesLeft, nextGame, takeGame } from "../worker/access-codes.ts";
 import { freeNow, freeRoutes } from "../worker/free-period.ts";
 import { giveFreeGames } from "../worker/gifts.ts";
 import type { Staff } from "../worker/roles.ts";
@@ -72,4 +72,34 @@ test("the free period still asks for a signed-in account", async () => {
   const ask = (headers: Record<string, string>) => accessRoutes(new Request("https://x.test/account/play", { method: "POST", headers }), s.env, async () => "guest-no-more");
   assert.equal((await ask({}))!.status, 401);
   assert.equal((await ask({ Authorization: "Bearer t" }))!.status, 200);
+});
+
+test("the player sees what a match takes and picks the balance it comes from", async () => {
+  const s = setup(), next = (user: string, replay?: string) => nextGame(s.d1, user, replay, s.time.now);
+  const take = (from?: "free" | "paid") => takeGame(s.d1, "a", undefined, s.time.now, from);
+  await giveFreeGames(s.d1, "a", s.time.now);
+  s.db.prepare("INSERT INTO user_entitlements(user_id,code_hash,package,games,granted_at) VALUES('a','bought','play',2,1)").run();
+  assert.deepEqual(await next("a"), { cost: 1, free: 1, paid: 2, any: true });
+  assert.equal(await take("paid"), "ok");
+  assert.deepEqual(await next("a"), { cost: 1, free: 1, paid: 1, any: true });
+  assert.equal(await take("free"), "ok");
+  // A balance that ran out is never made up from the other one.
+  assert.equal(await take("free"), "empty");
+  assert.deepEqual(await next("a"), { cost: 1, free: 0, paid: 1, any: true });
+  assert.equal(await take(), "ok");
+  assert.deepEqual(await next("a"), { cost: 1, free: 0, paid: 0, any: true });
+  assert.deepEqual(await next("nobody"), { cost: 1, free: 0, paid: 0, any: false });
+});
+
+test("an unlimited code, a free replay and the free period take nothing, so there is no notice", async () => {
+  const s = setup(), cost = async (user: string, replay?: string) => (await nextGame(s.d1, user, replay, s.time.now)).cost;
+  await giveFreeGames(s.d1, "a", s.time.now);
+  s.db.prepare("INSERT INTO user_library(user_id,kind,item_id,payload,updated_at) VALUES('a','game','g1','{}',1)").run();
+  assert.equal(await cost("a"), 1);
+  assert.equal(await cost("a", "g1"), 0);
+  assert.equal(await cost("a", "other"), 1);
+  s.db.prepare("INSERT INTO user_entitlements(user_id,code_hash,package,games,granted_at) VALUES('b','u','unlimited',NULL,1)").run();
+  assert.equal(await cost("b"), 0);
+  await s.call("/admin/free-period", "PUT", { on: true });
+  assert.equal(await cost("a"), 0);
 });

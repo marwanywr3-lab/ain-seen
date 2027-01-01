@@ -25,7 +25,7 @@ test("source texts, answers and points preserved; 129 categories", () => {
   for (const c of categories) {
     const icon = readFileSync(new URL("../public/" + c.icon, import.meta.url));
     assert.ok(c.icon.endsWith(".svg") ? icon.includes("<svg") : icon.length > 0);
-    for (const tier of [200, 400, 600])
+    for (const tier of [50, 100, 150])
       assert.ok(
         bank.filter((q) => poolIds(c).includes(q.categoryId) && q.points === tier)
           .length >= 3,
@@ -85,7 +85,7 @@ test("all categories form a 36-cell match with two of every tier per category", 
     for (const id of ids)
       assert.deepEqual(
         game.cells.filter((c) => c.categoryId === id).map((c) => c.points),
-        [200, 200, 400, 400, 600, 600],
+        [50, 50, 100, 100, 150, 150],
       );
   }
 });
@@ -211,7 +211,7 @@ test("every career has its table and hint, and every chess question its board an
   const chess = bank.filter((q) => q.categoryId === "c95");
   assert.equal(chess.length, 90);
   for (const q of chess) {
-    assert.match(questionTitle(q), q.points === 600 ? /^ما هي النقلة البريلينت؟$/ : /^ما هي النقلة الصحيحة؟$/);
+    assert.match(questionTitle(q), q.points === 150 ? /^ما هي النقلة البريلينت؟$/ : /^ما هي النقلة الصحيحة؟$/);
     const rows = q.chess!.fen.split(" ")[0]!.split("/").map((r) => r.replace(/\d/g, (n) => " ".repeat(Number(n))));
     const mine = q.chess!.fen.split(" ")[1] === "w" ? /[A-Z]/ : /[a-z]/;
     for (const option of q.options) {

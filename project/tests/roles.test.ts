@@ -125,7 +125,7 @@ test("a switch shuts out one role until it is turned back on", async () => {
 test("each role does what the table says and nothing more", async () => {
   const { call, staffed, add, question } = world();
   await staffed();
-  add(1, "c01", 200, "legacy");
+  add(1, "c01", 50, "legacy");
   const draft = { ...draftOf(question(1)), question: "سؤال جديد" };
   const cases: [string, string, unknown, Record<string, boolean>][] = [
     ["POST", "/admin/content/questions", { draft }, { admin1: true, audit1: true, review1: false }],
@@ -152,8 +152,8 @@ test("each role does what the table says and nothing more", async () => {
 test("only the admin sees players' reports and a suggester's email", async () => {
   const { call, staffed, add, db } = world();
   await staffed();
-  add(1, "c01", 200, "legacy");
-  add(2, "c01", 200, "pending");
+  add(1, "c01", 50, "legacy");
+  add(2, "c01", 50, "pending");
   db.prepare("UPDATE questions SET source='player',submitter_name='علي',submitter_email='ali@example.com',show_name=0 WHERE id=2").run();
   db.prepare("INSERT INTO content_reports(question_id,category,question,reason,created_at) VALUES(1,'c01','سؤال 1','typo',1)").run();
   const overview = async (user: string) => (await call(user, "/admin/content/overview")).data;
@@ -169,7 +169,7 @@ test("only the admin sees players' reports and a suggester's email", async () =>
 test("a reviewer's edits reach the game only after they are sent, accepted and published", async () => {
   const { call, staffed, add, question, db } = world();
   await staffed();
-  for (const id of [1, 2, 3, 4]) add(id, "c01", 200, "legacy");
+  for (const id of [1, 2, 3, 4]) add(id, "c01", 50, "legacy");
   const edited = (id: number, change: Partial<QuestionDraft>) => ({ draft: { ...draftOf(question(id)), ...change } });
   const suggest = (id: number, change: Partial<QuestionDraft>, user = "user_review1") => call(user, `/admin/reviews/mine/${id}`, "PUT", edited(id, change));
   assert.equal((await suggest(1, {})).status, 409);
@@ -210,7 +210,7 @@ test("a reviewer's edits reach the game only after they are sent, accepted and p
 test("undecided suggestions keep the report open, and a question that left the game cannot be published", async () => {
   const { call, staffed, add, question } = world();
   await staffed();
-  for (const id of [1, 2, 3]) add(id, "c01", 200, "legacy");
+  for (const id of [1, 2, 3]) add(id, "c01", 50, "legacy");
   for (const id of [1, 2, 3]) await call("user_review1", `/admin/reviews/mine/${id}`, "PUT", { draft: { ...draftOf(question(id)), hint: "جديد" } });
   await call("user_review1", "/admin/reviews/mine/send", "POST");
   const { id } = (await call("user_admin1", "/admin/reviews")).data.reports[0];
@@ -232,8 +232,8 @@ test("undecided suggestions keep the report open, and a question that left the g
 test("deleting an account removes its role and draft, and keeps sent suggestions without the name", async () => {
   const { call, staffed, add, question, db, env } = world();
   await staffed();
-  add(1, "c01", 200, "legacy");
-  add(2, "c01", 200, "legacy");
+  add(1, "c01", 50, "legacy");
+  add(2, "c01", 50, "legacy");
   const suggest = (id: number) => call("user_review1", `/admin/reviews/mine/${id}`, "PUT", { draft: { ...draftOf(question(id)), hint: "جديد" } });
   await suggest(1);
   await call("user_review1", "/admin/reviews/mine/send", "POST");

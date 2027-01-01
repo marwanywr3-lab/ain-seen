@@ -29,7 +29,7 @@ test("every new category has a place, a cover and enough questions of each level
     assert.ok(categories.some((c) => c.id === id), id);
     assert.ok(placed.has(id), id);
     assert.ok(existsSync(at(`public/redesign/categories/${id}.webp`)), id);
-    for (const points of [200, 400, 600]) assert.ok(of(id).filter((q) => q.points === points).length >= 8, `${id} ${points}`);
+    for (const points of [50, 100, 150]) assert.ok(of(id).filter((q) => q.points === points).length >= 8, `${id} ${points}`);
   }
   assert.equal(new Set(layout.flatMap((g) => g.ids)).size, layout.flatMap((g) => g.ids).length);
 });
