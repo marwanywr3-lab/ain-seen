@@ -14,7 +14,7 @@ type HelperGame = Pick<GameState, "phase" | "turn" | "double" | "deadline" | "su
 export function helperReady(s: HelperGame, team: TeamId, card: JokerCard): boolean {
   if (s.suddenDeath || !s.teams[team].inventory.includes(card)) return false;
   if (card === "FREEZE" ? team === s.turn : team !== s.turn) return false;
-  if (card === "STEAL_POINTS") return s.phase === "PREPARE";
+  if (card === "DOUBLE" || card === "STEAL_POINTS") return s.phase === "PREPARE";
   if (card === "REST" && s.phase === "PREPARE") return true;
   if (s.phase !== "MAIN" || s.deadline === null || s.hold || s.picks?.[s.turn]?.length || s.moves?.length) return false;
   if (isShared(s.current) && ["TWO_ANSWERS", "COFFIN"].includes(card)) return false;
@@ -45,11 +45,12 @@ export function HelperTrays({ game, disabled = false, can, onUse }: { game: Help
 }
 
 /** What the active helpers ask of the players. */
-export function HelperNotices({ game }: { game: Pick<GameState, "phase" | "turn" | "stealPoints" | "coffin" | "hush" | "teams" | "twoAnswers"> }) {
+export function HelperNotices({ game }: { game: Pick<GameState, "phase" | "turn" | "double" | "stealPoints" | "coffin" | "hush" | "teams" | "twoAnswers"> }) {
   if (["RESOLUTION", "FINISHED"].includes(game.phase)) return null;
   const name = (team: TeamId) => game.teams[team].name;
   return (
     <>
+      {game.double && <p role="status">✖️ دبل: إجابة {name(game.turn)} الصحيحة بضعف نقاط السؤال.</p>}
       {game.stealPoints && <p role="status">🫳 النشال: إذا جاوب {name(game.turn)} صح تنخصم النقاط من {name(other(game.turn))}.</p>}
       {game.hush && <p role="status">🤫 اص: {name(game.hush)} يختارون واحد من {name(other(game.hush))} يسكت هذا السؤال.</p>}
       {game.coffin && <p role="status">⚠️ التابوت: السؤال صار على {name(other(game.turn))} وما يرجع. إذا غلطوا تنقص منهم نقاط السؤال.</p>}

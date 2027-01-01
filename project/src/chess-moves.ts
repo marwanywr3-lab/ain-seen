@@ -81,6 +81,25 @@ export function boardAfter(board: Board, move: string): Board {
   next[to] = kind === "p" && /[18]/.test(to[1]!) ? (isWhite(piece) ? "Q" : "q") : piece;
   return next;
 }
+/** The whole position after a move, with the other side to move. */
+export function fenAfter(fen: string, move: string): string {
+  const before = readBoard(fen), after = boardAfter(before, move), from = move.slice(0, 2), to = move.slice(2, 4);
+  const rows = [7, 6, 5, 4, 3, 2, 1, 0].map((rank) => {
+    let row = "", empty = 0;
+    for (let file = 0; file < 8; file++) {
+      const piece = after[squareAt(file, rank)];
+      if (!piece) { empty++; continue; }
+      row += (empty || "") + piece;
+      empty = 0;
+    }
+    return row + (empty || "");
+  });
+  // A king or a rook that moved, and a rook that was taken, can castle no more.
+  const lost: Record<string, string> = { e1: "KQ", a1: "Q", h1: "K", e8: "kq", a8: "q", h8: "k" };
+  const castling = [...(fen.split(" ")[2] ?? "-")].filter((c) => !(lost[from] ?? "").includes(c) && !(lost[to] ?? "").includes(c)).join("") || "-";
+  const double = before[from]?.toLowerCase() === "p" && Math.abs(Number(from[1]) - Number(to[1])) === 2;
+  return [rows.join("/"), whiteMoves(fen) ? "b" : "w", castling, double ? from[0]! + (Number(from[1]) + Number(to[1])) / 2 : "-", "0", "1"].join(" ");
+}
 /** The squares the piece on `from` may go to, when it is its side's turn. */
 export function movesFrom(fen: string, from: string): string[] {
   const board = readBoard(fen), white = whiteMoves(fen), piece = board[from];

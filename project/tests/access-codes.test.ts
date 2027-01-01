@@ -15,6 +15,9 @@ function makeDb() {
   CREATE TABLE play_accounts(user_id TEXT PRIMARY KEY,owed INTEGER,refunds INTEGER,blocked INTEGER,updated_at INTEGER);
   CREATE TABLE daily_runs(day TEXT,user_id TEXT);
   CREATE TABLE daily_prizes(day TEXT,user_id TEXT);
+  CREATE TABLE saved_matches(user_id TEXT,slot TEXT,id TEXT,kind TEXT,info TEXT,payload TEXT,room_code TEXT,started_at INTEGER,updated_at INTEGER);
+  CREATE TABLE competitions(id INTEGER PRIMARY KEY,name TEXT,ends_at INTEGER,settled INTEGER);
+  CREATE TABLE competition_entries(id INTEGER PRIMARY KEY,competition_id INTEGER,user_id TEXT,name TEXT,level TEXT,started_at INTEGER,finished_at INTEGER,score INTEGER,correct INTEGER,ms INTEGER);
   CREATE TABLE admin_roles(user_id TEXT PRIMARY KEY,role TEXT,name TEXT,created_at INTEGER);
   CREATE TABLE admin_requests(user_id TEXT PRIMARY KEY,name TEXT,created_at INTEGER);
   CREATE TABLE review_reports(id INTEGER PRIMARY KEY,user_id TEXT,name TEXT,status TEXT);

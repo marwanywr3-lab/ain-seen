@@ -5,6 +5,8 @@ import { isIslamic, layout } from "../src/category-layout.ts";
 import type { Question } from "../src/engine.ts";
 import { awaitsImage, buildQuestion, cleanDraft, draftOf, problems, ruleOf, STORED_IMAGE, storedPath } from "../src/question-rules.ts";
 import { loadCatalog, playable, saveImage, storedItems, type QuestionRow } from "./catalog-store.ts";
+import { LEVEL_MIN } from "../src/level-review.ts";
+import { levelOf } from "../src/special-content.ts";
 import { refuse, type Staff } from "./roles.ts";
 
 const json = (value: unknown, status = 200) => Response.json(value, { status });
@@ -35,7 +37,7 @@ async function countAll(db: D1Database): Promise<Counts> {
   ).all<{ id: string; points: number; total: number; unreviewed: number; suggestions: number; drafts: number }>();
   const counts: Counts = {};
   for (const row of rows.results) {
-    const c = (counts[currentId(row.id)] ??= { points: { 200: 0, 400: 0, 600: 0 }, total: 0, unreviewed: 0, suggestions: 0, reports: 0, islamic: 0, drafts: 0 });
+    const c = (counts[currentId(row.id)] ??= { points: { 50: 0, 100: 0, 150: 0 }, total: 0, unreviewed: 0, suggestions: 0, reports: 0, islamic: 0, drafts: 0 });
     c.points[row.points] = (c.points[row.points] ?? 0) + row.total;
     c.total += row.total;
     c.unreviewed += row.unreviewed;
@@ -210,6 +212,30 @@ async function saveItem(db: D1Database, id: string | null, input: Record<string,
 }
 
 /** Runs for someone who has a role; what the role may not do is refused here. */
+/** Moves questions of one category to other levels and touches nothing else of them: text, answer, review and «مؤكد» stay. */
+async function moveLevels(db: D1Database, input: Record<string, unknown>): Promise<Response> {
+  const category = field(input.category, 60), sent = input.changes;
+  const level = (value: unknown): value is number => (POINTS as readonly unknown[]).includes(value);
+  if (!category || !Array.isArray(sent) || !sent.length || sent.length > 2000) throw Error("بيانات الطلب غير صالحة");
+  const changes = sent as { id: number; from: number; to: number }[];
+  if (changes.some((c) => !Number.isInteger(c?.id) || !level(c.from) || !level(c.to)) || new Set(changes.map((c) => c.id)).size !== changes.length) throw Error("بيانات الطلب غير صالحة");
+  const { results } = await db.prepare("SELECT id,points,status FROM questions WHERE category_id=?").bind(category).all<{ id: number; points: number; status: string }>();
+  const now = new Map(results.map((r) => [r.id, r]));
+  // A level that somebody else has changed since stays as it is.
+  const moves = changes.filter((c) => c.from !== c.to && now.get(c.id)?.points === c.from);
+  if (!moves.length) return json({ ok: true, changed: 0 });
+  for (const points of POINTS) {
+    const played = (r: { status: string } | undefined) => ["legacy", "approved"].includes(r?.status ?? "");
+    const had = results.filter((r) => r.points === points && played(r)).length;
+    const left = had + moves.filter((m) => played(now.get(m.id))).reduce((n, m) => n + Number(m.to === points) - Number(m.from === points), 0);
+    if (left < had && left < LEVEL_MIN) return json({ error: `مستوى ${points} يبقى فيه ${left} سؤال، وأقل شي ${LEVEL_MIN}` }, 409);
+  }
+  const done = await db.batch(POINTS.flatMap((to) => {
+    const ids = moves.filter((m) => m.to === to).map((m) => m.id);
+    return ids.length ? [db.prepare("UPDATE questions SET points=?,payload=json_set(payload,'$.points',?,'$.difficulty',?),updated_at=? WHERE category_id=? AND id IN (SELECT value FROM json_each(?))").bind(to, to, levelOf(to), Date.now(), category, JSON.stringify(ids))] : [];
+  }));
+  return json({ ok: true, changed: done.reduce((n, r) => n + r.meta.changes, 0) });
+}
 export async function adminContent(req: Request, db: D1Database, who: Staff): Promise<Response> {
   const url = new URL(req.url);
   const path = url.pathname.slice("/admin/content".length);
@@ -229,6 +255,7 @@ export async function adminContent(req: Request, db: D1Database, who: Staff): Pr
   if (raw.length > 1_500_000) throw Error("حجم الطلب كبير");
   const input = (raw ? JSON.parse(raw) : {}) as Record<string, unknown>;
   if (path === "/images" && req.method === "POST") return json({ path: await saveImage(db, input.data) }, 201);
+  if (path === "/levels" && req.method === "POST") return moveLevels(db, input);
   if (path === "/import" && req.method === "POST") return importMany(db, input);
   if (path === "/catalog" && req.method === "POST") return saveItem(db, null, input);
   const item = /^\/catalog\/([a-z0-9-]{1,60})$/.exec(path);

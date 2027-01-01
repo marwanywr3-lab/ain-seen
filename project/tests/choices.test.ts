@@ -33,9 +33,9 @@ const auto = () => game(true, { auto: true, phones: true });
 test("choices are off unless asked for, and «شيل خيارين» comes with them", () => {
   const off = game(false);
   assert.equal(off.choices, false);
-  assert.equal(off.teams.red.inventory.length, 7);
-  assert.equal(game().teams.red.inventory.length, 8);
-  assert.deepEqual(fitHelpers(["TWO_ANSWERS", "FIFTY_FIFTY", "REST"], false), ["TWO_ANSWERS", "REST", "FREEZE"]);
+  assert.equal(off.teams.red.inventory.length, 8);
+  assert.equal(game().teams.red.inventory.length, 9);
+  assert.deepEqual(fitHelpers(["TWO_ANSWERS", "FIFTY_FIFTY", "REST"], false), ["TWO_ANSWERS", "REST", "DOUBLE"]);
   assert.deepEqual(fitHelpers(["TWO_ANSWERS", "REST", "COFFIN", "FIFTY_FIFTY"], false), ["TWO_ANSWERS", "REST", "COFFIN"]);
   const plain = asked(off);
   assert.strictEqual(pick(plain, 0), plain);

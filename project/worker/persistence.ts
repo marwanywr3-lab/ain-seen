@@ -66,14 +66,13 @@ export async function saveRoomToD1(
     statements.push(
       db
         .prepare(
-          `INSERT INTO room_teams(room_code,team,name,score,double_used,inventory_json) VALUES(?,?,?,?,?,?) ON CONFLICT(room_code,team) DO UPDATE SET name=excluded.name,score=excluded.score,double_used=excluded.double_used,inventory_json=excluded.inventory_json`,
+          `INSERT INTO room_teams(room_code,team,name,score,inventory_json) VALUES(?,?,?,?,?) ON CONFLICT(room_code,team) DO UPDATE SET name=excluded.name,score=excluded.score,inventory_json=excluded.inventory_json`,
         )
         .bind(
           s.code,
           team,
           t?.name ?? s.names[index],
           t?.score ?? 0,
-          Number(t?.doubleUsed ?? false),
           JSON.stringify(t?.inventory ?? []),
         ),
     );

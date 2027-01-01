@@ -1,4 +1,4 @@
-// «قصة فلم»: the whole story without the film or character names. Three levels (200, 400, 600) of thirty.
+// «قصة فلم»: the whole story without the film or character names. Three levels (50, 100, 150) of thirty.
 export type PlotItem = readonly [story: string, answer: string];
 
 export const plotStories: readonly (readonly PlotItem[])[] = [

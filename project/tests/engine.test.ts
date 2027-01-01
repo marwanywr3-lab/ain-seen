@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   cellTakers,
   createGame,
-  transition,
+  transition, upgradeGame,
   parseQuestions,
   other,
   type Question,
@@ -95,7 +95,7 @@ test("undoing an answered question returns its points, double and helpers, and a
   const owner = s.turn, cellId = s.cells[0]!.id;
   s = transition(s, { type: "CORRECT_SCORE", team: other(owner), score: 1000 }, 0);
   s = transition(s, { type: "SELECT_CELL", team: owner, cellId }, 0);
-  s = transition(s, { type: "TRIGGER_DOUBLE_DOWN", team: owner }, 0);
+  s = transition(s, { type: "USE_JOKER", team: owner, card: "DOUBLE" }, 0);
   s = transition(s, { type: "USE_JOKER", team: owner, card: "STEAL_POINTS" }, 0);
   s = transition(s, { type: "REVEAL_QUESTION" }, 0);
   const asked = s.current!.id;
@@ -107,13 +107,13 @@ test("undoing an answered question returns its points, double and helpers, and a
   s = transition(s, { type: "UNDO_CELL", cellId }, 202);
   assert.equal(s.teams[owner].score, 50);
   assert.equal(s.teams[other(owner)].score, 1000);
-  assert.equal(s.teams[owner].doubleUsed, false);
+  assert.ok(s.teams[owner].inventory.includes("DOUBLE"));
   assert.ok(s.teams[owner].inventory.includes("STEAL_POINTS"));
   assert.equal(s.history!.length, 0);
   const cell = s.cells.find((c) => c.id === cellId)!;
   assert.equal(cell.status, "available");
   assert.notEqual(cell.question.id, asked);
-  assert.equal(cell.question.points, 200);
+  assert.equal(cell.question.points, 50);
 });
 test("an answered question tells who took it, on this device and to the players of a room", () => {
   for (const taker of ["red", "blue", null] as const) {
@@ -140,18 +140,34 @@ test("the time can be stopped by hand and goes on from where it was", () => {
   assert.equal(s.deadline, 105000);
   assert.equal(s.pausedRemain, null);
 });
-test("the double can be switched off, or only its penalty", () => {
-  for (const [settings, lost] of [[{}, 400], [{ doublePenalty: false }, 0]] as const) {
+test("the double is one of the helpers, and its penalty can be switched off", () => {
+  for (const [settings, lost] of [[{}, 100], [{ doublePenalty: false }, 0]] as const) {
     let s = createGame(questions, ["أ", "ب"], 42, settings);
     s = transition(s, { type: "CORRECT_SCORE", team: s.turn, score: 1000 }, 0);
     s = transition(s, { type: "SELECT_CELL", team: s.turn, cellId: s.cells[0]!.id }, 0);
-    s = transition(s, { type: "TRIGGER_DOUBLE_DOWN", team: s.turn }, 0);
+    s = transition(s, { type: "USE_JOKER", team: s.turn, card: "DOUBLE" }, 0);
     s = settle(transition(s, { type: "REVEAL_QUESTION" }, 0), null);
     assert.equal(s.teams[s.turn].score, 1000 - lost);
   }
-  let off = createGame(questions, ["أ", "ب"], 42, { allowDouble: false });
+  let off = createGame(questions, ["أ", "ب"], 42, { helpers: ["FREEZE", "SWAP", "FRIEND"] });
   off = transition(off, { type: "SELECT_CELL", team: off.turn, cellId: off.cells[0]!.id }, 0);
-  assert.strictEqual(transition(off, { type: "TRIGGER_DOUBLE_DOWN", team: off.turn }, 0), off);
+  assert.strictEqual(transition(off, { type: "USE_JOKER", team: off.turn, card: "DOUBLE" }, 0), off);
+});
+test("a match from before the new points goes on with a quarter of them and with its double", () => {
+  let now = createGame(questions, ["أ", "ب"], 42, { helpers: ["DOUBLE", "FREEZE", "SWAP"] });
+  const taker = now.turn, cellId = now.cells[0]!.id;
+  for (const action of [{ type: "SELECT_CELL", team: taker, cellId }, { type: "USE_JOKER", team: taker, card: "DOUBLE" }, { type: "REVEAL_QUESTION" }] as const) now = transition(now, action, 0);
+  now = transition(settle(now, taker), { type: "RESOLVE_ROUND" }, 200);
+  assert.strictEqual(upgradeGame(now), now);
+  // The same match as the old version would have kept it.
+  const old = JSON.parse(JSON.stringify(now), (key, value) => (key === "points" || key === "score" || key === "delta" || key === "before" || key === "after" ? value * 4 : key === "scores" ? { red: value.red * 4, blue: value.blue * 4 } : typeof value === "string" && /:(50|100|150):\d+$/.test(value) ? value.replace(/:(\d+):/, (_, n) => `:${n * 4}:`) : value));
+  old.allowDouble = true;
+  for (const team of ["red", "blue"] as const) {
+    old.teams[team].doubleUsed = team === taker;
+    old.teams[team].inventory = old.teams[team].inventory.filter((c: string) => c !== "DOUBLE");
+  }
+  assert.ok(old.cells.some((c: { points: number }) => c.points === 600) && old.teams[taker].score === 400);
+  assert.deepEqual(upgradeGame(old), JSON.parse(JSON.stringify(now)));
 });
 test("completed question history records the question and remains unavailable before game end", () => {
   let s = main();
@@ -175,7 +191,7 @@ test("the double down penalty stops at zero unless negative scores are allowed",
     let s = createGame(questions, ["a", "b"], 42, { turnSeconds: 20, allowNegative });
     s = transition(s, { type: "SELECT_CELL", team: s.turn, cellId: s.cells[0]!.id }, 0);
     const team = s.turn;
-    s = transition(s, { type: "TRIGGER_DOUBLE_DOWN", team }, 0);
+    s = transition(s, { type: "USE_JOKER", team, card: "DOUBLE" }, 0);
     s = transition(s, { type: "REVEAL_QUESTION" }, 0);
     const points = s.current!.points;
     s = settle(s, null);

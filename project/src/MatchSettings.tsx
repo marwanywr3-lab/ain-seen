@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { hasAny, hasGuess, hasMime, hasTable, MAX_CHOICES, MIN_CHOICES, QUESTION_COUNTS } from "./catalog";
+import { MAX_CHOICES, MIN_CHOICES, QUESTION_COUNTS } from "./catalog";
 import { ANY_COUNTS, ANY_RANGE, cardHelp, cardNames, FRIEND_SECONDS, helpersFor, HINT_RANGE, HINTS_UNLIMITED, MIME_SECONDS, MIN_HELPERS, REBOUND_SECONDS, TABLE_RANGE } from "./engine";
 import { DuelSettings } from "./DuelRound";
+import { SpecialSettings } from "./SpecialSettings";
 import { TURN_RANGE, type MatchOptions } from "./match-options";
 
 const ar = (n: number) => n.toLocaleString("ar-SA");
@@ -30,7 +31,9 @@ export function Slider({ label, value, min, max, step = 1, unit = "ثانية", 
   );
 }
 
-function Check({ label, note, checked, disabled, nested = false, onChange }: { label: string; note?: string; checked: boolean; disabled: boolean; nested?: boolean; onChange: (on: boolean) => void }) {
+/** The words of the chess setting, the same in a match and alone. */
+export const SIMULATE = { label: "محاكاة الخطوات", note: "بعد النقلة الأولى تقدرون تجربون النقلات اللي بعدها على الرقعة، والوقت يمشي" };
+export function Check({ label, note, checked, disabled, nested = false, onChange }: { label: string; note?: string; checked: boolean; disabled: boolean; nested?: boolean; onChange: (on: boolean) => void }) {
   return (
     <label className={nested ? "floor-option nested" : "floor-option"}>
       <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
@@ -39,7 +42,7 @@ function Check({ label, note, checked, disabled, nested = false, onChange }: { l
   );
 }
 
-function Counts<T extends number>({ label, values, value, unit = "", disabled, onChange }: { label: string; values: readonly T[]; value: number; unit?: string; disabled: boolean; onChange: (value: T) => void }) {
+export function Counts<T extends number>({ label, values, value, unit = "", disabled, onChange }: { label: string; values: readonly T[]; value: number; unit?: string; disabled: boolean; onChange: (value: T) => void }) {
   return (
     <div className="question-count" role="group" aria-label={label}>
       <span>{label}</span>
@@ -81,39 +84,38 @@ export function MatchSettings({ options, ids, count, auto = false, disabled = fa
       {options.helpers.includes("FRIEND") && (
         <Slider label="وقت الفزعة" {...FRIEND_SECONDS} value={options.friendSeconds} disabled={disabled} note="يبدأ لما يرد الصديق" onChange={(friendSeconds) => onChange({ friendSeconds })} />
       )}
-      {hasTable(ids) && (
-        <Slider label="وقت «إنسان حيوان جماد»" {...TABLE_RANGE} value={options.tableSeconds} disabled={disabled} onChange={(tableSeconds) => onChange({ tableSeconds })} />
-      )}
-      {hasAny(ids) && (
-        <>
-          <Slider label="وقت «إنسان حيوان أيّا كان»" {...ANY_RANGE} value={options.anySeconds} disabled={disabled} onChange={(anySeconds) => onChange({ anySeconds })} />
-          <Counts label="عدد الأسئلة على الحرف في «أيّا كان»" values={ANY_COUNTS} value={options.anyCount} disabled={disabled} onChange={(anyCount) => onChange({ anyCount })} />
-        </>
-      )}
-      {hasGuess(ids) && <DuelSettings seconds={options.duelSeconds} turn={options.duelTurn} disabled={disabled} onChange={onChange} />}
-      {hasMime(ids) && <ExplainSeconds value={options.mimeSeconds} disabled={disabled} onChange={(mimeSeconds) => onChange({ mimeSeconds })} />}
       {auto
         ? <p className="settings-note">بدون مقدم خارجي: الأسئلة بأربعة خيارات، والصور والقصص تُكتب إجابتها، والنظام يحسب النقاط.</p>
         : <Check label="خيارات للإجابة" note="أربعة خيارات لكل سؤال، وكل فريق يختار إجابته" checked={options.choices} disabled={disabled} onChange={(choices) => onChange({ choices })} />}
       <Check label="النقاط ما تنزل تحت الصفر" checked={!options.allowNegative} disabled={disabled} onChange={(on) => onChange({ allowNegative: !on })} />
-      <Check label="مضاعفة النقاط (دبل)" note="كل فريق يقدر يضاعف سؤال واحد" checked={options.allowDouble} disabled={disabled} onChange={(allowDouble) => onChange({ allowDouble })} />
-      {options.allowDouble && (
-        <Check nested label="تنقص النقاط إذا ما جاوب صاحب الدبل" checked={options.doublePenalty} disabled={disabled} onChange={(doublePenalty) => onChange({ doublePenalty })} />
+      {options.helpers.includes("DOUBLE") && (
+        <Check label="تنقص النقاط إذا ما جاوب صاحب الدبل" checked={options.doublePenalty} disabled={disabled} onChange={(doublePenalty) => onChange({ doublePenalty })} />
       )}
       <Check label="التلميحات" note="أصحاب السؤال يقدرون يطلبون تلميح مقابل نصف نقاط الإجابة" checked={options.hints} disabled={disabled} onChange={(hints) => onChange({ hints })} />
       {options.hints && (
         <Slider label="عدد التلميحات لكل فريق" {...HINT_RANGE} value={options.hintLimit} text={(n) => (n >= HINTS_UNLIMITED ? "لا نهائي" : `${ar(n)} مرات`)} note="خلال المباراة كاملة" disabled={disabled} onChange={(hintLimit) => onChange({ hintLimit })} />
       )}
+      <SpecialSettings ids={ids} render={(kind) => ({
+        table: () => <Slider label="وقت الجولة" {...TABLE_RANGE} value={options.tableSeconds} disabled={disabled} onChange={(tableSeconds) => onChange({ tableSeconds })} />,
+        any: () => (
+          <>
+            <Slider label="وقت الجولة" {...ANY_RANGE} value={options.anySeconds} disabled={disabled} onChange={(anySeconds) => onChange({ anySeconds })} />
+            <Counts label="عدد الأسئلة على الحرف" values={ANY_COUNTS} value={options.anyCount} disabled={disabled} onChange={(anyCount) => onChange({ anyCount })} />
+          </>
+        ),
+        chess: () => <Check label={SIMULATE.label} note={SIMULATE.note} checked={options.simulate} disabled={disabled} onChange={(simulate) => onChange({ simulate })} />,
+        guess: () => <DuelSettings seconds={options.duelSeconds} turn={options.duelTurn} disabled={disabled} onChange={onChange} />,
+        mime: () => <ExplainSeconds value={options.mimeSeconds} disabled={disabled} onChange={(mimeSeconds) => onChange({ mimeSeconds })} />,
+      })[kind]()} />
     </div>
   );
 }
 
 /** One selection for both teams: at least three helpers, at most all of them. */
-export function HelperPicker({ value, choices, disabled = false, onChange }: { value: MatchOptions["helpers"]; choices: boolean; disabled?: boolean; onChange: (helpers: MatchOptions["helpers"]) => void }) {
-  const cards = helpersFor(choices);
+export function HelperPicker({ value, choices, cards = helpersFor(choices), note = "اختاروا وسائل المباراة، وتكون نفسها للفريقين.", least = MIN_HELPERS, disabled = false, onChange }: { value: MatchOptions["helpers"]; choices: boolean; /** What is offered; every helper of a match without it. */ cards?: MatchOptions["helpers"]; note?: string; /** A competition may do without helpers. */ least?: number; disabled?: boolean; onChange: (helpers: MatchOptions["helpers"]) => void }) {
   return (
     <div className="helper-picker">
-      <p>اختاروا وسائل المباراة، وتكون نفسها للفريقين. أقل شي {ar(MIN_HELPERS)} وتقدرون تختارونها كلها.</p>
+      <p>{note}{least > 0 && <> أقل شي {ar(least)} وتقدرون تختارونها كلها.</>}</p>
       <fieldset className="helper-row">
         <legend>{ar(value.length)} / {ar(cards.length)}</legend>
         {cards.map((card) => {
@@ -121,7 +123,7 @@ export function HelperPicker({ value, choices, disabled = false, onChange }: { v
           return (
             <button
               type="button" key={card} className={checked ? "chosen" : ""} aria-pressed={checked} title={cardHelp[card]}
-              disabled={disabled || (checked && value.length <= MIN_HELPERS)}
+              disabled={disabled || (checked && value.length <= least)}
               onClick={() => onChange(checked ? value.filter((c) => c !== card) : cards.filter((c) => c === card || value.includes(c)))}
             >
               {cardNames[card]}
@@ -129,7 +131,7 @@ export function HelperPicker({ value, choices, disabled = false, onChange }: { v
           );
         })}
       </fieldset>
-      {value.length <= MIN_HELPERS && <small>عشان تبدّل وسيلة: اختر الجديدة أول، بعدها شيل القديمة.</small>}
+      {least > 0 && value.length <= least && <small>عشان تبدّل وسيلة: اختر الجديدة أول، بعدها شيل القديمة.</small>}
     </div>
   );
 }

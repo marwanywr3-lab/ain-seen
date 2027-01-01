@@ -29,7 +29,7 @@ test("a hint costs its owners half, the other team nothing, and is not given bac
 });
 test("half of the doubled points, and one hint for a question", () => {
   const first = start();
-  const s = run(first, { type: "SELECT_CELL", cellId: first.cells[0]!.id, team: "red" }, { type: "TRIGGER_DOUBLE_DOWN", team: "red" }, { type: "REVEAL_QUESTION" }, hint);
+  const s = run(first, { type: "SELECT_CELL", cellId: first.cells[0]!.id, team: "red" }, { type: "USE_JOKER", team: "red", card: "DOUBLE" }, { type: "REVEAL_QUESTION" }, hint);
   assert.equal(run(s, hint).hintsUsed!.red, 1);
   assert.equal(judge(s, "red").teams.red.score, s.current!.points);
 });

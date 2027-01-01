@@ -124,11 +124,6 @@ export function QuestionStage(props: StageProps & { extra?: ReactNode }) {
     return (
       <div className="prepare">
         <h2>{q ? `${q.category} · ${ar(q.points)}` : "جاهزين للتحدي؟"}</h2>
-        {s.allowDouble !== false && (
-          <button type="button" disabled={disabled || !can(s.turn) || s.double || s.teams[s.turn].doubleUsed} onClick={() => dispatch({ type: "TRIGGER_DOUBLE_DOWN", team: s.turn })}>
-            {s.double ? "الدبل مفعّل × ٢" : s.teams[s.turn].doubleUsed ? "الدبل مستهلك" : "مضاعفة النقاط (دبل)"}
-          </button>
-        )}
         <HelperTrays game={s} disabled={disabled} can={can} onUse={(team, card) => dispatch({ type: "USE_JOKER", team, card })} />
         <HelperNotices game={s} />
         {mayAsk

@@ -13,7 +13,7 @@ import { questionRoutes } from "../worker/questions.ts";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 const bank = parseQuestions(JSON.parse(read("../src/questions.json")));
-const POINTS = [200, 400, 600];
+const POINTS = [50, 100, 150];
 const ask = (s: GameState, categoryId: string) => {
   const cell = s.cells.find((c) => c.categoryId === categoryId && c.status === "available")!;
   return transition(transition(s, { type: "SELECT_CELL", team: s.turn, cellId: cell.id }, 0), { type: "REVEAL_QUESTION" }, 0);
@@ -105,33 +105,35 @@ test("without a host a captain ticks what the team got right and the other one c
   s = transition(s, tick(rival(team), [1]), 90_000);
   s = transition(s, tick(team, [1]), 90_001);
   assert.equal(s.phase, "RESOLUTION");
-  assert.deepEqual([s.teams[team].score, s.teams[rival(team)].score], [points / 2, points / 4]);
+  assert.deepEqual([s.teams[team].score, s.teams[rival(team)].score], [points / 2, Math.floor(points / 4)]);
   // Undone, both get back to where they were.
   s = transition(transition(s, { type: "RESOLVE_ROUND" }, 90_002), { type: "UNDO_CELL", cellId: s.activeId! }, 90_003);
   assert.deepEqual([s.teams[team].score, s.teams[rival(team)].score, s.turn], [0, 0, team]);
 });
 
 test("the bonus passes to the other team only when the owners got nothing, and a double needs one right answer", () => {
-  const play = (count: 3 | 4 | 5, own: number[], theirs: number[], double = false, start = 0) => {
+  const play = (count: 3 | 4 | 5, own: number[], theirs: number[], double = false, start = 0, points = 100) => {
     let s = createGame(bank, ["أ", "ب"], 9, { categoryIds: ["any"], anyCount: count });
     const team = s.turn;
     s.teams.red.score = s.teams.blue.score = start;
-    s = transition(s, { type: "SELECT_CELL", team, cellId: s.cells.find((c) => c.points === 400)!.id }, 0);
-    if (double) s = transition(s, { type: "TRIGGER_DOUBLE_DOWN", team }, 0);
+    s = transition(s, { type: "SELECT_CELL", team, cellId: s.cells.find((c) => c.points === points)!.id }, 0);
+    if (double) s = transition(s, { type: "USE_JOKER", team, card: "DOUBLE" }, 0);
     s = transition(transition(s, { type: "REVEAL_QUESTION" }, 0), { type: "LOCK_ANSWER", team }, 1);
     s = transition(s, { type: "MARK_SLOTS", team, slots: own }, 2);
     if (s.phase === "REBOUND") s = transition(transition(s, { type: "LOCK_ANSWER", team: rival(team) }, 3), { type: "MARK_SLOTS", team: rival(team), slots: theirs }, 4);
     assert.equal(s.phase, "RESOLUTION");
     return [s.teams[team].score, s.teams[rival(team)].score];
   };
-  assert.deepEqual(play(3, [0, 1, 2], []), [400, 0]);
-  assert.deepEqual(play(3, [0], [1, 2]), [200, 200]);
-  assert.deepEqual(play(3, [], [1]), [0, 200]);
-  assert.deepEqual(play(4, [0], [1]), [160, 80]);
-  assert.deepEqual(play(5, [0], [1, 2]), [80, 160]);
+  assert.deepEqual(play(3, [0, 1, 2], []), [100, 0]);
+  assert.deepEqual(play(3, [0], [1, 2]), [50, 50]);
+  assert.deepEqual(play(3, [], [1]), [0, 50]);
+  assert.deepEqual(play(4, [0], [1]), [40, 20]);
+  assert.deepEqual(play(5, [0], [1, 2]), [20, 40]);
+  // A quarter of fifty: together the two teams never get more than the question holds.
+  assert.deepEqual([play(3, [0, 1], [2], false, 0, 50), play(3, [0], [1], false, 0, 50), play(3, [0, 1, 2], [], false, 0, 50)], [[38, 12], [25, 12], [50, 0]]);
   assert.deepEqual(play(5, [], []), [0, 0]);
-  assert.deepEqual(play(4, [0, 1, 2, 3], [], true), [800, 0]);
-  assert.deepEqual(play(3, [], [0], true, 1000), [200, 1200]);
+  assert.deepEqual(play(4, [0, 1, 2, 3], [], true), [200, 0]);
+  assert.deepEqual(play(3, [], [0], true, 1000), [800, 1050]);
 });
 
 test("the letters: a request or a full question, and an answer that starts with the letter", () => {
@@ -165,6 +167,8 @@ test("the second content migration brings the stored bank to the bundled one, an
   db.exec(read("../migrations/0049_part_two_changes.sql"));
   // Then the hints were cleaned, and letters and zoomed animals joined.
   for (const name of ["0052_hints.sql", "0053_new_categories_a.sql", "0054_new_categories_b.sql", "0061_story_questions.sql", "0062_more_hints_a.sql", "0063_more_hints_b.sql", "0064_more_hints_c.sql", "0065_more_hints_d.sql", "0066_more_hints_e.sql", "0067_more_hints_f.sql", "0068_more_hints_g.sql", "0069_more_hints_h.sql"]) db.exec(read(`../migrations/${name}`));
+  db.exec("CREATE TABLE IF NOT EXISTS review_edits(before TEXT, draft TEXT)");
+  db.exec(`BEGIN;${read("../migrations/0075_new_points.sql")}COMMIT;`);
   const stored = (where: string) => (db.prepare(`SELECT payload FROM questions WHERE ${where} ORDER BY id`).all() as { payload: string }[]).map((r) => JSON.parse(r.payload));
   // Categories that became pictures only later on have no written questions left in the bundled bank.
   const picturesOnly = new Set(bank.filter((q) => q.id > 340000 && q.id < 350000).map((q) => q.categoryId));
@@ -172,7 +176,7 @@ test("the second content migration brings the stored bank to the bundled one, an
   const special = JSON.parse(JSON.stringify(bundledSpecials().filter((q) => ["letters-ar", "letters-en", "any", "zoom-animals"].includes(q.categoryId)).sort((a, b) => a.id - b.id)));
   assert.deepEqual(stored("id>=900000"), special);
   assert.deepEqual(stored("id=301128")[0], JSON.parse(JSON.stringify(moved)));
-  assert.equal((db.prepare("SELECT points FROM questions WHERE id=301128").get() as { points: number }).points, 200);
+  assert.equal((db.prepare("SELECT points FROM questions WHERE id=301128").get() as { points: number }).points, 50);
   assert.equal(stored("id IN (302000,306271,930000)").length, 0);
   assert.equal(stored("id IN (71,306274)").length, 2);
   const statement = (text: string, params: unknown[] = []) => ({

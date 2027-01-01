@@ -43,7 +43,7 @@ test("a round holds two different words of one topic and level, and words wait t
     const { pair, wordIds, guess: topic, points } = s.current!;
     assert.equal(topic, guessTopics[2]!.name);
     assert.notEqual(pair!.red, pair!.blue);
-    const level = guessTopics[2]!.levels[points / 200 - 1]!;
+    const level = guessTopics[2]!.levels[points / 50 - 1]!;
     assert.ok(level.includes(pair!.red) && level.includes(pair!.blue));
     seen.push(...wordIds!);
     s = transition(transition(guess(reveal(s), true, 1), { type: "AWARD", winner: "red" }, 2), { type: "RESOLVE_ROUND" }, 3);
@@ -111,10 +111,10 @@ test("pausing keeps both clocks", () => {
 test("a right guess gives the asking team the cell", () => {
   let s = createGame(bank, ["أ", "ب"], 5, { auto: true, phones: true, categoryIds: ["guess", categories[0]!.id] });
   const team = s.turn;
-  s = transition(s, { type: "SELECT_CELL", team, cellId: "guess:400:0" }, 0);
+  s = transition(s, { type: "SELECT_CELL", team, cellId: "guess:100:0" }, 0);
   s = transition(s, { type: "START_PLAY" }, 0);
   s = guess(s, true, 1000);
-  assert.deepEqual([s.phase, s.teams[team].score, s.teams[other(team)].score], ["RESOLUTION", 400, 0]);
+  assert.deepEqual([s.phase, s.teams[team].score, s.teams[other(team)].score], ["RESOLUTION", 100, 0]);
 });
 
 test("an objection stops the time; insisting burns the turn, two false ones lose the round", () => {

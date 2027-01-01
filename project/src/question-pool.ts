@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { applyCatalog, categories, currentId, type CatalogItem } from "./catalog";
+import { applyCatalog, categories, currentId, currentPoints, type CatalogItem, type Points } from "./catalog";
 import { api } from "./client";
 import { parseQuestions, type Question } from "./engine";
 import { setSpecials } from "./special-content";
@@ -35,7 +35,7 @@ function take({ catalog, special }: Sent): void {
 }
 try {
   applyCatalog(stored<CatalogItem[]>(catalogKey) ?? []);
-  setSpecials(stored<Question[]>(specialKey) ?? []);
+  setSpecials((stored<Question[]>(specialKey) ?? []).map((q) => ({ ...q, points: currentPoints(q.points) as Points })));
 } catch {
   applyCatalog([]);
   setSpecials([]);
@@ -54,7 +54,7 @@ export function useCatalog(base: string): void {
 }
 /** The words of «تحدي التخمين» and «بدون صوت» for their separate games. */
 export async function loadSpecials(base: string): Promise<void> {
-  take(await api<Sent>(base, "/questions/special"));
+  take(await api<Sent>(base, "/questions/special?v=4"));
 }
 /** A bank may name a category this device no longer shows. */
 const known = (questions: unknown[]) => {
@@ -65,7 +65,7 @@ const known = (questions: unknown[]) => {
 export async function loadPool(base: string): Promise<{ questions: Question[]; from: "server" | "device" | "game" }> {
   if (base)
     try {
-      const sent = await api<Sent>(base, "/questions?v=3");
+      const sent = await api<Sent>(base, "/questions?v=4");
       take(sent);
       const questions = known(sent.questions ?? []);
       keep(poolKey, questions);

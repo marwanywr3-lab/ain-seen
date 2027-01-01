@@ -69,7 +69,7 @@ function ExportAll({ base }: { base: string }) {
     setBusy(true);
     setNote("");
     try {
-      const sent = await api<{ questions: Question[]; special: Question[] }>(base, "/questions?v=3");
+      const sent = await api<{ questions: Question[]; special: Question[] }>(base, "/questions?v=4");
       const questions = [...sent.questions, ...sent.special];
       if (!questions.length) throw Error("لا توجد أسئلة للتصدير");
       saveFile(kind === "xlsx" ? await questionsToExcel(questions) : questionsToJson(questions), `bulbul-questions-${new Date().toISOString().slice(0, 10)}.${kind}`);

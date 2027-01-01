@@ -38,7 +38,7 @@ export function CategoryDialog({ value, onPick, onClose }: { value: string; onPi
   );
 }
 
-const difficulties = { 200: "سهل", 400: "متوسط", 600: "صعب" } as const;
+const difficulties = { 50: "سهل", 100: "متوسط", 150: "صعب" } as const;
 type Points = keyof typeof difficulties;
 
 /** Two different forms: one question for a category, or an idea for a whole category. */
@@ -81,7 +81,7 @@ function QuestionForm({ base, person, onPerson }: FormProps) {
   const [hint, setHint] = useState("");
   const [options, setOptions] = useState(["", "", "", ""]);
   const [category, setCategory] = useState<Category | null>(null);
-  const [points, setPoints] = useState<Points>(200);
+  const [points, setPoints] = useState<Points>(50);
   const [showName, setShowName] = useState(true);
   const [picking, setPicking] = useState(false);
   const [message, setMessage] = useState<{ text: string; bad: boolean } | null>(null);
@@ -122,7 +122,7 @@ function QuestionForm({ base, person, onPerson }: FormProps) {
         <div className="wide pick-one">
           <b>مستوى الصعوبة *</b>
           <div className="view-switch" role="group" aria-label="مستوى الصعوبة">
-            {([200, 400, 600] as const).map((p) => <button type="button" key={p} aria-pressed={points === p} onClick={() => setPoints(p)}>{difficulties[p]} · {p.toLocaleString("ar-SA")}</button>)}
+            {([50, 100, 150] as const).map((p) => <button type="button" key={p} aria-pressed={points === p} onClick={() => setPoints(p)}>{difficulties[p]} · {p.toLocaleString("ar-SA")}</button>)}
           </div>
         </div>
         <label className="wide">نص السؤال *<textarea required maxLength={600} value={question} onChange={(e) => setQuestion(e.target.value)} /></label>

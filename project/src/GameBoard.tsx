@@ -1,3 +1,4 @@
+import { pixelScale, zoomNow } from "./zoom";
 import type { CSSProperties } from "react";
 import { cellCategory, cellTakers, type GameState, type Taker, type TeamId } from "./engine";
 import { categoryFor, choiceImage, choiceNamed } from "./catalog";
@@ -33,14 +34,14 @@ function orbitsOf(rows: BoardCell[]) {
 /** The circle that was pressed fills the screen, and the question is under it. */
 function burst(from: HTMLElement, then: () => void) {
   if (typeof from.animate !== "function" || still()) return then();
-  const r = from.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
-  const reach = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 4;
+  const r = from.getBoundingClientRect(), k = pixelScale(from), radius = r.width / 2 / k, x = r.x / k + radius, y = r.y / k + r.height / 2 / k;
+  const reach = Math.hypot(Math.max(x, innerWidth / zoomNow() - x), Math.max(y, innerHeight / zoomNow() - y)) + 4;
   const cover = document.createElement("div");
   cover.className = "question-burst";
   cover.setAttribute("aria-hidden", "true");
   document.body.append(cover);
   const grow = cover.animate(
-    [{ clipPath: `circle(${r.width / 2}px at ${x}px ${y}px)` }, { clipPath: `circle(${reach}px at ${x}px ${y}px)` }],
+    [{ clipPath: `circle(${radius}px at ${x}px ${y}px)` }, { clipPath: `circle(${reach}px at ${x}px ${y}px)` }],
     { duration: 420, easing: "cubic-bezier(.6,0,.3,1)", fill: "forwards" },
   );
   let done = false;

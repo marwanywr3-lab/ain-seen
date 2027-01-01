@@ -1,7 +1,10 @@
+import { pixelScale } from "./zoom";
 import { useEffect, useRef, useState } from "react";
 import { Dialog } from "./Dialog";
 import { OfflineApp } from "./OfflineApp";
 import { ShareResult } from "./ShareResult";
+import { endKept, useSaved } from "./saved-match";
+import { useServiceUrl } from "./client";
 import {
   bracketSize, champion, CUP_KEY, CUP_MATCH_KEY, deviceRandom, fillSlots, findMatch, isReady, matchesLeft, namesProblem, newCup, nextMatch, placeTeam, readCup, recordResult,
   roundName, rounds, shuffled, TEAM_RANGE, teamNames, waiting, type Cup, type CupMatch, type Placing,
@@ -24,6 +27,10 @@ const kept = () => {
   try { return readCup(localStorage.getItem(CUP_KEY)); } catch { return null; }
 };
 
+/** The tournament as the account keeps it: the bracket, and the match being played. */
+const cupCopy = (cup: Cup, match: unknown) => ({ info: { note: `${ar(cup.teams.length)} ${cup.teams.length <= 10 ? "فرق" : "فريق"} · باقي ${matchesText(matchesLeft(cup))}` }, payload: { cup, match } });
+const keptMatch = (): unknown => { try { return JSON.parse(localStorage.getItem(CUP_MATCH_KEY) || "null"); } catch { return null; } };
+
 /** «العبوا بطولة»: names, places, then the knockout itself, match after match on this screen. */
 export function Tournament() {
   const [cup, setCup] = useState<Cup | null>(kept);
@@ -33,6 +40,9 @@ export function Tournament() {
   useEffect(() => store(CUP_KEY, cup && JSON.stringify(cup)), [cup]);
   useEffect(() => { window.scrollTo(0, 0); }, [cup?.stage, playing]);
   const match = cup && playing ? findMatch(cup, playing) : undefined;
+  // While a match is on screen it writes the copy itself, move by move.
+  const inMatch = Boolean(cup?.active && match && isReady(match));
+  useSaved(cup && !inMatch ? cup.savedId : null, JSON.stringify(cup?.results ?? null), Boolean(cup && champion(cup)), () => cupCopy(cup!, cup!.active ? keptMatch() : null));
   if (cup && match && isReady(match)) {
     const pair = match.teams as [number, number];
     return <OfflineApp
@@ -43,7 +53,9 @@ export function Tournament() {
         names: [cup.teams[pair[0]]!, cup.teams[pair[1]]!],
         options: cup.options,
         categoryIds: cup.categoryIds,
-        onStart: (options, categoryIds) => setCup((now) => now && { ...now, active: match.id, options, categoryIds }),
+        savedId: cup.savedId ?? undefined,
+        copy: (payload) => cupCopy(cup, payload),
+        onStart: (options, categoryIds, savedId) => setCup((now) => now && { ...now, active: match.id, options, categoryIds, savedId }),
         onFinish: (winner, scores) => {
           setCup((now) => now && recordResult(now, match.id, pair[winner === "red" ? 0 : 1], scores));
           setPlaying(null);
@@ -52,7 +64,8 @@ export function Tournament() {
       }}
     />;
   }
-  const end = () => { store(CUP_MATCH_KEY, null); setPlaying(null); setCup(null); };
+  const { base } = useServiceUrl();
+  const end = () => { if (cup?.savedId) void endKept(base, cup.savedId); store(CUP_MATCH_KEY, null); setPlaying(null); setCup(null); };
   const change = () => { setBefore(cup); end(); };
   return (
     <main className="cup-page">
@@ -188,7 +201,7 @@ function CupBracket({ cup, onPlay, onSkip, onEnd }: { cup: Cup; onPlay: (id: str
   // On a phone the bracket opens at the round being played.
   useEffect(() => {
     const box = scroller.current, column = box?.children[next?.round ?? all.length - 1];
-    if (box && column) box.scrollBy({ left: column.getBoundingClientRect().right - box.getBoundingClientRect().right });
+    if (box && column) box.scrollBy({ left: (column.getBoundingClientRect().right - box.getBoundingClientRect().right) / pixelScale(box) });
   }, [next?.round]);
   const skipped = skipping ? findMatch(cup, skipping) : undefined;
   const closeSkip = () => { setSkipping(null); setThrough(null); };

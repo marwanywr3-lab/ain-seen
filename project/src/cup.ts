@@ -1,5 +1,5 @@
 import type { TeamId } from "./engine.ts";
-import { defaultOptions, validOptions, withOptions, type MatchOptions } from "./match-options.ts";
+import { defaultOptions, keptOptions, type MatchOptions } from "./match-options.ts";
 
 /** «العبوا بطولة»: a knockout of 4 to 16 teams, kept on the device that runs it. */
 export const TEAM_RANGE = { min: 4, max: 16 } as const;
@@ -23,6 +23,8 @@ export interface Cup {
   /** What the last match was played with, so the next one starts from it. */
   options: MatchOptions;
   categoryIds: string[];
+  /** The account keeps the tournament under this id while it goes on. */
+  savedId?: string | null;
 }
 export interface CupMatch {
   id: string;
@@ -148,7 +150,7 @@ export function readCup(raw: string | null): Cup | null {
     // The results are played again in order, so none can stand without the matches before it.
     let clean: Cup = {
       ...cup, results: {}, active: null,
-      options: validOptions(cup.options) ? withOptions(defaultOptions, cup.options) : defaultOptions,
+      options: keptOptions(cup.options),
       categoryIds: Array.isArray(cup.categoryIds) ? cup.categoryIds.filter((id) => typeof id === "string") : [],
     };
     for (const [id, result] of Object.entries(cup.results).sort(([a], [b]) => a.localeCompare(b))) clean = recordResult(clean, id, result.winner, result.scores);

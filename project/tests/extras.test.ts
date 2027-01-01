@@ -108,7 +108,7 @@ test("«إنسان حيوان جماد» draws a letter per cell, gives more tim
   const cells = s0.cells.filter((c) => c.categoryId === "table");
   assert.equal(cells.length, 6);
   for (const cell of cells) {
-    const level = [200, 400, 600].indexOf(cell.points);
+    const level = [50, 100, 150].indexOf(cell.points);
     for (const q of [cell.question, cell.fallback, ...cell.spares]) {
       assert.equal(q.open?.kind, "table");
       assert.ok(tableLetters[level]!.includes(q.open!.letter!), q.open!.letter);

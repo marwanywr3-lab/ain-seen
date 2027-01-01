@@ -1,6 +1,8 @@
 import {
   categories as catalogCategories,
   POINTS,
+  type Points,
+  currentPoints,
   choiceFor,
   defaultCategories,
   guessChallenge,
@@ -38,6 +40,7 @@ import { inArea, pinText, validPin, type Ring } from "./map-pin.ts";
 import { exactResult, readResult, RESULT_BONUS, resultText, rightOutcome, type MatchResult } from "./match-result.ts";
 export type TeamId = "red" | "blue";
 export type JokerCard =
+  | "DOUBLE"
   | "FREEZE"
   | "SWAP"
   | "FIFTY_FIFTY"
@@ -47,6 +50,7 @@ export type JokerCard =
   | "REST"
   | "FRIEND";
 export const cardNames: Record<JokerCard, string> = {
+  DOUBLE: "دبل",
   FREEZE: "عين حارة",
   SWAP: "تثبيت المخ",
   FIFTY_FIFTY: "شيل خيارين",
@@ -57,6 +61,7 @@ export const cardNames: Record<JokerCard, string> = {
   FRIEND: "الفزعة",
 };
 export const cardHelp: Record<JokerCard, string> = {
+  DOUBLE: "تفعّلها قبل ظهور السؤال: إجابتكم الصحيحة عليه بضعف نقاطه.",
   FREEZE: "تستخدمها على المنافس وقت دوره، فيقل وقته المتبقي إلى النصف.",
   SWAP: "تستبدل السؤال الحالي بسؤال بديل من نفس الخانة.",
   FIFTY_FIFTY: "تخفي خيارين من الخيارات الخاطئة.",
@@ -69,7 +74,7 @@ export const cardHelp: Record<JokerCard, string> = {
 export const helperCards = Object.keys(cardNames) as JokerCard[];
 /** Both teams play with the same helpers: at least this many, at most all of them. */
 export const MIN_HELPERS = 3;
-export const defaultHelpers: readonly JokerCard[] = ["FREEZE", "SWAP", "FRIEND"];
+export const defaultHelpers: readonly JokerCard[] = ["DOUBLE", "FREEZE", "SWAP", "FRIEND"];
 /** Helpers that only make sense when the four choices are on. */
 export const choiceCards: readonly JokerCard[] = ["FIFTY_FIFTY"];
 export const helpersFor = (choices?: boolean): JokerCard[] =>
@@ -180,7 +185,7 @@ export interface Question {
   id: number;
   category: string;
   categoryId: string;
-  points: 200 | 400 | 600;
+  points: Points;
   difficulty: string;
   question: string;
   options: string[];
@@ -233,7 +238,6 @@ export interface Team {
   name: string;
   score: number;
   inventory: JokerCard[];
-  doubleUsed: boolean;
 }
 export interface ScoreAuditLog {
   round: number;
@@ -275,7 +279,7 @@ export interface Cell {
   id: string;
   category: string;
   categoryId: string;
-  points: 200 | 400 | 600;
+  points: Points;
   status: "available" | "active" | "exhausted";
   question: Question;
   fallback: Question;
@@ -303,6 +307,8 @@ export interface GameState {
   /** One shared screen: how many teams have seen the word they are shown. */
   reveals?: number;
   archiveId?: string;
+  /** The account keeps this match under this id while it is not finished. */
+  savedId?: string;
   startedAt?: number;
   history?: RoundRecord[];
   currentAttempts?: RoundRecord["attempts"];
@@ -336,8 +342,7 @@ export interface GameState {
   auto?: boolean;
   /** Every captain has a phone, so the word can stay with the player who explains it. */
   phones?: boolean;
-  /** «دبل» can be used; unless the penalty is off, missing it costs the points. */
-  allowDouble?: boolean;
+  /** Unless this is off, missing a question with «دبل» on it costs the points. */
   doublePenalty?: boolean;
   /** Hints each team may take in the match; none at all when it is missing. */
   hintLimit?: number;
@@ -371,6 +376,10 @@ export interface GameState {
   friend?: { stage: "wait" | "call"; remain: number } | null;
   /** One shared screen: the time stopped by hand, and what was left of it. */
   pausedRemain?: number | null;
+  /** «نقلات شطرنج»: the teams may play the moves after theirs on the board. */
+  simulate?: boolean;
+  /** The first move of a team that is trying the ones after it: its answer if the time runs out. */
+  plan?: { team: TeamId; move: string } | null;
   /** «نقلات شطرنج»: the moves fixed on this question. Screens learn whether one was right with the answer. */
   moves?: { team: TeamId; move: string; correct?: boolean }[];
   /** A letter question: the places of the things each team got right. */
@@ -404,7 +413,6 @@ export interface CategorySwap {
 }
 export type GameAction =
   | { type: "SELECT_CELL"; cellId: string; team: TeamId }
-  | { type: "TRIGGER_DOUBLE_DOWN"; team: TeamId }
   | { type: "REVEAL_QUESTION" }
   | { type: "GUESS_ROUND"; topic: number | null }
   | { type: "NOMINATE"; team: TeamId; explainer: string; writer?: string | null }
@@ -430,6 +438,7 @@ export type GameAction =
   /** `by` is filled in by the server; `all` ends the wait whoever asked for it. */
   | { type: "HOLD_TIMER"; hold: boolean; why?: "suggest"; by?: string; all?: boolean }
   | { type: "MOVE_PIECE"; team: TeamId; move: string }
+  | { type: "PLAN_MOVE"; team: TeamId; move: string | null }
   | { type: "PLACE_PIN"; team: TeamId; x: number; y: number }
   | { type: "LOCK_ANSWER"; team: TeamId }
   /** A letter question: the host's ticks, or a captain's; without a host the other captain's count too. */
@@ -445,6 +454,8 @@ export type GameAction =
   | { type: "EXPIRE_TIMER"; timerId: number }
   | { type: "RESOLVE_ROUND" }
   | { type: "CORRECT_SCORE"; team: TeamId; score: number }
+  /** A kept match goes on after it was left. Never sent by a player: the game does it. */
+  | { type: "RESUME" }
   | { type: "END_MATCH" };
 export const other = (team: TeamId): TeamId =>
   team === "red" ? "blue" : "red";
@@ -467,7 +478,7 @@ export function parseQuestions(input: unknown): Question[] {
   const ids = new Set<number>();
   return input.map((v: unknown) => {
     if (typeof v !== "object" || v === null) throw Error("سؤال غير صالح");
-    const q = v as Record<string, unknown>;
+    const q = v as Record<string, unknown>, points = currentPoints(Number(q.points));
     if (!Number.isInteger(q.id) || ids.has(q.id as number))
       throw Error("معرّف مكرر أو غير صالح");
     ids.add(q.id as number);
@@ -481,7 +492,7 @@ export function parseQuestions(input: unknown): Question[] {
       if (typeof q[k] !== "string" || !(q[k] as string).trim())
         throw Error(`الحقل ${k} ناقص في السؤال ${q.id}`);
     if (
-      ![200, 400, 600].includes(q.points as number) ||
+      !(POINTS as readonly number[]).includes(points) ||
       !Array.isArray(q.options) ||
       q.options.length !== 4 ||
       q.options.some((x) => typeof x !== "string" || !x.trim()) ||
@@ -492,7 +503,7 @@ export function parseQuestions(input: unknown): Question[] {
     // A bank saved or sent before categories were joined or renamed still names the old ones.
     const category = catalogCategories.find((c) => c.id === currentId(q.categoryId as string));
     if (!category) throw Error(`فئة غير معتمدة للسؤال ${q.id}`);
-    return { ...q, categoryId: category.id, category: category.name, options: [...q.options] } as unknown as Question;
+    return { ...q, points, categoryId: category.id, category: category.name, options: [...q.options] } as unknown as Question;
   });
 }
 function random(seed: number) {
@@ -594,7 +605,6 @@ const newTeam = (id: TeamId, name: string): Team => ({
   name: name.trim() || (id === "red" ? "الأحمر" : "الأزرق"),
   score: 0,
   inventory: [...helperCards],
-  doubleUsed: false,
 });
 /** A guessing game has no board, levels or bank questions: rounds are added one at a time. */
 export function createGuessGame(
@@ -621,7 +631,7 @@ export function createGuessGame(
     activeId: null,
     current: null,
     // Never asked: a guessing game has no tie-break question.
-    sudden: { id: 0, category: guessChallenge.name, categoryId: guessChallenge.id, points: 200, difficulty: "", question: "", options: [], answer: "", hint: "" },
+    sudden: { id: 0, category: guessChallenge.name, categoryId: guessChallenge.id, points: 50, difficulty: "", question: "", options: [], answer: "", hint: "" },
     deadline: null,
     timerId: 0,
     round: 0,
@@ -702,11 +712,11 @@ function mimeCells(choice: MimeChallenge, asked: readonly number[], next: Next, 
   return cells;
 }
 /** `per` cells per level, each with a replacement and spares for «تثبيت المخ»; unseen items come first. */
-function openCells(choice: OpenCategory, asked: readonly number[], next: Next, per = 2, anyCount: number = DEFAULT_ANY_COUNT): Cell[] {
+function openCells(choice: OpenCategory, asked: readonly number[], next: Next, per = 2, anyCount: number = DEFAULT_ANY_COUNT, checked = false): Cell[] {
   const cells: Cell[] = [];
   const askedFor = new Map<string, number>();
   for (const points of POINTS) {
-    const every = specialItems([choice.id]).filter((q) => q.points === points);
+    const every = specialItems([choice.id]).filter((q) => q.points === points && !(checked && q.answer.startsWith("مثل:")));
     if (!every.length) throw noItems(choice.name, points);
     const left = [...every];
     const take = () => {
@@ -746,6 +756,7 @@ function challengeCells(
   per: number,
   members: readonly string[] = list.members,
   anyCount?: number,
+  checked?: boolean,
 ): Cell[] {
   const order = [...members];
   for (let i = order.length - 1; i > 0; i--) {
@@ -761,7 +772,7 @@ function challengeCells(
         ? guessCells(member, asked, next, per)
         : isMime(member)
           ? mimeCells(member, asked, next, mimed, per)
-          : openCells(member as OpenCategory, asked, next, per, anyCount);
+          : openCells(member as OpenCategory, asked, next, per, anyCount, checked);
       built.set(id, cells);
     }
     return cells;
@@ -792,6 +803,8 @@ const shownAs = (q: Question, choice: Choice): Question => ({
 export interface MatchSettings {
   categoryIds: string[];
   listOptions: ListOptions;
+  /** Leaves out the letter questions that take any fitting answer. */
+  checked?: boolean;
   turnSeconds: number;
   reboundSeconds: number;
   friendSeconds: number;
@@ -805,11 +818,11 @@ export interface MatchSettings {
   helpers: readonly JokerCard[];
   allowNegative: boolean;
   choices: boolean;
-  allowDouble: boolean;
   doublePenalty: boolean;
   /** Teams may ask for a hint, for half of the points; `hintLimit` is for each team over the whole match. */
   hints: boolean;
   hintLimit: number;
+  simulate: boolean;
   auto: boolean;
   phones: boolean;
   /** Questions this device has been shown, oldest first. */
@@ -824,8 +837,8 @@ export function createGame(
   const {
     categoryIds = defaultCategories, turnSeconds = DEFAULT_TURN_SECONDS, reboundSeconds = REBOUND_SECONDS.initial,
     friendSeconds = FRIEND_SECONDS.initial, mimeSeconds = DEFAULT_MIME_SECONDS, tableSeconds = TABLE_SECONDS, anySeconds = ANY_SECONDS, anyCount = DEFAULT_ANY_COUNT,
-    duelSeconds = DUEL_SECONDS.initial, duelTurn = DUEL_TURN.initial, questionCount = DEFAULT_QUESTION_COUNT, allowNegative = false, allowDouble = true, doublePenalty = true,
-    hints = true, hintLimit = DEFAULT_HINTS, auto = false, phones = false, asked = [],
+    duelSeconds = DUEL_SECONDS.initial, duelTurn = DUEL_TURN.initial, questionCount = DEFAULT_QUESTION_COUNT, allowNegative = false, doublePenalty = true,
+    hints = true, hintLimit = DEFAULT_HINTS, simulate = false, auto = false, phones = false, asked = [], checked = false,
   } = settings;
   // The game can only check a bank question itself when the teams tap one of its choices.
   const choices = auto || (settings.choices ?? false);
@@ -843,7 +856,7 @@ export function createGame(
   if (isMimeGame(selected)) return createMimeGame(names, seed, asked, mimeSeconds, rules);
   if (auto && needsHost(selected)) throw Error("فئات الحروف تحتاج مقدم يحكم بين الفريقين");
   const options = cleanListOptions(settings.listOptions, selected, questionCount);
-  // Every category gets the same number of questions at 200, 400 and 600, so no level is ever empty.
+  // Every category gets the same number of questions at 50, 100 and 150, so no level is ever empty.
   const perOf = (id: string) => perTier(options[id]?.count ?? questionCount);
   // A list draws from its ticked categories; it keeps its name and picture.
   const drawn = (choice: Choice): Choice => (isList(choice) && options[choice.id] ? { ...choice, members: options[choice.id]!.members } : choice);
@@ -883,7 +896,7 @@ export function createGame(
     if (isChallengeList(category)) {
       const members = category.members.filter((id) => !auto || !HOST_ONLY.includes(id));
       if (!members.length) throw Error("تحديات اللستة المختارة تحتاج مقدم");
-      cells.push(...challengeCells(category, asked, next, mimed, per, members, anyCount));
+      cells.push(...challengeCells(category, asked, next, mimed, per, members, anyCount, checked));
       continue;
     }
     if (isGuess(category)) {
@@ -891,7 +904,7 @@ export function createGame(
       continue;
     }
     if (isOpenCategory(category)) {
-      cells.push(...openCells(category, asked, next, per, anyCount));
+      cells.push(...openCells(category, asked, next, per, anyCount, checked));
       continue;
     }
     if (isMime(category)) {
@@ -956,8 +969,8 @@ export function createGame(
     choices,
     auto,
     phones,
-    allowDouble,
     doublePenalty,
+    ...(simulate ? { simulate } : {}),
     ...(hints ? { hintLimit, hintsUsed: { red: 0, blue: 0 } } : {}),
     questionCount,
     hidden: [],
@@ -993,6 +1006,39 @@ export function createGame(
     seed: cursor,
     answerTeam: null,
   };
+}
+/** A match from before January 2027 goes on under the new points, a quarter of the old ones, and with «دبل» among the helpers. */
+export function upgradeGame(game: GameState): GameState {
+  if (currentPoints(game.sudden.points) === game.sudden.points) return game;
+  const { allowDouble, ...s } = structuredClone(game) as GameState & { allowDouble?: boolean };
+  // The separate games count rounds, not points.
+  const less = (score: number) => (s.guessGame ? score : Math.round(score / 4));
+  const idOf = (id: string) => id.replace(/:(200|400|600):(\d+)$/, (_, points: string, place: string) => `:${Number(points) / 4}:${place}`);
+  const renew = (q: Question | null) => { if (q) q.points = currentPoints(q.points) as Points; };
+  for (const cell of s.cells) {
+    cell.id = idOf(cell.id);
+    cell.points = currentPoints(cell.points) as Points;
+    for (const q of [cell.question, cell.fallback, ...(cell.spares ?? [])]) renew(q);
+  }
+  renew(s.current);
+  renew(s.sudden);
+  if (s.activeId) s.activeId = idOf(s.activeId);
+  for (const round of s.history ?? []) {
+    if (round.cellId) round.cellId = idOf(round.cellId);
+    renew(round.question);
+    round.scores = { red: less(round.scores.red), blue: less(round.scores.blue) };
+  }
+  for (const line of s.audit) {
+    line.before = less(line.before);
+    line.after = less(line.after);
+    line.delta = line.after - line.before;
+  }
+  for (const team of Object.values(s.teams) as (Team & { doubleUsed?: boolean })[]) {
+    team.score = less(team.score);
+    if (allowDouble !== false && !team.doubleUsed && !s.guessGame) team.inventory.unshift("DOUBLE");
+    delete team.doubleUsed;
+  }
+  return s;
 }
 /** The category a cell belongs to: its id is that of the category, the points and the place. */
 export const cellCategory = (cell: { id: string }): string => cell.id.replace(/:\d+:\d+$/, "");
@@ -1039,7 +1085,8 @@ export function transition(
     state.deadline !== null &&
     now >= state.deadline &&
     action.type !== "EXPIRE_TIMER" &&
-    action.type !== "END_MATCH"
+    action.type !== "END_MATCH" &&
+    action.type !== "RESUME"
   )
     return transition(
       state,
@@ -1223,14 +1270,17 @@ export function transition(
   const share = () => {
     const mine = s.slots?.[s.turn]?.length ?? 0, rival = other(s.turn), theirs = s.slots?.[rival]?.length ?? 0;
     const { each, bonus } = slotShares(slotCount(s.current));
-    const part = (percent: number, times = 1) => Math.round((s.current!.points * percent * times) / 100);
+    // A quarter of fifty is no whole number: the first team's half goes up and the other's down, so nobody shares more than the question holds.
+    const part = (percent: number, times: number, first: boolean) => (first ? Math.round : Math.floor)((s.current!.points * percent * times) / 100);
     const give = (team: TeamId, count: number, first: boolean, times: number): number => {
-      if (count) score(team, part(each * count, times), `خانات صحيحة: ${count.toLocaleString("ar-SA")}`);
-      if (count && first && bonus) score(team, part(bonus, times), "بونص أول إجابة");
-      return count ? part(each * count + (first ? bonus : 0), times) : 0;
+      if (!count) return 0;
+      const things = part(each * count, times, first), total = part(each * count + (first ? bonus : 0), times, first);
+      score(team, things, `خانات صحيحة: ${count.toLocaleString("ar-SA")}`);
+      if (total > things) score(team, total - things, "بونص أول إجابة");
+      return total;
     };
     const own = give(s.turn, mine, true, s.double ? 2 : 1);
-    if (mine && s.stealPoints) lose(rival, s.double ? own / 2 : own, "نشلها النشال");
+    if (mine && s.stealPoints) lose(rival, s.double ? Math.round(own / 2) : own, "نشلها النشال");
     if (!mine && s.double && s.doublePenalty !== false) lose(s.turn, 2 * s.current!.points, "عقوبة عين التحدي");
     const rest = give(rival, theirs, !mine, 1);
     const line = (team: TeamId, points: number) => `${s.teams[team].name} +${points.toLocaleString("ar-SA")}`;
@@ -1283,6 +1333,17 @@ export function transition(
     note(team, s.current!.result ? resultText(s.current!.result, pick) : pick, isRight(s.current!, pick));
     if (mine.length >= (team === s.turn && s.twoAnswers ? 2 : 1)) done(team, `ثبّت ${s.teams[team].name} إجابته`);
   };
+  const movePiece = (team: TeamId, move: string) => {
+    const correct = move === moveOf(s.current!.answer);
+    (s.moves ??= []).push({ team, move, correct });
+    note(team, moveText(s.current!.chess!.fen, move), correct);
+    s.plan = null;
+  };
+  /** The time ran out while the team was trying the moves after its own: that first move is its answer. */
+  const takePlan = (team: TeamId) => {
+    if (s.plan?.team === team && s.current?.chess && !s.moves?.some((m) => m.move === s.plan!.move)) movePiece(team, s.plan.move);
+    s.plan = null;
+  };
   const archiveRound = () => {
     if (!s.current) return;
     (s.history ??= []).push({ round:s.round, cellId:s.activeId, question:structuredClone(s.current), team:s.turn, double:s.double, result:s.result, attempts:s.currentAttempts ?? [], helpers:s.currentHelpers ?? [], scores:{red:s.teams.red.score,blue:s.teams.blue.score}, ...(s.roundHints ? { hints: s.roundHints } : {}) });
@@ -1300,6 +1361,7 @@ export function transition(
     s.picks = {};
     s.tries = [];
     s.moves = [];
+    s.plan = null;
     s.slots = {};
     s.claim = null;
     s.held = 0;
@@ -1366,18 +1428,6 @@ export function transition(
       open(cell);
       break;
     }
-    case "TRIGGER_DOUBLE_DOWN":
-      if (
-        s.phase !== "PREPARE" ||
-        s.allowDouble === false ||
-        action.team !== s.turn ||
-        s.teams[action.team].doubleUsed ||
-        isExplained(s.current)
-      )
-        return state;
-      s.double = true;
-      s.teams[action.team].doubleUsed = true;
-      break;
     case "REVEAL_QUESTION":
       if (s.phase !== "PREPARE" || isExplained(s.current)) return state;
       begin();
@@ -1465,6 +1515,7 @@ export function transition(
       // Guessing ends with the right word or with the time; only the other team may give up.
       if (isExplained(s.current) && s.phase === "MAIN") return state;
       if ((s.current?.chess || s.current?.pin) && !s.moves?.some((m) => m.team === action.team)) note(action.team, null, null);
+      s.plan = null;
       done(action.team, (s.current?.chess || s.current?.pin) && !s.moves?.some((m) => m.team === action.team) ? `${s.teams[action.team].name} بدون إجابة` : `ثبّت ${s.teams[action.team].name} إجابته`);
       break;
     case "MARK_SLOTS": {
@@ -1489,16 +1540,21 @@ export function transition(
       } else share();
       break;
     }
+    case "PLAN_MOVE": {
+      if (!s.simulate || !s.current?.chess || s.suddenDeath || s.friend?.stage === "wait" || !answering(action.team)) return state;
+      if (action.move !== null && (!isMove(action.move) || s.moves?.some((m) => m.move === action.move))) return state;
+      if ((s.plan?.move ?? null) === action.move) return state;
+      s.plan = action.move === null ? null : { team: action.team, move: action.move };
+      break;
+    }
     case "MOVE_PIECE": {
       const q = s.current;
       if (!q?.chess || s.suddenDeath || s.friend?.stage === "wait" || !answering(action.team) || !isMove(action.move)) return state;
       // Each move is made once, whoever made it.
       if (s.moves?.some((m) => m.move === action.move)) return state;
-      const correct = action.move === moveOf(q.answer);
-      (s.moves ??= []).push({ team: action.team, move: action.move, correct });
-      note(action.team, moveText(q.chess.fen, action.move), correct);
+      movePiece(action.team, action.move);
       // Nobody is told whether it is right before the other team has had its turn.
-      if (!(s.phase === "MAIN" && s.twoAnswers && s.moves.length < TRIES_SAME)) done(action.team, `ثبّت ${s.teams[action.team].name} نقلته`);
+      if (!(s.phase === "MAIN" && s.twoAnswers && s.moves!.length < TRIES_SAME)) done(action.team, `ثبّت ${s.teams[action.team].name} نقلته`);
       break;
     }
     case "PLACE_PIN": {
@@ -1553,7 +1609,7 @@ export function transition(
       const at = (s.history ?? []).map((h) => h.cellId).lastIndexOf(action.cellId);
       if (s.phase !== "BOARD" || s.guessGame || !cell || at < 0) return state;
       const record = s.history![at]!;
-      // Everything this question gave or took goes back, each with its own line, then its helpers and its double.
+      // Everything this question gave or took goes back, each with its own line, then its helpers.
       // What was taken returns first, so a team is not held at zero for points it is about to get back.
       const entries = s.audit.filter((a) => a.round === record.round && a.delta).sort((a, b) => a.delta - b.delta);
       for (const { team, delta, reason } of entries) {
@@ -1562,7 +1618,6 @@ export function transition(
       }
       for (const { team, card } of record.helpers)
         if (!s.teams[team].inventory.includes(card)) s.teams[team].inventory.push(card);
-      if (record.double) s.teams[record.team].doubleUsed = false;
       if (record.hints && s.hintsUsed) s.hintsUsed[record.team] = Math.max(0, s.hintsUsed[record.team] - record.hints);
       // The team that chose the question chooses again, however long ago it was.
       s.turn = record.team;
@@ -1588,8 +1643,8 @@ export function transition(
       freeze();
       break;
     case "USE_JOKER": {
-      // «النشال» is decided before the question shows; «اص» may be too; the rest answer it.
-      const when = action.card === "STEAL_POINTS" ? ["PREPARE"] : action.card === "REST" ? ["PREPARE", "MAIN"] : ["MAIN"];
+      // «دبل» and «النشال» are decided before the question shows; «اص» may be too; the rest answer it.
+      const when = ["DOUBLE", "STEAL_POINTS"].includes(action.card) ? ["PREPARE"] : action.card === "REST" ? ["PREPARE", "MAIN"] : ["MAIN"];
       if (
         !when.includes(s.phase) ||
         !s.current ||
@@ -1611,6 +1666,8 @@ export function transition(
       if (action.card === "FREEZE") {
         s.deadline = now + (s.deadline! - now) / 2;
         s.timerId++;
+      } else if (action.card === "DOUBLE") {
+        s.double = true;
       } else if (action.card === "STEAL_POINTS") {
         s.stealPoints = true;
       } else if (action.card === "REST") {
@@ -1737,10 +1794,12 @@ export function transition(
         else pass(round, `انتهى وقت سؤال ${s.teams[s.duel!.asker].name}`);
       } else if (s.phase === "RPS") showHands();
       else if (s.phase === "MAIN") {
+        takePlan(s.turn);
         if (!s.picks?.[s.turn]?.length && !s.moves?.length) note(s.turn, null, null);
         toRebound(`انتهى وقت ${s.teams[s.turn].name}`);
       } else if (s.phase === "REBOUND") {
         const team = s.answerTeam!;
+        takePlan(team);
         if (!s.picks?.[team]?.length && !s.moves?.some((m) => m.team === team)) note(team, null, null);
         afterRebound(`انتهى وقت ${s.teams[team].name}`);
       } else if (s.phase === "SUDDEN_ANSWER") {
@@ -1777,6 +1836,26 @@ export function transition(
         stop("FINISHED");
       }
       break;
+    case "RESUME": {
+      // The players had time to look the open question up, so it gives way to another one and everything it used comes back.
+      if (!s.current || s.suddenDeath || ["BOARD", "ANSWER", "RESOLUTION"].includes(s.phase) || (s.phase === "PREPARE" && !isExplained(s.current))) return state;
+      for (const { team, card } of s.currentHelpers ?? []) if (!s.teams[team].inventory.includes(card)) s.teams[team].inventory.push(card);
+      if (s.roundHints && s.hintsUsed) s.hintsUsed[s.turn] = Math.max(0, s.hintsUsed[s.turn] - s.roundHints);
+      const cell = s.cells.find((c) => c.id === s.activeId);
+      if (s.guessGame) s.cells.pop();
+      else if (cell) replace(cell, [cell.question.id, s.current.id]);
+      s.round--;
+      clean();
+      s.current = null;
+      s.activeId = null;
+      s.answerTeam = null;
+      s.friend = null;
+      s.hold = null;
+      s.holders = [];
+      s.pausedRemain = null;
+      stop("BOARD");
+      break;
+    }
     case "END_MATCH":
       if (s.current) {
         if (s.phase !== "RESOLUTION") s.result = "أنهى المقدم المباراة قبل إكمال السؤال";

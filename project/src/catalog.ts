@@ -104,7 +104,10 @@ export const mimeCategories: MimeChallenge[] = [...builtInMimes];
 const allChallenges = (mimes: readonly MimeChallenge[]): (GuessChallenge | MimeChallenge | OpenCategory)[] =>
   [guessChallenge, mimeChallenge, mimeGeneral, ...mimes, ...openCategories];
 export const challenges: (GuessChallenge | MimeChallenge | OpenCategory)[] = allChallenges(mimeCategories);
-export const POINTS = [200, 400, 600] as const;
+export const POINTS = [50, 100, 150] as const;
+export type Points = (typeof POINTS)[number];
+/** Banks, files and matches from before January 2027 hold 200, 400 and 600. */
+export const currentPoints = (points: number): number => ([200, 400, 600].includes(points) ? points / 4 : points);
 /** Open categories that sit with the category group of their subject instead of the challenge list. */
 export const groupedOpenIds: readonly OpenCategory["id"][] = ["cars", "plot"];
 export interface ChallengeEntry {
@@ -121,7 +124,7 @@ export const challengeList: readonly ChallengeEntry[] = [
     return children.length ? { choice, children } : { choice };
   }),
 ];
-/** Questions per category: always a multiple of three, so 200, 400 and 600 each get the same number. */
+/** Questions per category: always a multiple of three, so 50, 100 and 150 each get the same number. */
 export const QUESTION_COUNTS = [3, 6, 9, 12] as const;
 export const DEFAULT_QUESTION_COUNT = 6;
 export const validQuestionCount = (n: unknown): n is (typeof QUESTION_COUNTS)[number] =>
@@ -164,8 +167,6 @@ const builtInLists: readonly CategoryList[] = [
   },
 ];
 export const lists: CategoryList[] = [...builtInLists];
-/** The solo challenge gives this much time for every question. */
-export const SOLO_SECONDS_PER_QUESTION = 10;
 export const defaultCategories = builtInCategories.slice(0, 6).map((c) => c.id);
 const pictureOf = (id: string) => `./redesign/categories/${id}.webp`;
 /** The classification a bundled category sits in. */
@@ -265,6 +266,9 @@ const holds = (ids: readonly string[], wanted: readonly string[]): boolean =>
   ids.some((id) => wanted.includes(id) || lists.find((l) => l.id === id)?.members.some((m) => wanted.includes(m)));
 export const hasTable = (ids: readonly string[]): boolean => holds(ids, ["table"]);
 export const hasAny = (ids: readonly string[]): boolean => holds(ids, ["any"]);
+/** «نقلات شطرنج». */
+export const CHESS = "c95";
+export const hasChess = (ids: readonly string[]): boolean => holds(ids, [CHESS]);
 /** Whether a question belongs to a category, or to any category of a list. */
 export const questionInChoice = (q: { categoryId: string }, choice: Choice): boolean =>
   poolIds(choice).includes(q.categoryId);
@@ -278,6 +282,18 @@ export const isMimeName = (name: string | undefined): boolean =>
   [mimeChallenge, mimeGeneral, ...mimeCategories].some((c) => c.name === name);
 export const hasMime = (ids: readonly string[]): boolean =>
   holds(ids, [mimeChallenge, mimeGeneral, ...mimeCategories].map((c) => c.id));
+/** Categories that bring settings of their own into a match. Every kind of «بدون صوت» shares one. */
+export type SpecialSettings = "table" | "any" | "chess" | "guess" | "mime";
+export function specialSettings(ids: readonly string[]): { id: SpecialSettings; name: string }[] {
+  const nameOf = (id: string, name: string) => choiceFor(id)?.name ?? name;
+  return [
+    ...(hasTable(ids) ? [{ id: "table" as const, name: nameOf("table", "إنسان حيوان جماد") }] : []),
+    ...(hasAny(ids) ? [{ id: "any" as const, name: nameOf("any", "إنسان حيوان أيّا كان") }] : []),
+    ...(hasChess(ids) ? [{ id: "chess" as const, name: nameOf(CHESS, "نقلات شطرنج") }] : []),
+    ...(hasGuess(ids) ? [{ id: "guess" as const, name: guessChallenge.name }] : []),
+    ...(hasMime(ids) ? [{ id: "mime" as const, name: mimeChallenge.name }] : []),
+  ];
+}
 /** A match takes this many categories or lists. */
 export const MIN_CHOICES = 1;
 export const MAX_CHOICES = 16;

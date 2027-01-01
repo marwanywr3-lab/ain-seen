@@ -6,6 +6,6 @@ import { createGame, type Question } from "./engine.ts";
  * item on every device, because the draw always starts from the same seed.
  */
 export function localTrial(id: string): Question {
-  const filler: Question = { id: 1, category: categories[0]!.name, categoryId: categories[0]!.id, points: 200, difficulty: "سهل", question: "-", options: ["1", "2", "3", "4"], answer: "1", hint: "" };
-  return createGame([filler], ["أ", "ب"], 7, { categoryIds: [id], questionCount: 3 }).cells.find((c) => c.points === 200)!.question;
+  const filler: Question = { id: 1, category: categories[0]!.name, categoryId: categories[0]!.id, points: 50, difficulty: "سهل", question: "-", options: ["1", "2", "3", "4"], answer: "1", hint: "" };
+  return createGame([filler], ["أ", "ب"], 7, { categoryIds: [id], questionCount: 3 }).cells.find((c) => c.points === 50)!.question;
 }

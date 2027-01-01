@@ -25,18 +25,18 @@ function play(s: GameState, cellId: string, winner: TeamId | null, helper?: "STE
 
 test("undoing the coffin returns the points and the helper, and the log says so with the category", () => {
   let s = start();
-  const owner = s.turn, rival = other(owner), cell = s.cells.find((c) => c.points === 400)!;
+  const owner = s.turn, rival = other(owner), cell = s.cells.find((c) => c.points === 100)!;
   s = transition(s, { type: "CORRECT_SCORE", team: rival, score: 1000 }, 0);
   s = play(s, cell.id, null, "COFFIN");
-  assert.equal(s.teams[rival].score, 600);
+  assert.equal(s.teams[rival].score, 900);
   const taken = s.audit.at(-1)!;
-  assert.deepEqual([taken.team, taken.delta, taken.category], [rival, -400, cell.category]);
+  assert.deepEqual([taken.team, taken.delta, taken.category], [rival, -100, cell.category]);
   assert.ok(!s.teams[owner].inventory.includes("COFFIN"));
   s = transition(s, { type: "UNDO_CELL", cellId: cell.id }, 7);
   assert.equal(s.teams[rival].score, 1000);
   assert.ok(s.teams[owner].inventory.includes("COFFIN"));
   const back = s.audit.at(-1)!;
-  assert.deepEqual([back.team, back.delta, back.category, back.reason], [rival, 400, cell.category, `إلغاء: ${taken.reason}`]);
+  assert.deepEqual([back.team, back.delta, back.category, back.reason], [rival, 100, cell.category, `إلغاء: ${taken.reason}`]);
 });
 
 test("undoing the thief gives each team its own line", () => {

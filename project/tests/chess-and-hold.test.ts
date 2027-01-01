@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { answeredByChoice, createGame, HOLD_LIMIT, other, parseQuestions, questionTitle, transition, type GameState, type MatchSettings } from "../src/engine.ts";
-import { allMoves, boardAfter, moveOf, movesFrom, moveText, readBoard } from "../src/chess-moves.ts";
+import { allMoves, boardAfter, fenAfter, moveOf, movesFrom, moveText, readBoard } from "../src/chess-moves.ts";
 import { allowed, project, validCommand } from "../src/protocol.ts";
 import { choiceFor } from "../src/catalog.ts";
 import { buildQuestion, draftOf, problems } from "../src/question-rules.ts";
@@ -182,7 +182,57 @@ test("picture questions show one text, whatever number keeps them apart", () => 
 test("the states: fifty names, fifty codes and fifty outlines, spread over the levels", () => {
   const pool = bank.filter((q) => q.categoryId === "c96");
   assert.equal(pool.length, 150);
-  for (const points of [200, 400, 600]) assert.equal(pool.filter((q) => q.points === points).length, 50);
+  for (const points of [50, 100, 150]) assert.equal(pool.filter((q) => q.points === points).length, 50);
   assert.equal(pool.filter((q) => q.image).length, 50);
   assert.equal(pool.filter((q) => /^[A-Z]{2}$/.test(q.answer)).length, 50);
+});
+
+test("the position after a move is a whole one: sides, castling and taking in passing", () => {
+  const start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+  const one = fenAfter(start, "e2e4");
+  assert.equal(one, "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1");
+  const passing = ["a7a6", "e4e5", "d7d5"].reduce(fenAfter, one);
+  assert.ok(movesFrom(passing, "e5").includes("d6"));
+  assert.equal(readBoard(fenAfter(passing, "e5d6")).d5, undefined);
+  assert.equal(fenAfter("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1", "e1g1"), "r3k2r/8/8/8/8/8/8/R4RK1 b kq - 0 1");
+  assert.equal(fenAfter("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1", "a1a8").split(" ")[2], "Kk");
+  // Every chess question can be played on from its answer, both colours in turn.
+  for (const q of chess) {
+    const next = fenAfter(q.chess!.fen, moveOf(q.answer));
+    assert.deepEqual(readBoard(next), boardAfter(readBoard(q.chess!.fen), moveOf(q.answer)));
+    assert.notEqual(next.split(" ")[1], q.chess!.fen.split(" ")[1]);
+  }
+});
+
+test("while the next moves are tried the first one is the answer if the time runs out", () => {
+  const on = { simulate: true, choices: true, auto: true };
+  // Off until the match turns it on.
+  const off = playing();
+  assert.strictEqual(transition(off, { type: "PLAN_MOVE", team: off.turn, move: rightMove(off) }, 1), off);
+  let s = playing(on);
+  const owner = s.turn, rival = other(owner), [wrong] = wrongMoves(s) as [string];
+  assert.strictEqual(transition(s, { type: "PLAN_MOVE", team: rival, move: rightMove(s) }, 1), s);
+  const clock = s.deadline;
+  s = transition(s, { type: "PLAN_MOVE", team: owner, move: rightMove(s) }, 1);
+  // The clock goes on, and only the team itself sees what it is trying.
+  assert.equal(s.deadline, clock);
+  assert.deepEqual(project(s, owner)!.plan, { team: owner, move: rightMove(s) });
+  assert.equal(project(s, rival)!.plan, undefined);
+  assert.equal(project(s, "viewer")!.plan, undefined);
+  let late = transition(s, { type: "EXPIRE_TIMER", timerId: s.timerId }, s.deadline!);
+  assert.deepEqual([late.phase, late.moves, late.plan], ["REBOUND", [{ team: owner, move: rightMove(s), correct: true }], null]);
+  late = transition(late, { type: "LOCK_ANSWER", team: rival }, late.deadline! - 1);
+  assert.equal(late.teams[owner].score, s.current!.points);
+  // Leaving it takes the move back, so nothing is fixed without the team.
+  const left = transition(s, { type: "PLAN_MOVE", team: owner, move: null }, 2);
+  assert.deepEqual(transition(left, { type: "EXPIRE_TIMER", timerId: left.timerId }, left.deadline!).moves, []);
+  // The rebound has it too, but not with a move that was fixed before.
+  let back = transition(s, { type: "MOVE_PIECE", team: owner, move: wrong }, 2);
+  assert.equal(back.plan, null);
+  assert.strictEqual(transition(back, { type: "PLAN_MOVE", team: rival, move: wrong }, 3), back);
+  back = transition(back, { type: "PLAN_MOVE", team: rival, move: rightMove(s) }, 3);
+  back = transition(back, { type: "EXPIRE_TIMER", timerId: back.timerId }, back.deadline!);
+  assert.deepEqual([back.phase, back.teams[rival].score], ["RESOLUTION", s.current!.points]);
+  assert.equal(validCommand({ type: "PLAN_MOVE", team: "red", move: null }), true);
+  assert.equal(validCommand({ type: "PLAN_MOVE", team: "red", move: "x" }), false);
 });

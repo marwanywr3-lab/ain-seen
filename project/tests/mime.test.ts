@@ -35,7 +35,7 @@ test("the word shows, the acting time runs, and a right guess scores the acting 
   let s = select(match(90), "mime");
   const team = s.turn;
   assert.equal(transition(s, { type: "REVEAL_QUESTION" }, 1), s);
-  assert.equal(transition(s, { type: "TRIGGER_DOUBLE_DOWN", team }, 1), s);
+  assert.equal(transition(s, { type: "USE_JOKER", team, card: "DOUBLE" }, 1), s);
   assert.equal(transition(s, { type: "USE_JOKER", team, card: "REST" }, 1), s);
   s = transition(s, { type: "SHOW_WORD" }, 1000);
   assert.equal(transition(s, { type: "JUDGE", correct: true }, 2000), s);

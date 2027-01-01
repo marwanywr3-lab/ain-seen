@@ -1,6 +1,7 @@
 // Under the list of a category: its questions as a file, as a prompt for a language model, its pictures, and the edits that come back.
 import { useState } from "react";
 import { adminView, anyCategory, num, type AdminProps, type AnyCategory } from "./AdminCategories";
+import { LevelsWindow } from "./AdminLevels";
 import { api } from "./client";
 import { Dialog } from "./Dialog";
 import type { Question } from "./engine";
@@ -50,6 +51,7 @@ export function ReviewTools({ base, data, categoryId, shown, all, onSaved }: Pic
   const [error, setError] = useState("");
   const [prompt, setPrompt] = useState("");
   const [importing, setImporting] = useState(false);
+  const [levels, setLevels] = useState(false);
   const category = anyCategory(data, categoryId);
   if (!category) return null;
   const pictures = numberedImages(all);
@@ -84,11 +86,13 @@ export function ReviewTools({ base, data, categoryId, shown, all, onSaved }: Pic
         <button type="button" disabled={!shown.length || Boolean(busy)} onClick={() => void copy()}>📋 نسخ إلى LLM</button>
         {pictures.length > 0 && <button type="button" disabled={Boolean(busy)} onClick={() => void download()}>تنزيل صور الفئة ({num(pictures.length)})</button>}
         <button type="button" disabled={!all.length || Boolean(busy)} onClick={() => { start(); setImporting(true); }}>استيراد التعديلات</button>
+        <button type="button" disabled={!all.length || Boolean(busy)} onClick={() => { start(); setLevels(true); }}>مراجعة المستوى بLLM</button>
       </div>
       {busy && <p role="status">{busy}</p>}
       {note && <p role="status" className="saved-note">{note}</p>}
       {error && <p className="error" role="alert">{error}</p>}
       {prompt && <label>المتصفح منع النسخ. حدد النص وانسخه:<textarea readOnly value={prompt} onFocus={(e) => e.currentTarget.select()} /></label>}
+      {levels && <LevelsWindow base={base} category={category} all={all} onSaved={(text) => { setNote(text); onSaved(); }} onClose={() => setLevels(false)} />}
       {importing && <EditsWindow base={base} data={data} category={category} onSaved={(text) => { setNote(text); onSaved(); }} onClose={() => setImporting(false)} />}
     </div>
   );

@@ -1,3 +1,4 @@
+import { pixelScale } from "./zoom";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { HangsFrom } from "./Hook";
 import { still } from "./motion";
@@ -42,8 +43,8 @@ function thread(section: HTMLElement) {
   }
   rows.sort((a, b) => a.y - b.y);
   const width = section.clientWidth, r = 20, x0 = section.classList.contains("film") ? 9 : 3, x1 = width - x0;
-  const art = reel.getBoundingClientRect(), box = section.getBoundingClientRect();
-  const sx = art.left - box.left + 22, sy = art.top - box.top + 80, first = rows[0]!.y;
+  const art = reel.getBoundingClientRect(), box = section.getBoundingClientRect(), k = pixelScale(section);
+  const sx = (art.left - box.left) / k + 22, sy = (art.top - box.top) / k + 80, first = rows[0]!.y;
   let d = `M${sx} ${sy}C${sx - 6} ${sy} ${sx - 10} ${first} ${sx - 16} ${first}`;
   rows.forEach(({ y, items: line }, i) => {
     const left = i % 2 === 0;

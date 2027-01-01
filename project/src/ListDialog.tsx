@@ -2,12 +2,14 @@ import { choiceFor, choiceImage, listCounts, type CategoryList, type ListOption 
 import { Dialog } from "./Dialog";
 
 /** «تخصيص»: which categories a chosen list draws from, and how many questions it asks. */
-export function ListDialog({ list, value, questionCount, locked = [], onChange, onClose }: {
+export function ListDialog({ list, value, questionCount, locked = [], lockedNote = "تحتاج مقدم", onChange, onClose }: {
   list: CategoryList;
   value: ListOption | undefined;
   questionCount: number;
   /** Members that this kind of match cannot use. */
   locked?: readonly string[];
+  /** Why they are closed. */
+  lockedNote?: string;
   onChange: (option: ListOption) => void;
   onClose: () => void;
 }) {
@@ -34,9 +36,9 @@ export function ListDialog({ list, value, questionCount, locked = [], onChange, 
           const shut = locked.includes(id);
           const checked = !shut && members.includes(id);
           return (
-            <button type="button" key={id} className={checked ? "chosen" : ""} aria-pressed={checked} disabled={shut || (checked && left.length === 1)} title={shut ? "تحتاج مقدم يحكم" : undefined} onClick={() => toggle(id)}>
+            <button type="button" key={id} className={checked ? "chosen" : ""} aria-pressed={checked} disabled={shut || (checked && left.length === 1)} title={shut ? lockedNote : undefined} onClick={() => toggle(id)}>
               <img src={choiceImage(choice)} alt="" width="48" height="48" loading="lazy" />
-              <span>{choice.name}{shut && <small>تحتاج مقدم</small>}</span>
+              <span>{choice.name}{shut && <small>{lockedNote}</small>}</span>
               <b aria-hidden="true">{checked ? "✓" : ""}</b>
             </button>
           );

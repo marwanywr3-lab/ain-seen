@@ -17,7 +17,7 @@ test("only host may correct a score within bounds", () => {
   assert.equal(validCommand({ ...cmd, score: 1000001 }), false);
 });
 test("captains cannot act for rivals or control host transitions", () => {
-  assert.equal(allowed("red", "phones", { type: "TRIGGER_DOUBLE_DOWN", team: "blue" }), false);
+  assert.equal(allowed("red", "phones", { type: "USE_JOKER", team: "blue", card: "DOUBLE" }), false);
   // Either captain or the host may bring the question up; the rest stays with the host.
   for (const role of ["red", "blue", "host"] as const)
     assert.equal(allowed(role, "phones", { type: "REVEAL_QUESTION" }), true);
@@ -85,8 +85,8 @@ test("wire validation rejects timer injection and invalid team/winner/card", () 
   assert.equal(validCommand({ type: "USE_JOKER", team: "red", card: "FAKE" }), false);
 });
 test("host player controls own team only and never sees unrevealed answers", () => {
-  assert.equal(allowed("host", "phones", { type: "TRIGGER_DOUBLE_DOWN", team: "red" }, "red"), true);
-  assert.equal(allowed("host", "phones", { type: "TRIGGER_DOUBLE_DOWN", team: "blue" }, "red"), false);
+  assert.equal(allowed("host", "phones", { type: "USE_JOKER", team: "red", card: "DOUBLE" }, "red"), true);
+  assert.equal(allowed("host", "phones", { type: "USE_JOKER", team: "blue", card: "DOUBLE" }, "red"), false);
   assert.equal(
     allowed("host", "phones", { type: "REVEAL_QUESTION" }, "red"),
     true,

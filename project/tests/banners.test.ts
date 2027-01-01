@@ -7,7 +7,7 @@ import { bannerRoutes } from "../worker/banners.ts";
 // The small part of D1 the banner routes use, on an in-memory SQLite with the real migration.
 function d1() {
   const sql = new DatabaseSync(":memory:");
-  for (const file of ["0031_banners.sql", "0040_banner_options.sql"]) sql.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url), "utf8"));
+  for (const file of ["0031_banners.sql", "0040_banner_options.sql", "0076_banner_spots.sql", "0078_competitions.sql"]) sql.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url), "utf8"));
   const prepare = (query: string) => {
     let args: any[] = [];
     const statement = {
@@ -39,6 +39,16 @@ test("banners: only the admin changes them, visitors see the active ones in orde
   assert.equal((await call(db, "/admin/banners/1/delete", true, {})).data.banners.length, 1);
 });
 
+test("banners: a competition shows its own first, on both pages, only while it runs", async () => {
+  const db = d1(), now = Date.now();
+  await call(db, "/admin/banners", true, { image });
+  const add = (from: number, to: number) => db.prepare("INSERT INTO competitions(name,starts_at,ends_at,image,levels,entries,created_at) VALUES('x',?,?,?,'[]',1,1)").bind(now + from, now + to, image).run();
+  await add(-9000, 90_000);
+  await add(-9000, -10);
+  await add(50_000, 90_000);
+  for (const place of ["home", "welcome"]) assert.deepEqual((await call(db, `/banners?place=${place}`, false)).data.banners.map((b) => [b.id, b.link]), [[-1, "#competition=1"], [1, ""]]);
+});
+
 test("banners: rejects unsafe links, other files and a ninth banner", async () => {
   const db = d1();
   await assert.rejects(call(db, "/admin/banners", true, { image, link: "javascript:alert(1)" }));
@@ -60,4 +70,19 @@ test("banners: a page shows only its own, a computer gets the wide picture, and 
   assert.equal((await call(db, "/admin/banners/2/options", false, { stamp: "logo" })).status, 401);
   await assert.rejects(call(db, "/admin/banners/2/options", true, { stamp: "huge" }));
   await assert.rejects(call(db, "/admin/banners/2/wide", true, { wide: "data:image/svg+xml;base64,AAAA" }));
+});
+
+test("banners: the logo stays where the admin put it, whole and inside the picture", async () => {
+  const db = d1(), spotsOf = async (id: number) => JSON.parse(((await call(db, "/banners")).data.banners.find((b) => b.id === id) as unknown as { spots: string }).spots);
+  await call(db, "/admin/banners", true, { image, spots: { phone: { right: 10, top: 20, width: 30 }, wide: { right: 99, top: 99, width: 20 } } });
+  const spots = await spotsOf(1);
+  assert.deepEqual(spots.phone, { right: 10, top: 20, width: 30 });
+  assert.equal(spots.wide.right, 80);
+  assert.ok(spots.wide.top < 60);
+  // Changing the page it shows on leaves the logo alone.
+  await call(db, "/admin/banners/1/options", true, { stamp: "box", place: "both" });
+  assert.deepEqual(await spotsOf(1), spots);
+  await call(db, "/admin/banners/1/options", true, { stamp: "box", place: "both", spots: {} });
+  assert.deepEqual(await spotsOf(1), {});
+  await assert.rejects(call(db, "/admin/banners/1/options", true, { stamp: "box", place: "both", spots: { phone: { right: "a" } } }));
 });

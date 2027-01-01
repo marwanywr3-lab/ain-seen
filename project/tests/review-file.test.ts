@@ -51,7 +51,7 @@ test("edits come back field by field, and a broken one is refused with its reaso
   const rows = reviewRows(questions, questions, category) as Record<string, unknown>[];
   const wrong = (rows[2]!.options as string[]).find((o) => o !== rows[2]!.answer)!;
   const sent = [
-    { ...rows[0], question: "نص أوضح؟", points: 600 },
+    { ...rows[0], question: "نص أوضح؟", points: 150 },
     rows[1],
     { ...rows[2], options: (rows[2]!.options as string[]).map((o) => (o === wrong ? "خيار جديد" : o)) },
     { ...rows[3], answer: "ليست من الخيارات" },
@@ -62,7 +62,7 @@ test("edits come back field by field, and a broken one is refused with its reaso
   const answer = `تفضل:\n\`\`\`json\n${JSON.stringify(sent)}\n\`\`\`\nملاحظة [1]: عدّلت سؤالين.`;
   const result = compare(readReviewed(answer), questions, "c02");
   assert.deepEqual(result.map((r) => [r.changes.length, r.problems.length, Boolean(r.draft)]), [[2, 0, true], [0, 0, false], [1, 0, true], [1, 1, false], [1, 0, true], [0, 1, false], [0, 1, false]]);
-  assert.deepEqual([result[0]!.draft!.question, result[0]!.draft!.points, result[0]!.draft!.answer], ["نص أوضح؟", 600, questions[0]!.answer]);
+  assert.deepEqual([result[0]!.draft!.question, result[0]!.draft!.points, result[0]!.draft!.answer], ["نص أوضح؟", 150, questions[0]!.answer]);
   assert.equal(result[4]!.draft!.categoryId, "c13");
   assert.throws(() => readReviewed("ما فيه قائمة"));
 });
@@ -72,18 +72,18 @@ test("edits are stored through the panel's own route and keep the picture", asyn
   const flags = of("c01").slice(0, 3);
   addAll(flags);
   const rows = reviewRows(flags, flags, choiceFor("c01")!) as Record<string, unknown>[];
-  const [edit] = compare([{ ...rows[0], points: 600, explanation: "لأنه علمها" }], flags, "c01");
+  const [edit] = compare([{ ...rows[0], points: 150, explanation: "لأنه علمها" }], flags, "c01");
   assert.equal((await call(`/admin/content/questions/${flags[0]!.id}`, "PUT", { draft: edit!.draft })).status, 200);
-  const live = (await call("/questions?v=3")).data.questions as Question[];
+  const live = (await call("/questions?v=4")).data.questions as Question[];
   const saved = live.find((q) => q.id === flags[0]!.id)!;
-  assert.deepEqual([saved.points, saved.explanation, saved.image, saved.question], [600, "لأنه علمها", flags[0]!.image, flags[0]!.question]);
+  assert.deepEqual([saved.points, saved.explanation, saved.image, saved.question], [150, "لأنه علمها", flags[0]!.image, flags[0]!.question]);
   assert.equal(live.length, 3);
 });
 
 test("a question whose mandatory picture is missing stays out of the game until it comes", async () => {
   const { call, add } = makeDb();
-  const draft: QuestionDraft = { ...blankDraft("c02", 200), question: "ما هذه الطائرة؟", options: ["أ", "ب", "ج", "د"], answer: "ب", needsImage: true };
-  add(7, "c02", 200, "legacy");
+  const draft: QuestionDraft = { ...blankDraft("c02", 50), question: "ما هذه الطائرة؟", options: ["أ", "ب", "ج", "د"], answer: "ب", needsImage: true };
+  add(7, "c02", 50, "legacy");
   const made = (await call("/admin/content/questions", "POST", { draft })).data;
   assert.equal(made.draft, true);
   const live = async () => ((await call("/questions?v=3")).data.questions as Question[]).map((q) => q.id);
@@ -109,9 +109,9 @@ test("a question whose mandatory picture is missing stays out of the game until 
 
 test("a suggestion that waits for its picture moves from the suggestions to the drafts", async () => {
   const { call } = makeDb();
-  await call("/questions/suggestions", "POST", { categoryId: "c02", points: 400, question: "ما هذه السفينة؟", hint: "", name: "سارة", options: ["١", "٢", "٣", "٤"] });
+  await call("/questions/suggestions", "POST", { categoryId: "c02", points: 100, question: "ما هذه السفينة؟", hint: "", name: "سارة", options: ["١", "٢", "٣", "٤"] });
   const [waiting] = (await call("/admin/content/questions?category=c02&suggestions=1")).data.questions;
-  await call(`/admin/content/questions/${waiting.question.id}`, "PUT", { draft: { ...blankDraft("c02", 400), question: "ما هذه السفينة؟", options: ["١", "٢", "٣", "٤"], answer: "١", needsImage: true } });
+  await call(`/admin/content/questions/${waiting.question.id}`, "PUT", { draft: { ...blankDraft("c02", 100), question: "ما هذه السفينة؟", options: ["١", "٢", "٣", "٤"], answer: "١", needsImage: true } });
   assert.equal((await call("/admin/content/questions?category=c02&suggestions=1")).data.questions.length, 0);
   assert.equal((await call("/admin/content/questions?category=c02")).data.questions[0].draft, true);
   assert.equal((await call("/admin/content/overview")).data.counts.c02.suggestions, 0);

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { askedQuestions, noteAsked } from "./asked";
 import { useOneGame } from "./auth-token";
+import { copyOf, stepOf, useSaved } from "./saved-match";
 import { useServiceUrl } from "./client";
 import { loadSpecials } from "./question-pool";
 import { createGuessGame, createMimeGame, turnNow } from "./engine";
@@ -16,15 +17,16 @@ import { ScoreCards } from "./ScoreCards";
 import { ScoreLog } from "./ScoreLog";
 import { useAinSeenEngine } from "./useAinSeenEngine";
 
-const games = {
+export const explainGames = {
   guess: { title: "تحدي التخمين", key: "bulbul-guess-match-v4", create: createGuessGame },
   mime: { title: "بدون صوت", key: "bulbul-mime-match-v2", create: createMimeGame },
 };
 /** «تحدي التخمين» and «بدون صوت» on one shared screen. The words that come with the game do until the server's arrive. */
-export function ExplainOffline({ kind, names }: { kind: keyof typeof games; names: [string, string] }) {
-  const page = games[kind];
+export function ExplainOffline({ kind, names }: { kind: keyof typeof explainGames; names: [string, string] }) {
+  const page = explainGames[kind];
   const { state: s, start, reset, dispatch, remaining } = useAinSeenEngine(page.key);
   useArchiveGame(s, s?.archiveId, "offline", s?.startedAt);
+  useSaved(s?.savedId, stepOf(s), s?.phase === "FINISHED", () => copyOf(s!));
   const [seconds, setSeconds] = useState(defaultOptions.mimeSeconds);
   const [duel, setDuel] = useState({ duelSeconds: defaultOptions.duelSeconds, duelTurn: defaultOptions.duelTurn });
   const [reboundSeconds, setRebound] = useState(defaultOptions.reboundSeconds);
@@ -40,8 +42,9 @@ export function ExplainOffline({ kind, names }: { kind: keyof typeof games; name
       // A new match uses one game of the account; rounds inside the match do not.
       if (busy.current) return;
       busy.current = true;
-      try { await useOneGame(base); setError(""); } catch (e) { setError((e as Error).message); return; } finally { busy.current = false; }
-      start(page.create(names, crypto.getRandomValues(new Uint32Array(1))[0]!, askedQuestions(), seconds, { reboundSeconds, ...duel }));
+      let savedId: string | null = null;
+      try { savedId = await useOneGame(base, { kind }); setError(""); } catch (e) { setError((e as Error).message); return; } finally { busy.current = false; }
+      start({ ...page.create(names, crypto.getRandomValues(new Uint32Array(1))[0]!, askedQuestions(), seconds, { reboundSeconds, ...duel }), savedId: savedId ?? undefined });
     }
     dispatch({ type: "GUESS_ROUND", topic });
   };
