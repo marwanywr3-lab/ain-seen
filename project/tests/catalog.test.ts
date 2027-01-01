@@ -13,8 +13,8 @@ const questions = parseQuestions(
   data.categories.flatMap((c: { questions: { categoryId: string }[] }) => c.questions)
     .map((q: { categoryId: string }) => ({ ...q, categoryId: currentId(q.categoryId), category: choiceFor(q.categoryId)!.name })),
 );
-test("source texts, answers and points preserved; 129 categories", () => {
-  assert.equal(categories.length, 129);
+test("source texts, answers and points preserved; 143 categories", () => {
+  assert.equal(categories.length, 143);
   assert.equal(questions.length, source.length);
   for (const q of questions) {
     assert.equal(q.question, source[q.sourceIndex!].question);
@@ -209,9 +209,11 @@ test("every career has its table and hint, and every chess question its board an
     assert.deepEqual(years, [...years].sort((a, b) => b - a), q.answer);
   }
   const chess = bank.filter((q) => q.categoryId === "c95");
-  assert.equal(chess.length, 90);
+  assert.equal(chess.length, 120);
   for (const q of chess) {
-    assert.match(questionTitle(q), q.points === 150 ? /^ما هي النقلة البريلينت؟$/ : /^ما هي النقلة الصحيحة؟$/);
+    assert.ok(q.explanation!.length > 40, String(q.id));
+    if (q.id < 364000) assert.match(questionTitle(q), q.points === 150 ? /^ما هي النقلة البريلينت؟$/ : /^ما هي النقلة الصحيحة؟$/);
+    else assert.equal(questionTitle(q), "احمِ ملكك: ما النقلة الوحيدة التي تمنع المات؟");
     const rows = q.chess!.fen.split(" ")[0]!.split("/").map((r) => r.replace(/\d/g, (n) => " ".repeat(Number(n))));
     const mine = q.chess!.fen.split(" ")[1] === "w" ? /[A-Z]/ : /[a-z]/;
     for (const option of q.options) {

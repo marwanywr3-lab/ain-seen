@@ -35,7 +35,7 @@ test("the pieces move by the rules of chess", () => {
 });
 
 test("the answer of every chess question is a move its board allows, and no mode shows choices", () => {
-  assert.equal(chess.length, 90);
+  assert.equal(chess.length, 120);
   for (const q of chess) {
     const move = moveOf(q.answer);
     assert.ok(movesFrom(q.chess!.fen, move.slice(0, 2)).includes(move.slice(2)), String(q.id));

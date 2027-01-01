@@ -144,11 +144,13 @@ test("the letters: a request or a full question, and an answer that starts with 
     }
 });
 
-test("«طب» is one category made of the general and the specialised", () => {
+test("«طب» holds the specialised questions alone, and the general ones are «جسم الإنسان»", () => {
   for (const [id, each] of [["c98", 30], ["c99", 50]] as const) for (const p of POINTS) assert.equal(bank.filter((q) => q.categoryId === id && q.points === p).length, each);
-  assert.ok(categories.some((c) => c.id === "c98" && c.name === "طب (عام)"));
+  assert.deepEqual(["c98", "c99"].map((id) => categories.find((c) => c.id === id)!.name), ["جسم الإنسان", "طب"]);
+  // The general category that held both is gone; whoever had chosen it gets «جسم الإنسان».
+  assert.ok(!categories.some((c) => c.id === "c100"));
   const s = createGame(bank, ["أ", "ب"], 3, { categoryIds: ["c100"] });
-  assert.ok(s.cells.length > 0 && s.cells.every((c) => ["c98", "c99"].includes(c.question.categoryId) || c.question.categoryId === "c100"));
+  assert.ok(s.cells.length > 0 && s.cells.every((c) => c.question.categoryId === "c98"));
 });
 
 test("the second content migration brings the stored bank to the bundled one, and older apps keep the written supermarket", async () => {
@@ -169,6 +171,8 @@ test("the second content migration brings the stored bank to the bundled one, an
   for (const name of ["0052_hints.sql", "0053_new_categories_a.sql", "0054_new_categories_b.sql", "0061_story_questions.sql", "0062_more_hints_a.sql", "0063_more_hints_b.sql", "0064_more_hints_c.sql", "0065_more_hints_d.sql", "0066_more_hints_e.sql", "0067_more_hints_f.sql", "0068_more_hints_g.sql", "0069_more_hints_h.sql"]) db.exec(read(`../migrations/${name}`));
   db.exec("CREATE TABLE IF NOT EXISTS review_edits(before TEXT, draft TEXT)");
   db.exec(`BEGIN;${read("../migrations/0075_new_points.sql")}COMMIT;`);
+  db.exec(read("../migrations/0079_new_categories.sql"));
+  db.exec(read("../migrations/0080_english_letters_harder.sql"));
   const stored = (where: string) => (db.prepare(`SELECT payload FROM questions WHERE ${where} ORDER BY id`).all() as { payload: string }[]).map((r) => JSON.parse(r.payload));
   // Categories that became pictures only later on have no written questions left in the bundled bank.
   const picturesOnly = new Set(bank.filter((q) => q.id > 340000 && q.id < 350000).map((q) => q.categoryId));

@@ -116,11 +116,14 @@ test("the content migrations turn the previous bank into the bundled one, and ol
   before(capital, "c25", "عواصم");
   for (const name of ["0033_player_careers.sql", "0034_merge_geography.sql", "0035_chess_moves.sql"]) db.exec(sql(name));
   newPoints(db);
+  db.exec(sql("0079_new_categories.sql"));
   const now = parseQuestions((await call("/questions?v=2")).data.questions);
-  assert.equal(now.length, 94);
+  assert.equal(now.length, 94 + 70);
   for (const q of now) if (![303111, capital].includes(q.id)) assert.deepEqual(q, bundled.find((x) => x.id === q.id), String(q.id));
   const old = (await call("/questions")).data.questions as { id: number; category: string }[];
-  assert.deepEqual(old.map((q) => q.category).sort(), ["رؤساء الدول", "سياحة وسفر", "عواصم", "مسيرة لاعب"].sort());
+  // Apps from that time do not know the later categories, and get what was added to those they know.
+  assert.deepEqual([...new Set(old.filter((q) => q.id >= 364000).map((q) => q.category))], ["ATTACK ON TITAN"]);
+  assert.deepEqual(old.filter((q) => q.id < 364000).map((q) => q.category).sort(), ["رؤساء الدول", "سياحة وسفر", "عواصم", "مسيرة لاعب"].sort());
 });
 
 test("the pictures replace the written questions, which only apps without pictures still get", async () => {

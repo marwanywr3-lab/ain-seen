@@ -4,7 +4,10 @@ import { readdirSync,readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { verifyCategoryRollback } from '../scripts/verify-category-rollback.mjs';
 const read=(path:string)=>readFileSync(new URL(`../${path}`,import.meta.url),'utf8');
-const old=JSON.parse(read('src/questions.json'));
+const now=JSON.parse(read('src/questions.json'));
+// The bank as it was at the rollback: before c150 and after, and with the medical names of that time.
+const then:Record<string,string>={c98:'طب (عام)',c99:'طب (متخصصين)'};
+const old=now.filter((q:{id:number})=>q.id<364000).map((q:{categoryId:string;category:string})=>({...q,category:then[q.categoryId]??q.category}));
 test('rollback removes the category update, restores old content, and keeps backups',()=>{
  const db=new DatabaseSync(':memory:');
  for(const name of readdirSync(new URL('../migrations/',import.meta.url)).filter(f=>f.endsWith('.sql')&&Number(f.slice(0,4))<=70).sort())db.exec(read(`migrations/${name}`));
@@ -33,6 +36,10 @@ test('rollback removes the category update, restores old content, and keeps back
 });
 test('the publication gate rejects the removed categories and accepts the former bank',()=>{
  verifyCategoryRollback(old,old);
+ verifyCategoryRollback(now,now);
+ // A category of the bundled bank that did not reach the published one stops the deployment.
+ assert.throws(()=>verifyCategoryRollback(now.filter((q:{categoryId:string})=>q.categoryId!=='c164'),now));
+ assert.throws(()=>verifyCategoryRollback(old,now));
  assert.throws(()=>verifyCategoryRollback([...old,{...old[0],id:362000,categoryId:'c135'}],old));
  assert.throws(()=>verifyCategoryRollback(old.filter(q=>q.categoryId!=='c99'),old));
 });

@@ -81,7 +81,7 @@ test("only the primary categories stay on a device, and each of them can be play
   const bank = JSON.parse(readFileSync(new URL("../src/questions.json", import.meta.url), "utf8")) as { categoryId: string }[];
   const kept = deviceBank(bank), ids = new Set(kept.map((q) => q.categoryId));
   assert.ok(kept.length > 0 && kept.length < bank.length);
-  for (const id of ids) assert.ok(!subcategoryIds.has(id) || ["c98", "c99"].includes(id), id);
+  for (const id of ids) assert.ok(!subcategoryIds.has(id), id);
   for (const c of categories) if (!subcategoryIds.has(c.id)) assert.ok(poolIds(choiceFor(c.id)!).some((id) => ids.has(id)), c.name);
 });
 
