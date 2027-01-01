@@ -62,7 +62,7 @@ if (
   bankData.schemaVersion !== 3 ||
   // The admin adds and rejects questions, so the published bank is close to the bundled one but not equal to it.
   bankData.questions.length < localBank.length * 0.5 ||
-  bankData.questions.some((q) => ![200, 400, 600].includes(q.points))
+  bankData.questions.some((q) => ![50, 100, 150].includes(q.points))
 )
   throw Error("Published question database check failed");
 verifyCategoryRollback(bankData.questions, localBank);
