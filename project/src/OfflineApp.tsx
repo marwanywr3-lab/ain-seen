@@ -20,6 +20,8 @@ import { GameBackdrop } from "./GameBackdrop";
 import { useArchiveGame } from "./GameArchive";
 import { useServiceUrl } from "./client";
 import { loadPool } from "./question-pool";
+import type { SavedInfo } from "./saved-kinds";
+import { copyOf, stepOf, useSaved } from "./saved-match";
 import { useOneGame } from "./auth-token";
 
 const ar = (n: number) => n.toLocaleString("ar-SA");
@@ -30,7 +32,10 @@ export interface CupPlay {
   names: [string, string];
   options: MatchOptions;
   categoryIds: string[];
-  onStart: (options: MatchOptions, categoryIds: string[]) => void;
+  savedId?: string;
+  /** The whole tournament with this match in it, for the account to keep. */
+  copy: (payload: object) => { info: SavedInfo; payload: object };
+  onStart: (options: MatchOptions, categoryIds: string[], savedId: string | null) => void;
   onFinish: (winner: TeamId, scores: [number, number]) => void;
   onBack: () => void;
 }
@@ -55,6 +60,8 @@ export function OfflineApp({ cup }: { cup?: CupPlay }) {
   const teams = useTeams();
   const names = cup?.names ?? teams.names;
   const [ids, setIds] = useState<string[]>(cup?.categoryIds ?? handedCategories);
+  // A match of a tournament is kept with the whole tournament, which goes on after it.
+  useSaved(s?.savedId, stepOf(s), !cup && s?.phase === "FINISHED", () => (cup ? cup.copy(copyOf(s!).payload) : copyOf(s!)));
   useArchiveGame(s, s?.archiveId, "offline", s?.startedAt, { categoryIds: s ? boardCategories(s.cells) : ids, roomMode: "offline" });
   // A replay from «ألعابي» opens here with the same categories; it is free while they stay unchanged.
   const [replayFrom, setReplayFrom] = useState<{ archiveId: string; categoryIds: string[] } | null>(null);
@@ -127,9 +134,9 @@ export function OfflineApp({ cup }: { cup?: CupPlay }) {
           { ...options, categoryIds: ids, asked: askedQuestions() },
         );
       const sameAsReplay = replayFrom !== null && JSON.stringify(replayFrom.categoryIds) === JSON.stringify(ids);
-      await useOneGame(base, sameAsReplay ? replayFrom.archiveId : undefined);
-      start(game);
-      cup?.onStart(options, ids);
+      const savedId = await useOneGame(base, { kind: cup ? "cup" : "offline", id: cup?.savedId }, sameAsReplay ? replayFrom.archiveId : undefined);
+      start({ ...game, savedId: savedId ?? undefined });
+      cup?.onStart(options, ids, savedId);
       // The pictures of this match are fetched now, so a weak connection does not hold a question back.
       for (const cell of game.cells) for (const src of [cell.question.image, cell.question.answerImage, cell.question.open?.image]) if (src) new Image().src = src;
     } catch (e) {
@@ -251,7 +258,7 @@ export function OfflineApp({ cup }: { cup?: CupPlay }) {
           {swapping && s.phase === "BOARD" && <SwapDialog from={swapping} playing={boardCategories(s.cells)} onSwap={swap} onClose={() => setSwapping(null)} />}
           {undoCell && s.phase === "BOARD" && (
             <Dialog title="إلغاء إجابة السؤال؟" onClose={() => setUndoing(null)}>
-              <p>سؤال «{undoCell.category}» بقيمة {ar(undoCell.points)} يرجع كأنه ما انلعب، ويطلع مكانه سؤال جديد بنفس المستوى. وترجع النقاط والوسائل والدبل مثل قبله، ويرجع الدور للفريق اللي اختاره.</p>
+              <p>سؤال «{undoCell.category}» بقيمة {ar(undoCell.points)} يرجع كأنه ما انلعب، ويطلع مكانه سؤال جديد بنفس المستوى. وترجع النقاط والوسائل مثل قبله، ويرجع الدور للفريق اللي اختاره.</p>
               <div className="consent-actions">
                 <button className="primary" onClick={() => { send({ type: "UNDO_CELL", cellId: undoCell.id }); setUndoing(null); }}>إلغاء الإجابة</button>
                 <button onClick={() => setUndoing(null)}>خلها</button>

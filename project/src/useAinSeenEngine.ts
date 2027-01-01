@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { transition, type GameAction, type GameState } from "./engine";
+import { AWAY, keepState, readKept, resumeKept } from "./kept-match";
 /** A new number drops matches saved under earlier rules. */
 export const OFFLINE_MATCH = "ain-offline-match-v2";
 export function useAinSeenEngine(storageKey = OFFLINE_MATCH) {
   const [state, setState] = useState<GameState | null>(() => {
     try {
-      const saved = JSON.parse(localStorage.getItem(storageKey) || "null");
-      if (!saved || saved.version !== 1 || !saved.game?.teams || !Array.isArray(saved.game?.cells)) return null;
+      const kept = readKept(JSON.parse(localStorage.getItem(storageKey) || "null"));
+      if (!kept) return null;
+      const saved = kept.at && Date.now() - kept.at > AWAY ? resumeKept(kept) : kept;
       // Nobody is writing any more: the time goes on from where it stood.
-      const left = saved.game.hold ? saved.game.hold.remain : saved.remaining;
+      const left = saved.game.hold ? saved.game.hold.remain : (saved.remaining ?? 0);
       return { ...saved.game, hold: null, holders: [], archiveId:saved.game.archiveId || crypto.randomUUID(), deadline: saved.game.deadline === null ? null : performance.now() + Math.max(0, left) };
     } catch { return null; }
   });
@@ -40,7 +42,7 @@ export function useAinSeenEngine(storageKey = OFFLINE_MATCH) {
     const save = () => {
       const game = ref.current;
       if (!game) return;
-      try { localStorage.setItem(storageKey, JSON.stringify({ version: 1, game, remaining: game.deadline === null ? null : Math.max(0, game.deadline - performance.now()) })); } catch { /* storage may be unavailable */ }
+      try { localStorage.setItem(storageKey, JSON.stringify(keepState(game, performance.now()))); } catch { /* storage may be unavailable */ }
     };
     save();
     const timer = window.setInterval(save, 1000);

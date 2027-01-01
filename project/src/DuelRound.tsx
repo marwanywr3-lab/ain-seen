@@ -15,8 +15,8 @@ const hands: Record<RpsPick, string> = { rock: "✊ حجرة", paper: "✋ ور�
 export function DuelSettings({ seconds, turn, disabled = false, onChange }: { seconds: number; turn: number; disabled?: boolean; onChange: (change: { duelSeconds?: number; duelTurn?: number }) => void }) {
   return (
     <>
-      <Slider label="وقت الجولة في «تحدي التخمين»" min={DUEL_SECONDS.min} max={DUEL_SECONDS.max} step={DUEL_SECONDS.step} text={minutesText} value={seconds} disabled={disabled} onChange={(duelSeconds) => onChange({ duelSeconds })} />
-      <Slider label="وقت السؤال الواحد في «تحدي التخمين»" min={DUEL_TURN.min} max={DUEL_TURN.max} step={DUEL_TURN.step} value={turn} disabled={disabled} onChange={(duelTurn) => onChange({ duelTurn })} />
+      <Slider label="وقت الجولة" min={DUEL_SECONDS.min} max={DUEL_SECONDS.max} step={DUEL_SECONDS.step} text={minutesText} value={seconds} disabled={disabled} onChange={(duelSeconds) => onChange({ duelSeconds })} />
+      <Slider label="وقت السؤال الواحد" min={DUEL_TURN.min} max={DUEL_TURN.max} step={DUEL_TURN.step} value={turn} disabled={disabled} onChange={(duelTurn) => onChange({ duelTurn })} />
     </>
   );
 }

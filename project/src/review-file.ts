@@ -88,7 +88,7 @@ function promptFor(categories: readonly Known[], place: string): string {
 راجع كل سؤال على هذه النقاط:
 1. النص واضح وصحيح لغويًا، ولا يحتوي إجابته في داخله.
 2. الإجابة صحيحة ومؤكدة، والخيارات الأخرى خاطئة فعلًا ولكنها ليست واضحة الخطأ.
-3. مستوى الصعوبة مناسب: 200 سهل، 400 متوسط، 600 صعب.
+3. مستوى الصعوبة مناسب: 50 سهل، 100 متوسط، 150 صعب.
 4. الفئة مناسبة للسؤال وللإجابة.
 5. الأسئلة التي قيمة needsImage فيها true تحتاج صورتها. كل صورة مرقمة، ورقمها في imageNumber هو اسم ملفها. إذا كانت الصورة مرفقة عندك فتأكد أنها تناسب السؤال والإجابة والمستوى والفئة. وإذا لم تكن مرفقة، أو كان imageNumber فارغًا، فتجاوز السؤال تمامًا ولا تذكره في الـJSON الذي تعيده، وأكمل بقية الأسئلة.
 ${generalConditions.map((c, i) => `${i + 6}. ${c}`).join("\n")}
@@ -97,7 +97,7 @@ ${own.map((c) => `\nشروط خاصة بفئة «${c.name}»:\n${c.conditions.ma
 - أعد أولًا قائمة JSON واحدة صالحة، بنفس أسماء الحقول، وتحتوي كل الأسئلة التي راجعتها، المعدّل منها وغير المعدّل.
 - لا تغيّر id ${several ? "ولا categoryId " : ""}ولا imageNumber ولا needsImage، ولا تضف أسئلة جديدة، ولا تحذف حقولًا.
 - answer لازم تطابق أحد الخيارات حرفيًا إذا كان للسؤال options، والخيارات أربعة مختلفة.
-- points واحدة من 200 أو 400 أو 600 فقط.
+- points واحدة من 50 أو 100 أو 150 فقط.
 - لا تخمّن: إذا لم تكن متأكدًا من معلومة فاترك السؤال كما هو واذكر رقمه في الملاحظة بعد الـJSON.
 - بعد الـJSON اكتب ملاحظة قصيرة: ما الذي عدّلته ولماذا. وإذا تجاوزت أسئلة لأن صورها غير مرفقة، فاطلب مني صورها بأرقامها، واذكر أرقام الأسئلة التي ليس لها رقم صورة.`;
 }
@@ -118,7 +118,7 @@ const show = (value: unknown): string =>
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** A model answers with words around the list, so the list is looked for in them. */
-export function readReviewed(text: string): unknown[] {
+export function readReviewed(text: string, empty = false): unknown[] {
   const from = text.indexOf("["), to = text.lastIndexOf("]");
   const listOf = (part: string): unknown[] | null => {
     try {
@@ -133,7 +133,7 @@ export function readReviewed(text: string): unknown[] {
   // Notes after the list may hold brackets of their own.
   for (let end = to; !list && from >= 0 && end > from; end = text.lastIndexOf("]", end - 1)) list = listOf(text.slice(from, end + 1));
   if (!list) throw Error("ما لقينا قائمة JSON صالحة في الملف.");
-  if (!list.length) throw Error("القائمة فاضية.");
+  if (!list.length && !empty) throw Error("القائمة فاضية.");
   return list;
 }
 /** Compares the returned rows with the questions as they are now. What did not change is left alone, field by field. */

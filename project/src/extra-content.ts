@@ -1,4 +1,4 @@
-// Content of the categories judged by the host: three levels (200, 400, 600) of thirty items each.
+// Content of the categories judged by the host: three levels (50, 100, 150) of thirty items each.
 
 /** «بدون نقاط»: the sentences as they are read; the dots are removed when shown. */
 export const dotSentences: readonly (readonly string[])[] = [

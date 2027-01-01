@@ -46,7 +46,7 @@ export function CreatePage(props: AdminProps) {
 function NewQuestions({ base, data, refresh }: AdminProps) {
   const [category, setCategory] = useState("");
   const [round, setRound] = useState(0);
-  const [points, setPoints] = useState(200);
+  const [points, setPoints] = useState(50);
   const [importing, setImporting] = useState(false);
   const [note, setNote] = useState("");
   return (
@@ -85,10 +85,10 @@ function NewQuestions({ base, data, refresh }: AdminProps) {
 interface Checked { index: number; category: string; text: string; answer: string; points: number; problems: string[]; ok: boolean }
 const CHUNK = 100;
 const example = [
-  { category: "عواصم", points: 200, question: "ما عاصمة اليابان؟", options: ["طوكيو", "كيوتو", "أوساكا", "ناغويا"], answer: "طوكيو", hint: "", explanation: "", image: "" },
-  { category: "قصة فلم", points: 400, question: "قصة الفلم بدون ذكر اسمه", answer: "اسم الفلم", explanation: "" },
-  { category: "زووم إن", points: 600, image: "data:image/jpeg;base64,...", focus: [50, 50], answer: "اسم الشي" },
-  { category: "تحدي التخمين", points: 200, topic: "حيوانات", answer: "زرافة" },
+  { category: "عواصم", points: 50, question: "ما عاصمة اليابان؟", options: ["طوكيو", "كيوتو", "أوساكا", "ناغويا"], answer: "طوكيو", hint: "", explanation: "", image: "" },
+  { category: "قصة فلم", points: 100, question: "قصة الفلم بدون ذكر اسمه", answer: "اسم الفلم", explanation: "" },
+  { category: "زووم إن", points: 150, image: "data:image/jpeg;base64,...", focus: [50, 50], answer: "اسم الشي" },
+  { category: "تحدي التخمين", points: 50, topic: "حيوانات", answer: "زرافة" },
 ];
 /** An exported question has the game's own shape; the rest use the fields of the form. */
 function rowOf(item: unknown): Record<string, unknown> {

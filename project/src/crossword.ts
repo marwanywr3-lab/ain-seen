@@ -25,7 +25,7 @@ function dice(seed: number) {
   };
 }
 /** How many letters of the word show: about half of an easy one, one or two of a hard one. */
-const shownCount = (length: number, points: number) => (points === 200 ? Math.max(1, Math.floor(length / 2)) : points === 400 ? (length > 3 ? 2 : 1) : length > 7 ? 2 : 1);
+const shownCount = (length: number, points: number) => (points === 50 ? Math.max(1, Math.floor(length / 2)) : points === 100 ? (length > 3 ? 2 : 1) : length > 7 ? 2 : 1);
 
 export function layCross(word: string, points: number, seed: number): Cross {
   const letters = crossLetters(word), roll = dice(seed);

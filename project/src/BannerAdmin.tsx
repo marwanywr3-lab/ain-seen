@@ -1,10 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api } from "./client";
+import { readSpots, type Spots } from "./banner-spot";
+import { BannerPreview } from "./BannerPreview";
 import { BannerStamp, type Stamp } from "./Banners";
 import "./welcome.css";
 
 type Place = "both" | "welcome" | "home";
-type Banner = { id: number; image: string; wide: string; link: string; active: number; stamp: Stamp; place: Place };
+type Banner = { id: number; image: string; wide: string; link: string; active: number; stamp: Stamp; place: Place; spots?: string };
 const STAMPS: [Stamp, string][] = [["logo", "الشعار لحاله"], ["box", "داخل مربع أبيض"], ["light", "شعار أبيض للصور الغامقة"], ["none", "بدون شعار"]];
 const PLACES: [Place, string][] = [["both", "الترحيب وبعد الدخول"], ["welcome", "الترحيب فقط"], ["home", "بعد الدخول فقط"]];
 
@@ -34,7 +36,7 @@ export async function shrink(file: File, widest = 1600): Promise<string> {
 }
 
 export function BannerAdmin({ base }: { base: string }) {
-  const [banners, setBanners] = useState<Banner[]>([]), [file, setFile] = useState<File | null>(null), [wideFile, setWideFile] = useState<File | null>(null), [options, setOptions] = useState<{ stamp: Stamp; place: Place }>({ stamp: "logo", place: "both" }), [link, setLink] = useState(""), [busy, setBusy] = useState(false), [note, setNote] = useState("");
+  const [banners, setBanners] = useState<Banner[]>([]), [image, setImage] = useState(""), [wide, setWide] = useState(""), [spots, setSpots] = useState<Spots>({}), [editing, setEditing] = useState<{ id: number; spots: Spots } | null>(null), [options, setOptions] = useState<{ stamp: Stamp; place: Place }>({ stamp: "logo", place: "both" }), [link, setLink] = useState(""), [busy, setBusy] = useState(false), [note, setNote] = useState("");
   const run = async (path: string, init?: RequestInit, done = "") => {
     setBusy(true); setNote("");
     try { setBanners((await api<{ banners: Banner[] }>(base, path, init)).banners); setNote(done); return true; }
@@ -45,10 +47,15 @@ export function BannerAdmin({ base }: { base: string }) {
   const add = async (event: FormEvent) => {
     event.preventDefault();
     const form = event.target as HTMLFormElement;
-    if (!file) return;
-    let image: string, wide = "";
-    try { image = await shrink(file, 1080); if (wideFile) wide = await shrink(wideFile, 1920); } catch { setNote("تعذّرت قراءة الصورة."); return; }
-    if (await run("/admin/banners", { method: "POST", body: JSON.stringify({ image, wide, link, ...options }) }, "انضاف البنر.")) { setFile(null); setWideFile(null); setLink(""); setOptions({ stamp: "logo", place: "both" }); form.reset(); }
+    if (!image) return;
+    if (await run("/admin/banners", { method: "POST", body: JSON.stringify({ image, wide, link, spots, ...options }) }, "انضاف البنر.")) { setImage(""); setWide(""); setSpots({}); setLink(""); setOptions({ stamp: "logo", place: "both" }); form.reset(); }
+  };
+  /** The picture is made ready as soon as it is picked, so the preview shows what will be kept. */
+  const pick = async (file: File | undefined, widest: number, keep: (image: string) => void) => {
+    setNote("");
+    if (!file) { keep(""); return; }
+    setBusy(true);
+    try { keep(await shrink(file, widest)); } catch { keep(""); setNote("تعذّرت قراءة الصورة."); } finally { setBusy(false); }
   };
   const addWide = async (id: number, picked?: File) => {
     if (!picked) return;
@@ -58,22 +65,37 @@ export function BannerAdmin({ base }: { base: string }) {
   };
   return <details className="panel banner-admin">
     <summary>البنرات · {banners.length.toLocaleString("ar-SA")}</summary>
-    <p>تظهر بعد صورة الرياض الأولى وتتبدّل كل ٥ ثوانٍ، في صفحة الترحيب والرئيسية. شعار بلبل ينضاف فوق يمين الصورة لحاله، فخلّ الزاوية فاضية.</p>
+    <p>تظهر بعد صورة الرياض الأولى وتتبدّل كل ٥ ثوانٍ، في صفحة الترحيب والرئيسية. شعار بلبل ينضاف فوق يمين الصورة لحاله، وتقدر تحرّكه وتغيّر حجمه في المعاينة قبل ما تضيف البنر.</p>
     <form onSubmit={add}>
-      <label>صورة الجوال: مربعة 1080×1080<input type="file" accept="image/png,image/jpeg,image/webp" required onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
-      <label>صورة الكمبيوتر: عريضة 1920×820 (اختياري)<input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => setWideFile(e.target.files?.[0] ?? null)} /></label>
+      <label>صورة الجوال: مربعة 1080×1080<input type="file" accept="image/png,image/jpeg,image/webp" required onChange={(e) => void pick(e.target.files?.[0], 1080, setImage)} /></label>
+      <label>صورة الكمبيوتر: عريضة 1920×820 (اختياري)<input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => void pick(e.target.files?.[0], 1920, setWide)} /></label>
       <label>رابط عند الضغط (اختياري)<input type="url" dir="ltr" placeholder="https://" value={link} onChange={(e) => setLink(e.target.value)} /></label>
       <Options {...options} onChange={setOptions} />
-      <button className="primary" disabled={busy || !file}>إضافة البنر</button>
+      {image && (
+        <>
+          <p><b>المعاينة:</b> اسحب الشعار لمكانه وغيّر حجمه، وبعدها أضف البنر.</p>
+          <BannerPreview image={image} wide={wide} stamp={options.stamp} spots={spots} onChange={setSpots} />
+        </>
+      )}
+      <button className="primary" disabled={busy || !image}>{image ? "تأكيد وإضافة البنر" : "إضافة البنر"}</button>
     </form>
     {note && <p role="status">{note}</p>}
     <ul>
       {banners.map((b, i) => <li key={b.id}>
         <div className="banner-pictures">
-          <figure className="banner-square"><img src={b.image} alt="صورة الجوال" /><BannerStamp stamp={b.stamp} /></figure>
-          {b.wide && <figure className="banner-wide"><img src={b.wide} alt="صورة الكمبيوتر" /><BannerStamp stamp={b.stamp} /></figure>}
+          <figure className="banner-square"><img src={b.image} alt="صورة الجوال" /><BannerStamp stamp={b.stamp} spot={readSpots(b.spots).phone} /></figure>
+          {b.wide && <figure className="banner-wide"><img src={b.wide} alt="صورة الكمبيوتر" /><BannerStamp stamp={b.stamp} spot={readSpots(b.spots).wide} /></figure>}
         </div>
         <span dir="ltr">{b.link}</span>
+        {editing?.id === b.id ? (
+          <>
+            <BannerPreview image={b.image} wide={b.wide} stamp={b.stamp} spots={editing.spots} onChange={(next) => setEditing({ id: b.id, spots: next })} />
+            <div className="toolbar">
+              <button className="primary" disabled={busy} onClick={async () => { if (await run(`/admin/banners/${b.id}/options`, { method: "POST", body: JSON.stringify({ stamp: b.stamp, place: b.place, spots: editing.spots }) }, "انحفظ مكان الشعار.")) setEditing(null); }}>حفظ مكان الشعار</button>
+              <button disabled={busy} onClick={() => setEditing(null)}>إلغاء</button>
+            </div>
+          </>
+        ) : b.stamp !== "none" && <button type="button" disabled={busy} onClick={() => setEditing({ id: b.id, spots: readSpots(b.spots) })}>معاينة وتعديل مكان الشعار</button>}
         <Options stamp={b.stamp} place={b.place} disabled={busy} onChange={(next) => void run(`/admin/banners/${b.id}/options`, { method: "POST", body: JSON.stringify(next) }, "انحفظ.")} />
         <label>{b.wide ? "تغيير صورة الكمبيوتر" : "إضافة صورة للكمبيوتر"}<input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={(e) => { const picked = e.target.files?.[0]; e.target.value = ""; void addWide(b.id, picked); }} /></label>
         <div className="toolbar">

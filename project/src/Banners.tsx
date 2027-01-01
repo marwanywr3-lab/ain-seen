@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from "react";
+import { readSpots, type Spot } from "./banner-spot";
 import { api } from "./client";
 import "./welcome.css";
 
 export type Stamp = "logo" | "box" | "light" | "none";
-type Banner = { id: number; image: string; link: string; stamp?: Stamp };
+type Banner = { id: number; image: string; link: string; stamp?: Stamp; spots?: string };
 const LOGO = "./redesign/brand/bulbul-logo.png";
 const WIDE = "(min-width:700px)";
 
 /** The logo belongs to each slide, so it moves with its own picture. */
-export function BannerStamp({ stamp = "logo" }: { stamp?: Stamp }) {
-  return stamp === "none" ? null : <img className={`w-stamp w-stamp-${stamp}`} src={LOGO} alt="بلبل" draggable={false} />;
+export function BannerStamp({ stamp = "logo", spot }: { stamp?: Stamp; /** Placed by the admin; the usual corner without it. */ spot?: Spot }) {
+  return stamp === "none" ? null : <img className={`w-stamp w-stamp-${stamp}`} style={spot && { right: `${spot.right}%`, top: `${spot.top}%`, width: `${spot.width}%` }} src={LOGO} alt="بلبل" draggable={false} />;
 }
 
 /** The moving banner of the welcome and home pages. The first slide is always Riyadh; the owner's banners follow and change every five seconds. */
@@ -46,9 +47,9 @@ export function Banners({ base, place }: { base: string; place: "welcome" | "hom
       {banners.map((b, i) => <div key={b.id} {...slide(i + 1)}>
         <img className="w-ad-blur" src={b.image} alt="" aria-hidden="true" />
         {b.link
-          ? <a href={b.link} target="_blank" rel="noopener noreferrer" draggable={false}><img className="w-ad-image" src={b.image} alt="إعلان" draggable={false} /></a>
+          ? <a href={b.link} {...(b.link.startsWith("#") ? {} : { target: "_blank", rel: "noopener noreferrer" })} draggable={false}><img className="w-ad-image" src={b.image} alt="إعلان" draggable={false} /></a>
           : <img className="w-ad-image" src={b.image} alt="إعلان" draggable={false} />}
-        <BannerStamp stamp={b.stamp} />
+        <BannerStamp stamp={b.stamp} spot={readSpots(b.spots)[wide ? "wide" : "phone"]} />
       </div>)}
     </div>
     {total > 1 && <div className="w-dots">{Array.from({ length: total }, (_, i) => <button key={i} type="button" className={i === at ? "on" : ""} aria-label={`الشريحة ${i + 1}`} onClick={() => go(i)} />)}</div>}

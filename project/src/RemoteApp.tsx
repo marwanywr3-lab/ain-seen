@@ -20,9 +20,11 @@ import { CategoryPicker } from "./CategoryPicker";
 import { NewCategories } from "./NewCategories";
 import { CountryPrompt } from "./Country";
 import { ResumeMatch, noteRoom } from "./ResumeMatch";
+import { SavedMatches } from "./SavedMatches";
 import { Tournament } from "./Tournament";
 import { SoloChallenge } from "./SoloChallenge";
 import { GiftNotice } from "./GiftNotice";
+import { Competition, CompetitionLines } from "./CompetitionPage";
 import { QuestionDashboard } from "./QuestionDashboard";
 import { QuestionSuggestion } from "./QuestionSuggestion";
 import { TrialPage } from "./TrialPage";
@@ -53,6 +55,9 @@ import { askedQuestions, noteAsked } from "./asked";
 import { useCatalog } from "./question-pool";
 import { useStill } from "./motion";
 import { MotionSwitch } from "./MotionSwitch";
+import { StartNotice } from "./StartNotice";
+import { ZoomControl } from "./ZoomControl";
+import { confirmGame } from "./next-game";
 const wordmark = "./redesign/brand/bulbul-head.png";
 const ReducedMotion = createContext(false);
 function Animation({
@@ -261,7 +266,7 @@ export default function RemoteApp() {
   useEffect(() => {
     if (route === "#online") document.getElementById("online-setup")?.scrollIntoView();
     else if (route === "#guess-card" || route === "#mime-card") document.getElementById(route.slice(1))?.scrollIntoView({ block: "center" });
-    else if (["#categories", "#trial", "#suggest", "#offline", "#tournament", "#solo", "#guess", "#guess-offline", "#mime", "#mime-offline"].includes(route)) window.scrollTo(0, 0);
+    else if (["#categories", "#trial", "#suggest", "#offline", "#tournament", "#solo", "#guess", "#guess-offline", "#mime", "#mime-offline"].includes(route) || route.startsWith("#competition=")) window.scrollTo(0, 0);
   }, [route]);
   const playWith = (play: PlayMode, ids: string[]) => {
     if (play === "online") setCategoryIds(ids);
@@ -271,6 +276,7 @@ export default function RemoteApp() {
   const params = new URLSearchParams(route.slice(1));
   const code = params.get("room") || "";
   const invitedCode = readJoinCode(route);
+  const competition = Number(params.get("competition")) || 0;
   useEffect(() => {
     if (invitedCode) setJoin(invitedCode);
   }, [invitedCode]);
@@ -334,8 +340,8 @@ export default function RemoteApp() {
       setCreating(false);
     }
   };
-  // Guests invited to a room, the display screen, the category trials, suggestions and the admin page need no account.
-  const openToGuests = Boolean(code || invitedCode) || ["#admin", "#trial", "#suggest"].includes(route);
+  // Guests invited to a room, the display screen, the category trials, suggestions, a competition's page and the admin page need no account.
+  const openToGuests = Boolean(code || invitedCode || competition) || ["#admin", "#trial", "#suggest"].includes(route);
   if (!openToGuests && account.enabled) {
     if (!account.authLoaded && !authTimedOut) return pageIntro ? <div dangerouslySetInnerHTML={{ __html: pageIntro }} /> : <p className="welcome-loading" role="status">لحظة…</p>;
     if (account.authLoaded && !account.userId) return <Welcome base={base} />;
@@ -348,6 +354,7 @@ export default function RemoteApp() {
         </a>
         <nav>
           <AccountControls />
+          <ZoomControl />
           <a href="#categories">الفئات</a>
           <a href="#how-to-play">طريقة اللعب</a>
           <a href="#about">عن اللعبة</a>
@@ -367,6 +374,8 @@ export default function RemoteApp() {
         <QuestionSuggestion base={base} back={away ? `#room=${away.code}` : undefined} />
       ) : route === "#solo" ? (
         <SoloChallenge base={base} />
+      ) : competition ? (
+        <Competition key={competition} base={base} id={competition} signedIn={Boolean(account.userId)} />
       ) : route === "#offline" ? (
         <OfflineApp />
       ) : route === "#tournament" ? (
@@ -430,12 +439,14 @@ export default function RemoteApp() {
         <Room base={base} code={code} sessionKey={key} />
       ) : (
         <main className="setup redesign-home">
-          <GiftNotice base={base} signedIn />
           <NewCategories />
           <h1 className="visually-hidden">بلبل</h1>
           <div className="home-hero">
+            <GiftNotice base={base} signedIn />
             <Banners base={base} place="home" />
             <PlayMenu />
+            <SavedMatches base={base} />
+            <CompetitionLines base={base} />
           </div>
           <div className="guess-promo">
             {route !== "#online" && [guessChallenge, mimeChallenge].map((game) => (
@@ -544,13 +555,14 @@ export default function RemoteApp() {
               ))}
             </ul>
           </section>
-          <section className="how-to-play panel" id="how-to-play"><h2>طريقة اللعب</h2><p>حددوا عدد الفئات من فئة إلى ١٦، ولكل فئة ٣ أو ٦ أو ٩ أو ١٢ سؤال بقيم ٢٠٠ و٤٠٠ و٦٠٠. الفريق صاحب السؤال يجاوب أول، وبعده ينتقل نفس السؤال للفريق الثاني في وقت الارتداد، ثم تنكشف الإجابة. إذا جاوب أصحاب السؤال صح فالنقاط لهم، وإذا غلطوا وجاوب الثاني صح ياخذها هو. مع مقدم: هو يكشف الإجابة ويعطي النقاط. بدون مقدم: النظام يحسبها لحاله.</p><a href="#offline">العب على شاشة واحدة دون إنترنت</a></section>
+          <section className="how-to-play panel" id="how-to-play"><h2>طريقة اللعب</h2><p>حددوا عدد الفئات من فئة إلى ١٦، ولكل فئة ٣ أو ٦ أو ٩ أو ١٢ سؤال بقيم ٥٠ و١٠٠ و١٥٠. الفريق صاحب السؤال يجاوب أول، وبعده ينتقل نفس السؤال للفريق الثاني في وقت الارتداد، ثم تنكشف الإجابة. إذا جاوب أصحاب السؤال صح فالنقاط لهم، وإذا غلطوا وجاوب الثاني صح ياخذها هو. مع مقدم: هو يكشف الإجابة ويعطي النقاط. بدون مقدم: النظام يحسبها لحاله.</p><a href="#offline">العب على شاشة واحدة دون إنترنت</a></section>
           <section className="about-game panel" id="about"><h2>عن لعبة بلبل 🎮</h2><p><b>بلبل</b> لعبة مسابقات وتحديات جماعية، تجمع بين المتعة والحماس والمنافسة في أجواء مليئة بالتحدي والضحك!</p><p>اختبر معلوماتك، وتحدَّ أصدقاءك وعائلتك في مجموعة متنوعة من الفئات والأسئلة، واجمع النقاط لتثبت أن فريقك هو الأفضل!</p><p>صُممت بلبل لتكون تجربة ترفيهية سهلة وممتعة، تناسب الجلسات العائلية وجمعات الأصدقاء.</p><h3>👨‍💻 عن المطور</h3><p>تم تطوير وتصميم لعبة <b>بلبل</b> بواسطة <b>مروان باربود (Marwan Barbood)</b>.</p><p>الهدف من اللعبة هو تقديم تجربة عربية ممتعة تجمع الأصدقاء والعائلة بروح المنافسة والتحدي.</p><h3>🚀 جاهز للتحدي؟</h3><p>اجمع فريقك، واختر فئاتك المفضلة، وابدأ المنافسة الآن!</p><p><b>جرّب بلبل اليوم، واكتشف من هو صاحب المعلومات الأقوى بينكم! 🏆</b></p><p><b>تطوير وتصميم: مروان باربود</b><br /><i>صُنعت بشغف، لتُلعب بمتعة. ❤️</i></p></section>
         </main>
       )}
       <footer>بلبل · القرار للقائد، والمتعة للجميع. · <a href="./privacy.html">سياسة الخصوصية</a> · <a href="./terms.html">شروط الاستخدام</a> · <a href="./picture-credits.html">مصادر الصور</a><MotionSwitch /></footer>
       <ResumeMatch route={route} />
       <CountryPrompt />
+      <StartNotice />
       {intro && !reducedMotion && (
         <Animation kind="intro" onEnd={() => setIntro(false)} />
       )}
@@ -577,6 +589,7 @@ function Room({
   };
   const [hideHost, setHideHost] = useState(false);
   const [warning, setWarning] = useState(false);
+  const [startError, setStartError] = useState("");
   const [swapping, setSwapping] = useState<string | null>(null);
   const s = r?.game;
   useArchiveGame(s ?? null, r ? `room_${r.code}_${r.createdAt ?? 0}` : undefined, "online", r?.createdAt, r ? { categoryIds: r.categoryIds, roomMode: r.hostless ? "duo" : r.mode } : undefined);
@@ -615,6 +628,16 @@ function Room({
     if (connected) void send(a);
   };
   const setOptions = (options: Partial<MatchOptions>) => command({ type: "SET_OPTIONS", options });
+  // The match takes its game when it starts, and the host is told before it.
+  const startMatch = async () => {
+    setStartError("");
+    try {
+      const token = r.takes ? await currentToken() : null;
+      if (r.takes && !token) throw Error("سجّل الدخول بحساب صاحب الغرفة عشان تبدأ المباراة.");
+      const from = token ? await confirmGame(base, token, r.takes?.replayOf, { kind: "room" }) : undefined;
+      command({ type: "START", ...(from ? { from } : {}) });
+    } catch (e) { setStartError((e as Error).message); }
+  };
   const visibleHost = host && !hideHost;
   const captain = r.role === "red" || r.role === "blue";
   const runs = r.hostless ? host || captain : visibleHost;
@@ -740,10 +763,11 @@ function Room({
                 <button
                   className="primary"
                   disabled={!connected || saved !== wanted || missing !== 0 || blocked || (r.mode === "phones" && (!r.presence.red || !r.presence.blue))}
-                  onClick={() => (explains ? setWarning(true) : command({ type: "START" }))}
+                  onClick={() => (explains ? setWarning(true) : void startMatch())}
                 >
                   {guessRoom || !chosen.length ? "ابدأ المباراة" : `ابدأ المباراة · ${total} سؤال`}
                 </button>
+                {startError && <p className="error" role="alert">{startError}</p>}
                 {(missing !== 0 || blocked) && (
                   <small className="start-note">
                     {blocked ? "شيلوا فئات الحروف: تحتاج مقدم يحكم." : missing > 0 ? `باقي تختارون ${missing.toLocaleString("ar-SA")} من ${count.toLocaleString("ar-SA")} فئة` : `شيلوا ${(-missing).toLocaleString("ar-SA")} فئة`}
@@ -757,7 +781,7 @@ function Room({
               <p>في مباراتكم لاعب يمثّل لفريقه، فلازم تكون كاميرته مفتوحة في مكالمة بينكم عشان الكل يشوفه. بلبل ما يشغّل كاميرا ولا يفتح مكالمة.</p>
               {auto && <p>وبدون مقدم لازم يدخل الغرفة لاعب ثالث على الأقل: واحد يمثّل وواحد يكتب الإجابات.</p>}
               <div className="consent-actions">
-                <button className="primary" disabled={!connected} onClick={() => { setWarning(false); command({ type: "START" }); }}>جاهزين، ابدأ</button>
+                <button className="primary" disabled={!connected} onClick={() => { setWarning(false); void startMatch(); }}>جاهزين، ابدأ</button>
                 <button onClick={() => setWarning(false)}>رجوع</button>
               </div>
             </Dialog>

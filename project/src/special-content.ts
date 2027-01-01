@@ -1,6 +1,6 @@
 // The questions of the categories that have no four choices: words, sentences, pictures and letters.
 // The game carries a first set; once the database has been read, its set replaces it.
-import { guessChallenge, mimeCategories, mimeChallenge, mimeGeneral, openCategories, POINTS } from "./catalog.ts";
+import { guessChallenge, mimeCategories, mimeChallenge, mimeGeneral, openCategories, POINTS, type Points } from "./catalog.ts";
 import { carItems } from "./car-items.ts";
 import type { Question } from "./engine.ts";
 import { anyLetters, dotSentences, tableLetters, undot } from "./extra-content.ts";
@@ -12,7 +12,7 @@ import { zoomAnimals } from "./zoom-animals.ts";
 import { zoomItems } from "./zoom-items.ts";
 
 export const levelNames = ["سهل", "متوسط", "صعب"] as const;
-export const levelOf = (points: number): string => levelNames[POINTS.indexOf(points as 200)] ?? "";
+export const levelOf = (points: number): string => levelNames[POINTS.indexOf(points as Points)] ?? "";
 
 type Draft = Pick<Question, "question" | "answer"> & Partial<Pick<Question, "open" | "guess" | "mime" | "image">>;
 /** The texts that follow from an item, the same whether it comes with the game or from the admin. */

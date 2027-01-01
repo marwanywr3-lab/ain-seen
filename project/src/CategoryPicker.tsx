@@ -36,6 +36,8 @@ export function CategoryPicker({
   disabled = false,
   count: limit = DEFAULT_CHOICES,
   locked = [],
+  lockedNote,
+  only = () => true,
   onCount,
   listSettings,
   children,
@@ -46,6 +48,10 @@ export function CategoryPicker({
   onCount?: (count: number) => void;
   /** Categories that need a person to judge them, closed when the game scores itself. */
   locked?: readonly string[];
+  /** Why the closed members of a list are closed, when it is not for want of a host. */
+  lockedNote?: string;
+  /** What is offered here at all. */
+  only?: (id: string) => boolean;
   listSettings?: ListSettings;
   value: string[];
   onChange: (ids: string[]) => void;
@@ -68,7 +74,7 @@ export function CategoryPicker({
   const [customizing, setCustomizing] = useState<string | null>(null);
   const [filtering, setFiltering] = useState(false);
   const [removed, setRemoved] = useState(storedExcluded);
-  const every = categories.map((c) => c.id);
+  const every = categories.map((c) => c.id).filter(only);
   const excluded = fitExcluded(removed, every, limit);
   const customized = lists.find((l) => l.id === customizing && value.includes(l.id));
   const count = value.length.toLocaleString("ar-SA");
@@ -88,7 +94,7 @@ export function CategoryPicker({
       <div className="toolbar">
         <div>
           <h2>الفئات</h2>
-          <p>من أصل {categories.length.toLocaleString("ar-SA")} فئة · ٢٠٠ / ٤٠٠ / ٦٠٠</p>
+          <p>من أصل {every.length.toLocaleString("ar-SA")} فئة · ٥٠ / ١٠٠ / ١٥٠</p>
         </div>
         <b role="status">{count} / {limit.toLocaleString("ar-SA")}{over > 0 ? ` · شيل ${over.toLocaleString("ar-SA")}` : ""}</b>
         <button
@@ -130,7 +136,7 @@ export function CategoryPicker({
           if (await saveFavorites([...favorites, group])) { setSelectedFavorite(group.id); setFavoriteName(""); setFavoriteMessage("حُفظت المجموعة على هذا الجهاز."); }
         }}>حفظ مجموعة المفضلة</button>
         <label>المجموعات المحفوظة <select value={selectedFavorite} onChange={e => { setSelectedFavorite(e.target.value); setFavoriteMessage(""); }}><option value="">اختر مجموعة</option>{favorites.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</select></label>
-        <button type="button" disabled={disabled || !favorites.some(f => f.id === selectedFavorite)} onClick={() => { const group = favorites.find(f => f.id === selectedFavorite); if (group) { if (group.categories.length > limit) onCount?.(group.categories.length); onChange([...group.categories]); } }}>اختيار المجموعة</button>
+        <button type="button" disabled={disabled || !favorites.some(f => f.id === selectedFavorite)} onClick={() => { const group = favorites.find(f => f.id === selectedFavorite); if (group) { const ids = group.categories.filter(only); if (ids.length > limit) onCount?.(ids.length); onChange(ids); if (ids.length < group.categories.length) setFavoriteMessage("شلنا من المجموعة فئات اللعب الجماعي."); } }}>اختيار المجموعة</button>
         <button type="button" disabled={disabled || !favorites.some(f => f.id === selectedFavorite)} onClick={async () => { if (await saveFavorites(favorites.filter(f => f.id !== selectedFavorite))) { setSelectedFavorite(""); setFavoriteMessage("حُذفت المجموعة من هذا الجهاز."); } }}>حذف المجموعة</button>
         {favoriteMessage && <p role="status">{favoriteMessage}</p>}
         {account.userId && <small>{account.error || (!navigator.onLine ? "محفوظة على الجهاز وستزامن عند الاتصال." : account.syncing ? "جارٍ مزامنة المفضلة…" : "مجموعاتك مرتبطة بحسابك.")}</small>}
@@ -150,20 +156,22 @@ export function CategoryPicker({
         <div className="picker-main">
           <CategorySections
             spools
+            // What is announced but not open yet stays on show.
+            only={(id) => !choiceFor(id) || only(id)}
             selected={value}
             gridClass="category-choices"
-            favorites={{ choices: hearts.choices, card: (c) => card(c.id, c.name.replace(/ \([A-Za-z0-9 ]+\)$/, ""), choiceImage(c), "") }}
+            favorites={{ choices: hearts.choices.filter((c) => only(c.id)), card: (c) => card(c.id, c.name.replace(/ \([A-Za-z0-9 ]+\)$/, ""), choiceImage(c), "") }}
             first={mine.signedIn && mine.country ? { name: `فئات ${mine.country.name}`, icon: "📍", ids: mine.country.categories } : undefined}
             before={(shows, section) => {
               // One list holds every challenge. «بدون صوت (عام)» and «زووم إن» carry their specialised categories, shown once opened.
               const entries = challengeList
                 .map((e) => ({
                   ...e,
-                  parentShown: shows(e.choice.id, e.choice.name),
-                  shownChildren: (e.children ?? []).filter((c) => shows(c.id, c.name)),
+                  parentShown: only(e.choice.id) && shows(e.choice.id, e.choice.name),
+                  shownChildren: (e.children ?? []).filter((c) => only(c.id) && shows(c.id, c.name)),
                 }))
                 .filter((e) => e.parentShown || e.shownChildren.length > 0);
-              const shownLists = lists.filter((c) => shows(c.id, c.name));
+              const shownLists = lists.filter((c) => only(c.id) && shows(c.id, c.name));
               const soonLists = upcomingChoices.filter((c) => c.kind === "list" && shows(c.id, c.name));
               return (
                 <>
@@ -202,7 +210,7 @@ export function CategoryPicker({
               );
             }}
             renderCard={(c) =>
-              card(c.id, c.name.replace(/ \([A-Za-z0-9 ]+\)$/, ""), choiceImage(c), "", "سؤال أو أكثر لكل قيمة ٢٠٠ و٤٠٠ و٦٠٠ حسب عدد الأسئلة")
+              card(c.id, c.name.replace(/ \([A-Za-z0-9 ]+\)$/, ""), choiceImage(c), "", "سؤال أو أكثر لكل قيمة ٥٠ و١٠٠ و١٥٠ حسب عدد الأسئلة")
             }
             renderOpen={(c) => card(c.id, c.name, choiceImage(c), "", "الإجابة يحكم عليها المقدم")}
             renderSoon={soonCard}
@@ -242,6 +250,7 @@ export function CategoryPicker({
           value={listSettings.value[customized.id]}
           questionCount={listSettings.questionCount}
           locked={locked}
+          lockedNote={lockedNote}
           onChange={(option) => listSettings.onChange({ ...listSettings.value, [customized.id]: option })}
           onClose={() => setCustomizing(null)}
         />

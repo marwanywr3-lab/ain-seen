@@ -1,4 +1,4 @@
-import { isChoice, selection } from "./catalog.ts";
+import { isChoice, selection, type Points } from "./catalog.ts";
 import { guessTopics } from "./guess-words.ts";
 import { mimeTopics } from "./special-content.ts";
 import { isMove } from "./chess-moves.ts";
@@ -24,7 +24,7 @@ export type PublicGame = Omit<
   cells: {
     id: string;
     category: string;
-    points: 200 | 400 | 600;
+    points: Points;
     status: "available" | "active" | "exhausted";
     /** Guessing and acting cells have their own screens, whatever category or list name they carry. */
     kind?: "guess" | "mime";
@@ -53,6 +53,8 @@ export interface RoomView {
   game: PublicGame | null;
   /** Two phones and no host: each is a team captain. */
   hostless?: boolean;
+  /** Sent to the host until the match starts: it takes a game of the host's account then. */
+  takes?: { replayOf?: string };
   /** The game checks the answers itself: nobody hosts from outside, or the host plays for a team. */
   auto?: boolean;
   /** This device in the room: a member's id, or "host". */
@@ -64,7 +66,7 @@ export interface RoomView {
 export type RoomCommand =
   | { type: "SET_OPTIONS"; options: Partial<MatchOptions> }
   | { type: "KICK"; memberId: string }
-  | { type: "START" }
+  | { type: "START"; from?: "free" | "paid" }
   | { type: "SET_CATEGORIES"; categoryIds: string[] }
   | { type: "SET_HOST_TEAM"; team: TeamId | null }
   | { type: "ASSIGN_CAPTAIN"; team: TeamId; memberId: string }
@@ -80,7 +82,7 @@ export const scoresItself = (mode: Mode, hostTeam: TeamId | null | undefined, ho
 /** What either captain may also do when there is no host. */
 const captainRuns = ["SKIP_QUESTION", "RESOLVE_ROUND"];
 /** What an outside host may do in a team's place. */
-const hostHelps = ["DUEL_ASKED", "DUEL_GUESS", "DUEL_OBJECT", "DUEL_APPEAL", "DUEL_SETTLE", "LOCK_ANSWER", "MARK_SLOTS", "MOVE_PIECE", "PLACE_PIN", "USE_HINT", "FRIEND_START", "FRIEND_NO_ANSWER"];
+const hostHelps = ["DUEL_ASKED", "DUEL_GUESS", "DUEL_OBJECT", "DUEL_APPEAL", "DUEL_SETTLE", "LOCK_ANSWER", "MARK_SLOTS", "MOVE_PIECE", "PLAN_MOVE", "PLACE_PIN", "USE_HINT", "FRIEND_START", "FRIEND_NO_ANSWER"];
 /** Who sends a command, for the few that belong to one player and not to a seat. */
 export interface Sender {
   id?: string;
@@ -146,7 +148,7 @@ export function project(
   id?: string,
 ): PublicGame | null {
   if (!game) return null;
-  const { cells, current, picks, sudden: _sudden, seed: _seed, history, currentAttempts: _attempts, currentHelpers: _helpers, guessAsked: _words, holders: _holders, held: _held, ...rest } = game;
+  const { cells, current, picks, plan, sudden: _sudden, seed: _seed, history, currentAttempts: _attempts, currentHelpers: _helpers, guessAsked: _words, holders: _holders, held: _held, ...rest } = game;
   const outside = role === "host" && !hostTeam;
   const shown = ["ANSWER", "RESOLUTION", "FINISHED"].includes(game.phase);
   const reveal = outside || shown;
@@ -175,6 +177,7 @@ export function project(
     ...rest,
     // Until the answer shows, a team sees only what it fixed itself.
     ...(game.moves?.length && !shown ? { moves: game.moves.map(({ team, move }) => ({ team, move })) } : {}),
+    ...(plan && (outside || seat === plan.team) ? { plan } : {}),
     picks: shown || (outside && game.phones) ? (picks ?? {}) : seat && picks?.[seat] ? { [seat]: picks[seat] } : {},
     ...(game.phase === "FINISHED" ? { history: history ?? [] } : {}),
     cells: cells.map(({ id, category, points, status, question }) => ({
@@ -235,6 +238,7 @@ export function validCommand(v: unknown): v is RoomCommand {
     case "TYPE_ANSWER":
       return team && typeof a.text === "string" && a.text.trim().length > 0 && a.text.length <= TYPED_LIMIT;
     case "START":
+      return [undefined, "free", "paid"].includes(a.from as undefined);
     case "RESOLVE_ROUND":
     case "END_MATCH":
       return true;
@@ -252,7 +256,6 @@ export function validCommand(v: unknown): v is RoomCommand {
       return team && Number.isSafeInteger(a.score) && Math.abs(Number(a.score)) <= 1000000;
     case "SELECT_CELL":
       return team && typeof a.cellId === "string" && a.cellId.length < 200;
-    case "TRIGGER_DOUBLE_DOWN":
     case "LOCK_ANSWER":
     case "USE_HINT":
     case "FRIEND_START":
@@ -265,6 +268,8 @@ export function validCommand(v: unknown): v is RoomCommand {
       return team && validPin(a as { x: unknown; y: unknown });
     case "MOVE_PIECE":
       return team && isMove(a.move);
+    case "PLAN_MOVE":
+      return team && (a.move === null || isMove(a.move));
     case "HOLD_TIMER":
       return typeof a.hold === "boolean" && [undefined, "suggest"].includes(a.why as undefined) && a.by === undefined && [undefined, true].includes(a.all as undefined);
     case "SUBMIT_ANSWER":

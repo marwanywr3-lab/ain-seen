@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { boardAfter, isWhite, movesFrom, moveOf, moveText, pieceNames, readBoard, whiteMoves } from "./chess-moves";
+import { useEffect, useRef, useState } from "react";
+import { allMoves, boardAfter, fenAfter, isWhite, movesFrom, moveOf, moveText, pieceNames, readBoard, whiteMoves } from "./chess-moves";
 import { TRIES_SAME, type TeamId } from "./engine";
 import type { StageProps } from "./QuestionStage";
 
@@ -27,23 +27,40 @@ interface Play {
   onFix: (move: string) => void;
   /** Ends the turn without a move. */
   onPass?: () => void;
+  /** After its first move the side may go on and try the next ones, for both colours. */
+  simulate?: boolean;
+  /** The move that was being tried when the board left the screen. */
+  planned?: string;
+  /** Told the first move while the ones after it are tried, and null when that ends. */
+  onPlan?: (move: string | null) => void;
 }
 /** A position (FEN), seen from the side that is about to move. With `play` its pieces can be moved; `move` shows one that was made. */
 export function ChessBoard({ fen, last, move, play }: { fen: string; last?: string; move?: string; play?: Play }) {
   const [from, setFrom] = useState<string | null>(null);
-  const [made, setMade] = useState<string | null>(null);
+  const [made, setMade] = useState<string | null>(play?.planned ?? null);
+  // The moves tried after the first one; null while nothing is tried.
+  const [trial, setTrial] = useState<string[] | null>(play?.planned ? [] : null);
   const start = readBoard(fen);
   const shown = play ? made : move;
-  const board = shown ? boardAfter(start, shown) : start;
+  const trying = made !== null && trial !== null;
+  /** The position the next tried move is made in. */
+  const now = trying ? trial.reduce(fenAfter, fenAfter(fen, made)) : fen;
+  const board = trying ? readBoard(now) : shown ? boardAfter(start, shown) : start;
   const black = !whiteMoves(fen);
-  const marked = shown ?? last ?? "";
+  const marked = (trying ? trial.at(-1) : null) ?? shown ?? last ?? "";
   const moved = [marked.slice(0, 2), marked.slice(2, 4)];
   const files = [..."abcdefgh"], ranks = [..."87654321"];
   if (black) { files.reverse(); ranks.reverse(); }
-  const targets = play && from && !made ? movesFrom(fen, from) : [];
-  const own = (square: string) => Boolean(start[square]) && isWhite(start[square]!) !== black;
+  const targets = play && from && (!made || trying) ? movesFrom(now, from) : [];
+  const own = (square: string) => (trying ? Boolean(board[square]) && isWhite(board[square]!) === whiteMoves(now) : Boolean(start[square]) && isWhite(start[square]!) !== black);
+  const stop = () => { setTrial(null); setFrom(null); play?.onPlan?.(null); };
   const press = (square: string) => {
     if (!play || play.disabled) return;
+    if (trying) {
+      if (from && targets.includes(square)) { setTrial([...trial, from + square]); setFrom(null); }
+      else setFrom(own(square) && square !== from ? square : null);
+      return;
+    }
     if (from && !made && targets.includes(square)) setMade(from + square);
     else {
       setMade(null);
@@ -57,7 +74,7 @@ export function ChessBoard({ fen, last, move, play }: { fen: string; last?: stri
       <div className={`chess-board ${play ? "playable" : ""}`} role={play ? "group" : "img"} aria-label={`رقعة شطرنج، الدور على ${black ? "الأسود" : "الأبيض"}`}>
         {ranks.flatMap((r) => files.map((f) => {
           const square = f + r, piece = board[square];
-          const look = `square ${(f.charCodeAt(0) + Number(r)) % 2 === 0 ? "dark" : "light"} ${moved.includes(square) ? "moved" : ""} ${from === square && !made ? "chosen" : ""} ${targets.includes(square) ? (piece ? "target take" : "target") : ""}`;
+          const look = `square ${(f.charCodeAt(0) + Number(r)) % 2 === 0 ? "dark" : "light"} ${moved.includes(square) ? "moved" : ""} ${from === square && (!made || trying) ? "chosen" : ""} ${targets.includes(square) ? (piece ? "target take" : "target") : ""}`;
           return play
             ? <button type="button" key={square} data-square={square} className={look} disabled={play.disabled} aria-label={`${square}${piece ? ` ${pieceNames[piece.toLowerCase()]}` : ""}`} onClick={() => press(square)}>{piece && <Piece piece={piece} />}</button>
             : <span key={square} data-square={square} className={look}>{piece && <Piece piece={piece} />}</span>;
@@ -65,13 +82,25 @@ export function ChessBoard({ fen, last, move, play }: { fen: string; last?: stri
       </div>
       <div className="chess-files" aria-hidden="true">{files.map((f) => <span key={f}>{f}</span>)}</div>
       <figcaption dir="rtl">
-        الدور على {black ? "الأسود ⚫" : "الأبيض ⚪"}
-        {play && (
+        الدور على {(trying ? !whiteMoves(now) : black) ? "الأسود ⚫" : "الأبيض ⚪"}
+        {play && trying && (
+          <>
+            <p role="status">محاكاة الخطوات: حرّكوا اللونين بالدور. إجابتكم: {moveText(fen, made)}{allMoves(now).length ? "" : ". ما بقت نقلة لهذا اللون."}</p>
+            <div className="chess-actions">
+              <button type="button" className="primary" disabled>تثبيت الإجابة</button>
+              <button type="button" disabled={play.disabled || !trial.length} onClick={() => { setTrial(trial.slice(0, -1)); setFrom(null); }}>↩ رجّع نقلة</button>
+              <button type="button" disabled={play.disabled} onClick={stop}>خروج من المحاكاة</button>
+            </div>
+            <small>لو خلص الوقت وأنتم هنا، تُحسب نقلتكم الأولى.</small>
+          </>
+        )}
+        {play && !trying && (
           <>
             <p role="status">{again ? "هذي النقلة تثبّتت قبلكم، شوفوا غيرها." : made ? `نقلتكم: ${moveText(fen, made)}` : from ? "اضغط المربع اللي تروح له القطعة." : "اضغط القطعة اللي تبي تحرّكها."}</p>
             <div className="chess-actions">
               <button type="button" className="primary" disabled={play.disabled || !made || again} onClick={() => { if (made) play.onFix(made); }}>تثبيت الإجابة</button>
               <button type="button" disabled={play.disabled || !made} onClick={() => { setMade(null); setFrom(null); }}>↩ رجّع القطعة</button>
+              {play.simulate && <button type="button" disabled={play.disabled || !made || again} onClick={() => { setTrial([]); setFrom(null); play.onPlan?.(made); }}>محاكاة الخطوات</button>}
               {play.onPass && <button type="button" disabled={play.disabled} onClick={play.onPass}>تثبيت بدون إجابة</button>}
             </div>
           </>
@@ -90,12 +119,27 @@ export function ChessStage({ game: s, disabled, can, host, dispatch }: StageProp
   const shown = ["ANSWER", "RESOLUTION"].includes(s.phase);
   const moves = s.moves ?? [];
   const left = playing && s.phase === "MAIN" && s.twoAnswers ? TRIES_SAME - moves.length : 0;
+  const planned = team && can(team) && s.plan?.team === team ? s.plan.move : undefined;
+  // In a room a command may meet another one on its way and be dropped, so what this device wants is sent until the match has it.
+  const [want, setWant] = useState<string | null>(planned ?? null), mineToClear = useRef(planned !== undefined);
+  const kept = s.plan?.move ?? null, turnKey = `${s.round}-${s.phase}-${moves.length}`, lastTurn = useRef(turnKey);
+  useEffect(() => {
+    if (lastTurn.current !== turnKey) {
+      lastTurn.current = turnKey;
+      mineToClear.current = false;
+      setWant(null);
+      return;
+    }
+    if (!mine || disabled || !team || want === kept || (want === null && !mineToClear.current)) return;
+    mineToClear.current = want !== null;
+    dispatch({ type: "PLAN_MOVE", team, move: want });
+  }, [want, kept, mine, disabled, s, turnKey]);
   return (
     <>
       <ChessBoard
-        key={`${s.round}-${s.phase}-${moves.length}`} fen={chess!.fen} last={chess!.last}
+        key={turnKey} fen={chess!.fen} last={chess!.last}
         move={shown && answer ? moveOf(answer) : undefined}
-        play={mine ? { disabled: disabled || s.friend?.stage === "wait", refused: moves.map((m) => m.move), onFix: (move) => dispatch({ type: "MOVE_PIECE", team, move }), onPass: () => dispatch({ type: "LOCK_ANSWER", team }) } : undefined}
+        play={mine ? { disabled: disabled || s.friend?.stage === "wait", refused: moves.map((m) => m.move), simulate: Boolean(s.simulate), planned, onPlan: setWant, onFix: (move) => dispatch({ type: "MOVE_PIECE", team, move }), onPass: () => dispatch({ type: "LOCK_ANSWER", team }) } : undefined}
       />
       {playing && (
         <p className="answer-turn">
