@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { AdminCategories, dateText, num, type AdminProps, type Overview } from "./AdminCategories";
 import { CreatePage } from "./AdminCreate";
 import { ExportCategories } from "./AdminExport";
+import { FreeAdmin } from "./AdminFree";
 import { GiftsAdmin } from "./AdminGifts";
 import { PackagesAdmin } from "./AdminPackages";
 import { MyReport, ReviewReports } from "./AdminReviews";
@@ -12,7 +13,7 @@ import { api } from "./client";
 import { roleNames, type Me, type Role } from "./roles";
 import "./admin.css";
 
-type Page = "review" | "mine" | "reviews" | "reports" | "create" | "packages" | "gifts" | "settings";
+type Page = "review" | "mine" | "reviews" | "reports" | "create" | "packages" | "gifts" | "free" | "settings";
 const pages: { id: Page; icon: string; name: string; about: string; roles: Role[] }[] = [
   { id: "review", icon: "🔎", name: "المراجعة", about: "أسئلة كل فئة وتعديلها", roles: ["admin", "auditor", "reviewer"] },
   { id: "mine", icon: "📝", name: "تقريري", about: "تعديلاتك المقترحة، وإرسالها للإدارة", roles: ["reviewer"] },
@@ -21,6 +22,7 @@ const pages: { id: Page; icon: string; name: string; about: string; roles: Role[
   { id: "create", icon: "✍️", name: "الإنشاء والاقتراحات", about: "أسئلة جديدة واقتراحات اللاعبين", roles: ["admin", "auditor"] },
   { id: "packages", icon: "🎟️", name: "الباقات والاستردادات", about: "باقات التطبيق، والمبالغ المستردة من Google", roles: ["admin"] },
   { id: "gifts", icon: "🎁", name: "ألعاب المناسبات", about: "جدولة ألعاب مجانية لكل اللاعبين", roles: ["admin"] },
+  { id: "free", icon: "🆓", name: "اللعب المجاني", about: "فتح اللعبة مجانًا للجميع لفترة", roles: ["admin"] },
   { id: "settings", icon: "⚙️", name: "الإعدادات", about: "الصلاحيات والتنبيهات والبنرات والتصدير", roles: ["admin"] },
 ];
 
@@ -86,6 +88,7 @@ export function QuestionDashboard({ base }: { base: string }) {
       {props && page === "create" && <CreatePage {...props} />}
       {page === "packages" && <PackagesAdmin base={base} />}
       {page === "gifts" && <GiftsAdmin base={base} />}
+      {page === "free" && <FreeAdmin base={base} />}
       {page === "settings" && <SettingsPage base={base} />}
     </main>
   );

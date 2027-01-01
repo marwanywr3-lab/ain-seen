@@ -13,6 +13,7 @@ import { playRoutes } from "./play-billing";
 import { dailyRefunds, packageRoutes } from "./play-refunds";
 import { reviewRoutes } from "./reviews";
 import { giftRoutes, giveFreeGames } from "./gifts";
+import { freeRoutes } from "./free-period";
 import { roleRoutes, staffOf, type Staff } from "./roles";
 
 import {
@@ -193,6 +194,7 @@ export default {
           (await reviewRoutes(req, env.DB, who)) ??
           (await questionRoutes(req, env, who)) ??
           (await giftRoutes(req, env, who)) ??
+          (await freeRoutes(req, env, who)) ??
           (await accessRoutes(req, env)) ??
           (await playRoutes(req, env)) ??
           (await packageRoutes(req, env, who)) ??
