@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { SignInButton, useAuth } from "@clerk/react";
 import { currentToken, GAMES_CHANGED } from "./auth-token";
 import { api, useServiceUrl } from "./client";
+import { FREE_TEXT, freeUntil, type FreeNow } from "./free-period";
 import { buyOnPlay, playStore, priceReasons, watchPrices } from "./play-billing";
 import { gamesWord, playProducts, type PlayProduct } from "./play-products";
 import "./welcome.css";
@@ -48,8 +49,22 @@ function useBuying(base: string, userId: string | null | undefined) {
   return state;
 }
 
+/** The free period running now: undefined until the server answers, null when there is none. */
+function useFree() {
+  const { base, ready } = useServiceUrl();
+  const [free, setFree] = useState<FreeNow | null>();
+  useEffect(() => {
+    if (!ready) return;
+    if (!base) return setFree(null);
+    let live = true;
+    api<{ free: FreeNow | null }>(base, "/free-period").then((sent) => live && setFree(sent.free ?? null), () => live && setFree(null));
+    return () => { live = false; };
+  }, [base, ready]);
+  return [free, setFree] as const;
+}
+
 /** The packages in the Android app: the admin's list, with Google's own price and payment, and no other way to pay. */
-function PlayCards() {
+function PlayCards({ onFree }: { onFree: (free: FreeNow) => void }) {
   const { userId } = useAuth();
   const { base } = useServiceUrl();
   const [products, setProducts] = useState<PlayProduct[] | null>(null);
@@ -63,6 +78,12 @@ function PlayCards() {
     return () => { live = false; };
   }, [base]);
   useEffect(() => (products?.length ? watchPrices(products.map((p) => p.id), setPrices) : undefined), [products]);
+  // A screen left open may be older than a free period: ask again before Google's payment sheet.
+  const buy = async (product: string, account: string) => {
+    const now = await api<{ free: FreeNow | null }>(base, "/free-period").catch(() => null);
+    if (now?.free) return onFree(now.free);
+    await buyOnPlay(product, account);
+  };
   if (!products) return <p role="status">جارٍ تحميل الباقات…</p>;
   if (!products.length) return <p role="status">ما فيه باقات للبيع الآن.</p>;
   if (blocked) return <p role="alert" className="buying-note">الشراء موقوف لحسابك بسبب تكرار استرداد المبالغ. ألعابك الباقية تقدر تلعبها عادي. للمراجعة راسلنا على <a href={`mailto:${BUY_EMAIL}`}>{BUY_EMAIL}</a>.</p>;
@@ -80,7 +101,7 @@ function PlayCards() {
         {prices && !price && priceReasons.has(p.id) && <small dir="ltr">{priceReasons.get(p.id)}</small>}
         <Included />
         {userId
-          ? <button type="button" className="package-buy" disabled={!price || !agreed} onClick={() => void buyOnPlay(p.id, userId)}>{price && !agreed ? "وافق على الشرط أعلاه" : "اشترِ الباقة"}</button>
+          ? <button type="button" className="package-buy" disabled={!price || !agreed} onClick={() => void buy(p.id, userId)}>{price && !agreed ? "وافق على الشرط أعلاه" : "اشترِ الباقة"}</button>
           : <SignInButton mode="modal"><button type="button" className="package-buy">سجّل الدخول للشراء</button></SignInButton>}
       </article>;
     })}
@@ -91,7 +112,10 @@ function PlayCards() {
 
 /** The packages as cards; used by the welcome page and the packages window. */
 export function PackageCards() {
-  if (playStore) return <PlayCards />;
+  const [free, setFree] = useFree();
+  if (free === undefined) return <p role="status">جارٍ تحميل الباقات…</p>;
+  if (free) return <div className="free-now" role="status"><b>{FREE_TEXT}</b>{free.ends_at !== null && <span>{freeUntil(free.ends_at)}</span>}</div>;
+  if (playStore) return <PlayCards onFree={setFree} />;
   return <div className="package-cards">
     {packages.map((p, i) => <article key={p.games} className={i === packages.length - 1 ? "package-card best" : "package-card"}>
       {i === packages.length - 1 && <span className="package-badge">الأوفر</span>}
@@ -105,7 +129,8 @@ export function PackageCards() {
 
 /** How to pay on the website. Google does not allow showing this in the app. */
 export function BuyNote({ className }: { className?: string }) {
-  return playStore ? null : <><p className={className}>للشراء راسلنا على <a href={`mailto:${BUY_EMAIL}`}>{BUY_EMAIL}</a>.</p><RefundNote className={className} /></>;
+  const [free] = useFree();
+  return playStore || free !== null ? null : <><p className={className}>للشراء راسلنا على <a href={`mailto:${BUY_EMAIL}`}>{BUY_EMAIL}</a>.</p><RefundNote className={className} /></>;
 }
 
 /** Opens the package list for everyone (guests included). */
