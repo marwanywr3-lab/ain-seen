@@ -5,6 +5,7 @@ import { awaitsImage, buildQuestion, draftOf, problems, type QuestionDraft } fro
 import { clashes, isChanged, mergeDraft, tidy } from "../src/review-edits.ts";
 import { closeReports, everyCategory, statusOf } from "./admin-content.ts";
 import { loadCatalog, storedItems } from "./catalog-store.ts";
+import { staleCategories } from "./question-index.ts";
 import { refuse, type Staff } from "./roles.ts";
 
 const json = (value: unknown, status = 200) => Response.json(value, { status });
@@ -103,6 +104,7 @@ async function publish(db: D1Database, who: Staff, id: number, now: number, answ
   const questions = await questionsOf(db, rows.results.map((r) => r.question_id));
   const known = everyCategory(await storedItems(db));
   const writes: D1PreparedStatement[] = [], failed: { questionId: number; error: string }[] = [];
+  const changed: string[] = [];
   let published = 0;
   for (const row of rows.results) {
     const mark = (status: string) => db.prepare("UPDATE review_edits SET status=?,updated_at=? WHERE report_id=? AND question_id=?").bind(status, now, id, row.question_id);
@@ -119,6 +121,7 @@ async function publish(db: D1Database, who: Staff, id: number, now: number, answ
       );
       // Players' reports are the admin's to answer.
       if (who.role === "admin") writes.push(closeReports(db, q.id));
+      changed.push(before.categoryId, q.categoryId);
       published++;
     } catch (e) {
       failed.push({ questionId: row.question_id, error: (e as Error).message });
@@ -126,6 +129,7 @@ async function publish(db: D1Database, who: Staff, id: number, now: number, answ
     }
   }
   writes.push(db.prepare("UPDATE review_reports SET status='done',done_at=?1 WHERE id=?2 AND NOT EXISTS(SELECT 1 FROM review_edits WHERE report_id=?2 AND status IN ('waiting','accepted'))").bind(now, id));
+  if (changed.length) writes.push(...staleCategories(db, changed));
   await db.batch(writes);
   const done = await db.prepare("SELECT 1 AS yes FROM review_reports WHERE id=? AND status='done'").bind(id).first();
   return answer({ published, failed, done: Boolean(done) });

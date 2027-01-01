@@ -1,7 +1,7 @@
 // Reads the stored catalog and the questions without choices into the modules the game rules use.
 import { applyCatalog, builtInItems, mergedItems, mimeGeneral, type CatalogItem } from "../src/catalog.ts";
 import type { Question } from "../src/engine.ts";
-import { isSpecial, setSpecials } from "../src/special-content.ts";
+import { setSpecials } from "../src/special-content.ts";
 
 type Row = Omit<CatalogItem, "group" | "sub" | "parent" | "members"> & { group_id: string; sub: number; parent_id: string; members: string };
 export async function storedItems(db: D1Database): Promise<CatalogItem[]> {
@@ -26,19 +26,8 @@ export async function loadCatalog(db: D1Database, age = 0): Promise<CatalogItem[
   catalogAt = Date.now();
   return stored;
 }
-let specialsAt = 0;
-export function keepSpecials(questions: readonly Question[]): void {
-  setSpecials(questions);
-  specialsAt = Date.now();
-}
-/** Reads only the questions without choices, after the catalog. */
-export async function loadSpecials(db: D1Database, age = 0): Promise<Question[]> {
-  if (age && Date.now() - specialsAt < age) return [];
-  const rows = await db.prepare("SELECT payload,source,submitter_name,show_name FROM questions WHERE status IN ('legacy','approved') AND category_id NOT GLOB 'c[0-9]*' ORDER BY id").all<QuestionRow>();
-  const questions = rows.results.map(playable).filter((q) => isSpecial(q.categoryId));
-  keepSpecials(questions);
-  return questions;
-}
+/** Questions without choices, as the database has them now. */
+export const keepSpecials = (questions: readonly Question[]): void => setSpecials(questions);
 
 let origin = "";
 /** Pictures are stored by path; this is the address players reach them at. */
@@ -46,6 +35,8 @@ export const setOrigin = (value: string): void => {
   if (value !== "https://room") origin = value;
 };
 const outward = (image: string): string => (image.startsWith("/images/") ? origin + image : image);
+/** The same for stored questions that go out as text. */
+export const outwardAll = (text: string): string => text.replaceAll('"/images/', `"${origin}/images/`);
 export interface QuestionRow { payload: string; source: string; submitter_name: string | null; show_name: number; verified?: number }
 /** A stored question ready to play. The name of a suggester who refused never leaves here. */
 export function playable(row: QuestionRow): Question {

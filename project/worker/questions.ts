@@ -4,13 +4,16 @@ import { isSpecial, levelOf } from "../src/special-content.ts";
 import { accountOf } from "./access-codes.ts";
 import { adminContent, everyCategory } from "./admin-content.ts";
 import { isIslamic } from "../src/category-layout.ts";
-import { keepSpecials, loadCatalog, loadSpecials, playable, publicItems, type QuestionRow } from "./catalog-store.ts";
+import { keepSpecials, loadCatalog, playable, publicItems, type QuestionRow } from "./catalog-store.ts";
+import { MAX_PICK } from "../src/question-index.ts";
+import { deviceText, indexText, questionsById, specialText, staleCategories } from "./question-index.ts";
 import { ISLAMIC_REASON, REPORT_DETAILS, reasonName } from "../src/report-reasons.ts";
 import { refuse, type Staff } from "./roles.ts";
 
 interface QuestionEnv {
   DB: D1Database;
   CREATE_LIMITER?: RateLimit;
+  ACTION_LIMITER?: RateLimit;
   AI_PRECHECK_API_KEY?: string;
   AI_PRECHECK_URL?: string;
   AI_PRECHECK_MODEL?: string;
@@ -19,7 +22,9 @@ interface QuestionEnv {
 }
 const ownerEmail = "barboodmarwan@gmail.com";
 const json = (value: unknown, status = 200) => Response.json(value, { status });
-/** Every question in play, under the present names of its category; those without choices apart from the bank. */
+/** An answer whose parts are JSON already. */
+const ready = (text: string) => new Response(text, { headers: { "Content-Type": "application/json" } });
+/** Every question in play. It reads the whole bank, so only the admin's export, the check after publishing and pages from before the index use it. Every question is sent under the present names of its category; those without choices apart from the bank. */
 export async function activeQuestions(db: D1Database) {
   const stored = (await loadCatalog(db))!;
   // A question stays in play until the owner rejects it, reviewed or not, reported or not.
@@ -148,8 +153,27 @@ export async function questionRoutes(req: Request, env: QuestionEnv, staff: () =
   if (url.pathname === "/catalog" && req.method === "GET") return json({ catalog: publicItems((await loadCatalog(env.DB))!) });
   if (url.pathname === "/questions/special" && req.method === "GET") {
     const catalog = publicItems((await loadCatalog(env.DB))!);
-    const special = await loadSpecials(env.DB);
-    return json({ special: url.searchParams.get("v") === "4" ? special : oldPoints(special), catalog });
+    const special = await specialText(env.DB);
+    return url.searchParams.get("v") === "4" ? ready(`{"special":${special},"catalog":${JSON.stringify(catalog)}}`) : json({ special: oldPoints(JSON.parse(special) as Question[]), catalog });
+  }
+  // What there is, without the questions: the device picks from it and asks for those alone.
+  if (url.pathname === "/questions/index" && req.method === "GET") {
+    const catalog = publicItems((await loadCatalog(env.DB))!);
+    return ready(`{${await indexText(env.DB)},"catalog":${JSON.stringify(catalog)}}`);
+  }
+  if (url.pathname === "/questions/pick" && req.method === "POST") {
+    const limit = await env.ACTION_LIMITER?.limit({ key: "pick:" + (req.headers.get("CF-Connecting-IP") || "local") });
+    if (limit && !limit.success) return json({ error: "طلبات كثيرة، حاول بعد قليل" }, 429);
+    const { ids } = await readBody(req);
+    if (!Array.isArray(ids) || !ids.length || ids.length > MAX_PICK || ids.some((id) => !Number.isSafeInteger(id))) throw Error("بيانات الطلب غير صالحة");
+    await loadCatalog(env.DB);
+    return json({ questions: await questionsById(env.DB, ids as number[]) });
+  }
+  // The copy for playing without a connection.
+  if (url.pathname === "/questions/device" && req.method === "GET") {
+    await loadCatalog(env.DB);
+    const { version, questions } = await deviceText(env.DB);
+    return ready(`{"version":${version},"questions":${questions},"special":${await specialText(env.DB)}}`);
   }
   if (url.pathname === "/questions/trial" && req.method === "GET") {
     const category = url.searchParams.get("category") || "";
@@ -222,6 +246,7 @@ export async function questionRoutes(req: Request, env: QuestionEnv, staff: () =
       env.DB.prepare("INSERT INTO content_reports(question_id,category,question,answer,reason,details,created_at,islamic,reporter_name,reporter_email,user_id) VALUES(?,?,?,?,?,?,?,1,?,?,?)")
         .bind(questionId, category.name, q.question.slice(0, 600), q.answer.slice(0, 300), ISLAMIC_REASON, details, now, contact.name, contact.email, account),
       env.DB.prepare("UPDATE questions SET status='pending',flagged=1,updated_at=? WHERE id=? AND status IN ('legacy','approved') AND verified=0").bind(now, questionId),
+      ...staleCategories(env.DB, [row.category_id]),
     ]);
     await notifyOwner(env, "بلاغ عن معلومة إسلامية في بلبل", `السؤال تحوّل إلى مسودة وينتظر مراجعتك.\nالمبلّغ: ${contact.name}\nالبريد: ${contact.email}\nالخطأ: ${details}\nالفئة: ${category.name}\nرقم السؤال: ${questionId}\nالسؤال: ${q.question}\nالإجابة: ${q.answer}`);
     return json({ ok: true }, 201);

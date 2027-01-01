@@ -5,6 +5,7 @@ import { isIslamic, layout } from "../src/category-layout.ts";
 import type { Question } from "../src/engine.ts";
 import { awaitsImage, buildQuestion, cleanDraft, draftOf, problems, ruleOf, STORED_IMAGE, storedPath } from "../src/question-rules.ts";
 import { loadCatalog, playable, saveImage, storedItems, type QuestionRow } from "./catalog-store.ts";
+import { staleCategories } from "./question-index.ts";
 import { LEVEL_MIN } from "../src/level-review.ts";
 import { levelOf } from "../src/special-content.ts";
 import { refuse, type Staff } from "./roles.ts";
@@ -137,7 +138,7 @@ async function importMany(db: D1Database, input: Record<string, unknown>) {
     if (taken.has(sameAs(r.question)) && !r.question.chess) { r.problems.push("السؤال موجود من قبل"); r.question = null; } else taken.add(sameAs(r.question));
   }
   const good = results.flatMap((r) => (r.question ? [r.question] : []));
-  if (!dry && good.length) await db.batch(good.map((q) => insert(db, q)));
+  if (!dry && good.length) await db.batch([...good.map((q) => insert(db, q)), ...staleCategories(db, good.map((q) => q.categoryId))]);
   return json({ added: dry ? 0 : good.length, results: results.map(({ question, ...r }) => ({ ...r, ok: Boolean(question) })) });
 }
 
@@ -230,10 +231,11 @@ async function moveLevels(db: D1Database, input: Record<string, unknown>): Promi
     const left = had + moves.filter((m) => played(now.get(m.id))).reduce((n, m) => n + Number(m.to === points) - Number(m.from === points), 0);
     if (left < had && left < LEVEL_MIN) return json({ error: `مستوى ${points} يبقى فيه ${left} سؤال، وأقل شي ${LEVEL_MIN}` }, 409);
   }
-  const done = await db.batch(POINTS.flatMap((to) => {
+  const updates = POINTS.flatMap((to) => {
     const ids = moves.filter((m) => m.to === to).map((m) => m.id);
     return ids.length ? [db.prepare("UPDATE questions SET points=?,payload=json_set(payload,'$.points',?,'$.difficulty',?),updated_at=? WHERE category_id=? AND id IN (SELECT value FROM json_each(?))").bind(to, to, levelOf(to), Date.now(), category, JSON.stringify(ids))] : [];
-  }));
+  });
+  const done = (await db.batch([...updates, ...staleCategories(db, [category])])).slice(0, updates.length);
   return json({ ok: true, changed: done.reduce((n, r) => n + r.meta.changes, 0) });
 }
 export async function adminContent(req: Request, db: D1Database, who: Staff): Promise<Response> {
@@ -265,7 +267,7 @@ export async function adminContent(req: Request, db: D1Database, who: Staff): Pr
     const category = everyCategory(await storedItems(db)).get(draft.categoryId);
     if (!category) throw Error("اختر الفئة");
     const question = buildQuestion(draft, category, newId(Math.floor(Math.random() * 100)));
-    await insert(db, question).run();
+    await db.batch([insert(db, question), ...staleCategories(db, [question.categoryId])]);
     return json({ ok: true, id: question.id, draft: awaitsImage(question) }, 201);
   }
   const close = /^\/(reports|ideas)\/(\d+)\/close$/.exec(path);
@@ -290,6 +292,7 @@ export async function adminContent(req: Request, db: D1Database, who: Staff): Pr
       db.prepare("UPDATE questions SET category_id=?,category=?,points=?,payload=?,status=?,flagged=0,verified=0,updated_at=? WHERE id=?")
         .bind(question.categoryId, question.category, question.points, JSON.stringify(question), statusOf(question), Date.now(), id),
       ...(who.role === "admin" ? [closeReports(db, id)] : []),
+      ...staleCategories(db, [old.category_id, question.categoryId]),
     ]);
     return json({ ok: true, draft: awaitsImage(question), question: playable({ payload: JSON.stringify(question), source: "admin", submitter_name: null, show_name: 0 }) });
   }
@@ -302,7 +305,7 @@ export async function adminContent(req: Request, db: D1Database, who: Staff): Pr
     if (!category || !isIslamic(category)) return json({ error: "علامة «مؤكد» للأسئلة الإسلامية فقط" }, 409);
     if (typeof input.verified !== "boolean") throw Error("بيانات الطلب غير صالحة");
     if (!["legacy", "approved"].includes(old.status)) return json({ error: "السؤال مسودة. أرجعه للعبة أول." }, 409);
-    await db.prepare("UPDATE questions SET verified=?,updated_at=? WHERE id=?").bind(input.verified ? 1 : 0, Date.now(), id).run();
+    await db.batch([db.prepare("UPDATE questions SET verified=?,updated_at=? WHERE id=?").bind(input.verified ? 1 : 0, Date.now(), id), ...staleCategories(db, [old.category_id])]);
     return json({ ok: true, verified: input.verified });
   }
   if (one[2] === "trial") {
@@ -319,6 +322,7 @@ export async function adminContent(req: Request, db: D1Database, who: Staff): Pr
   await db.batch([
     db.prepare(`UPDATE questions SET status=?,flagged=0${one[2] === "reject" ? ",verified=0" : ""},updated_at=? WHERE id=?`).bind(one[2] === "reject" ? "rejected" : "approved", Date.now(), id),
     ...(who.role === "admin" ? [closeReports(db, id)] : []),
+    ...staleCategories(db, [old.category_id]),
   ]);
   return json({ ok: true });
 }
