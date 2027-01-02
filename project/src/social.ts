@@ -35,6 +35,8 @@ export interface Inbox {
   requests: string[];
   groups: { id: number; name: string; from: string | null }[];
   invites: { code: string; from: string | null; expiresAt: number }[];
+  /** The admin gave this account a role that is open now. It only shows the way; the panel checks for itself. */
+  staff: boolean;
   /** The server's time, for a device whose clock is wrong. */
   now: number;
 }

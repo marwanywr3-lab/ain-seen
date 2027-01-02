@@ -31,7 +31,6 @@ import { SoloChallenge } from "./SoloChallenge";
 import { FriendsPage, RoomFriends } from "./FriendsPage";
 import { GiftNotice } from "./GiftNotice";
 import { Competition, CompetitionLines } from "./CompetitionPage";
-import { QuestionDashboard } from "./QuestionDashboard";
 import { QuestionSuggestion } from "./QuestionSuggestion";
 import { TrialPage } from "./TrialPage";
 import { choiceFor, choiceImage, DEFAULT_CHOICES, GUESS_GAME, guessChallenge, hasMime, HOST_ONLY, isGuessGame, isMimeGame, MIME_GAME, mimeChallenge, needsHost, totalQuestions } from "./catalog";
@@ -346,8 +345,8 @@ export default function RemoteApp() {
       setCreating(false);
     }
   };
-  // Guests invited to a room, the display screen, the category trials, suggestions, a competition's page and the admin page need no account.
-  const openToGuests = Boolean(code || invitedCode || competition) || ["#admin", "#trial", "#suggest"].includes(route);
+  // Guests invited to a room, the display screen, the category trials, suggestions and a competition's page need no account.
+  const openToGuests = Boolean(code || invitedCode || competition) || ["#trial", "#suggest"].includes(route);
   if (!openToGuests && account.enabled) {
     if (!account.authLoaded && !authTimedOut) return <LoadingScreen />;
     if (account.authLoaded && !account.userId) return <Welcome base={base} />;
@@ -405,8 +404,6 @@ export default function RemoteApp() {
           error={error}
           onCreate={() => void create([route === "#mime" ? MIME_GAME : GUESS_GAME])}
         />
-      ) : route === "#admin" ? (
-        <QuestionDashboard base={base} />
       ) : invitedCode ? (
         <main className="panel join-panel">
           <h1>انضم للغرفة</h1>
