@@ -14,3 +14,6 @@ header.phone-header .side-menu .signup-consent a { display:inline; padding:0; ba
 /* In the list the size button needs its name; on a wide screen the lens is enough. */
 .side-menu .zoom-button::after { content:"حجم العرض"; order:-1; margin-inline-end:auto; }
 @media (prefers-reduced-motion:reduce) { .side-menu { transition:none; } }
+/* The panel's button: its own colour, and the last of the side menu. */
+header nav a.staff-link, header.phone-header .side-menu nav a.staff-link { padding:8px 13px; border-radius:11px; background:#f5b301; color:#1d2433 !important; font-weight:900; text-decoration:none; }
+header.phone-header .side-menu nav a.staff-link { order:1; padding:11px 14px; border-radius:12px; }
