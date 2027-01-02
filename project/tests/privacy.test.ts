@@ -26,6 +26,7 @@ function makeDb() {
   CREATE TABLE competitions(id INTEGER PRIMARY KEY,name TEXT,ends_at INTEGER,settled INTEGER);
   CREATE TABLE competition_entries(id INTEGER PRIMARY KEY,competition_id INTEGER,user_id TEXT,name TEXT,level TEXT,started_at INTEGER,finished_at INTEGER,score INTEGER,correct INTEGER,ms INTEGER);
   CREATE TABLE admin_roles(user_id TEXT PRIMARY KEY,role TEXT,name TEXT,created_at INTEGER);
+    CREATE TABLE question_settings(key TEXT PRIMARY KEY,value TEXT,updated_at INTEGER);
   CREATE TABLE admin_requests(user_id TEXT PRIMARY KEY,name TEXT,created_at INTEGER);
   CREATE TABLE review_reports(id INTEGER PRIMARY KEY,user_id TEXT,name TEXT,status TEXT,created_at INTEGER,sent_at INTEGER);
   CREATE TABLE review_edits(report_id INTEGER,question_id INTEGER,draft TEXT);

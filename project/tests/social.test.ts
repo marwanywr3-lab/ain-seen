@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { categories } from "../src/catalog.ts";
 import { defaultOptions } from "../src/match-options.ts";
 import { checkSoloPoints, DAILY, presetLimit, soloPoints, usernameProblem } from "../src/social.ts";
@@ -134,4 +135,15 @@ test("a reported username is taken away by the admin only, and its player choose
   assert.deepEqual((await t.call("user_admin", "/admin/names", { username: "bad_name", remove: true })).data.names, []);
   assert.equal((await t.call("bad_name", "/social/inbox")).data.username, null);
   assert.equal((await t.call("bad_name", "/social/username", { username: "good_name" })).status, 200);
+});
+
+test("the way to the panel shows only to who has an open role, and nobody asks for a role in the game", async () => {
+  const t = setup(), staff = async (who: string) => (await t.call(who, "/social/inbox")).data.staff;
+  t.db.exec("INSERT INTO admin_roles(user_id,role,name,created_at) VALUES('boss','admin','',1),('aud','auditor','',1),('rev','reviewer','',1); INSERT INTO admin_requests(user_id,name,created_at) VALUES('asker','سعد',1)");
+  for (const [who, sees] of [["boss", true], ["aud", true], ["rev", true], ["asker", false], ["player", false]] as const) assert.equal(await staff(who), sees, who);
+  t.db.exec("INSERT INTO question_settings(key,value,updated_at) VALUES('lock_reviewer','1',1),('lock_admin','1',1) ON CONFLICT(key) DO UPDATE SET value=excluded.value");
+  assert.deepEqual([await staff("rev"), await staff("aud"), await staff("boss")], [false, true, true], "a locked role");
+  t.db.exec("DELETE FROM admin_roles WHERE user_id='aud'");
+  assert.equal(await staff("aud"), false, "removed");
+  assert.doesNotMatch(readFileSync(new URL("../src/RemoteApp.tsx", import.meta.url), "utf8"), /#admin|QuestionDashboard|AdminRoles/);
 });

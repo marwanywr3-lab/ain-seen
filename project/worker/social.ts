@@ -27,16 +27,17 @@ const idOf = (value: unknown): number => {
 };
 
 const inbox = async (db: D1Database, me: string, now: number): Promise<Inbox> => {
-  const [player, requests, groups, invites] = await db.batch([
+  const [player, requests, groups, invites, staff] = await db.batch([
     db.prepare("SELECT username FROM players WHERE user_id=?").bind(me),
     db.prepare("SELECT p.username FROM friend_requests r JOIN players p ON p.user_id=r.from_id WHERE r.to_id=? AND p.username IS NOT NULL ORDER BY r.created_at DESC LIMIT 50").bind(me),
     db.prepare("SELECT g.id,g.name,p.username AS \"from\" FROM group_members m JOIN friend_groups g ON g.id=m.group_id LEFT JOIN players p ON p.user_id=g.owner_id WHERE m.user_id=? AND m.joined=0 ORDER BY m.created_at DESC").bind(me),
     db.prepare("SELECT i.room_code AS code,p.username AS \"from\",i.expires_at AS expiresAt FROM play_invites i LEFT JOIN players p ON p.user_id=i.from_id WHERE i.to_id=? AND i.expires_at>? ORDER BY i.expires_at DESC LIMIT 20").bind(me, now),
+    db.prepare("SELECT 1 AS yes FROM admin_roles r WHERE r.user_id=? AND (r.role='admin' OR NOT EXISTS(SELECT 1 FROM question_settings WHERE key='lock_'||r.role AND value='1'))").bind(me),
   ]);
   return {
     username: (player!.results[0] as { username: string | null } | undefined)?.username ?? null,
     requests: (requests!.results as { username: string }[]).map((r) => r.username),
-    groups: groups!.results as Inbox["groups"], invites: invites!.results as Inbox["invites"], now,
+    groups: groups!.results as Inbox["groups"], invites: invites!.results as Inbox["invites"], staff: staff!.results.length > 0, now,
   };
 };
 async function circle(db: D1Database, me: string): Promise<Circle> {

@@ -10,6 +10,7 @@ import { PackagesButton } from "./Packages";
 import { setTokenGetter } from "./auth-token";
 import { useServiceUrl } from "./client";
 import { collectPurchases, playStore } from "./play-billing";
+import { useSocial } from "./social-store";
 
 /** Gives the room screen access to the signed-in token while this player is signed in. */
 function TokenBridge() {
@@ -44,10 +45,15 @@ function RedeemButton() {
   </>;
 }
 
+/** The way to the panel, only for who already has a role in it. A role is asked for on the panel's own page, never here. */
+function StaffLink() {
+  return useSocial().inbox?.staff ? <a href="./admin.html">لوحة الأدمن</a> : null;
+}
+
 /** `quick` is what a phone's header shows and `menu` what goes to its side menu; a wide screen shows them all. */
 export function AccountControls({ part }: { part?: "quick" | "menu" }) {
   const {enabled}=useAccountLibrary();
   if(!enabled)return null;
   const quick = part !== "menu", menu = part !== "quick";
-  return <>{menu && <PackagesButton />}<Show when="signed-out">{quick && <SignInButton mode="modal"><button type="button">تسجيل الدخول</button></SignInButton>}{menu && <><SignUpButton mode="modal"><button type="button">إنشاء حساب</button></SignUpButton><small className="signup-consent">بالتسجيل أنت توافق على <a href="./privacy.html" target="_blank" rel="noopener noreferrer">سياسة الخصوصية</a> و<a href="./terms.html" target="_blank" rel="noopener noreferrer">شروط الاستخدام</a></small></>}</Show><Show when="signed-in">{quick && <><TokenBridge />{playStore && <PlayPurchases />}<ConsentGate><SocialStart /></ConsentGate><Bell /></>}{menu && <><a href="#friends">الأصدقاء</a>{!playStore && <RedeemButton />}<a href="#my-games">ألعابي</a><a href="#my-data">بياناتي</a></>}{quick && <UserButton />}</Show></>;
+  return <>{menu && <PackagesButton />}<Show when="signed-out">{quick && <SignInButton mode="modal"><button type="button">تسجيل الدخول</button></SignInButton>}{menu && <><SignUpButton mode="modal"><button type="button">إنشاء حساب</button></SignUpButton><small className="signup-consent">بالتسجيل أنت توافق على <a href="./privacy.html" target="_blank" rel="noopener noreferrer">سياسة الخصوصية</a> و<a href="./terms.html" target="_blank" rel="noopener noreferrer">شروط الاستخدام</a></small></>}</Show><Show when="signed-in">{quick && <><TokenBridge />{playStore && <PlayPurchases />}<ConsentGate><SocialStart /></ConsentGate><Bell /></>}{menu && <><a href="#friends">الأصدقاء</a>{!playStore && <RedeemButton />}<a href="#my-games">ألعابي</a><a href="#my-data">بياناتي</a><StaffLink /></>}{quick && <UserButton />}</Show></>;
 }
